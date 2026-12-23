@@ -79,11 +79,25 @@ def load_plink2_glm(path):
 
 
 def load_gcta_gwas(path):
+    """Load a GCTA association table (.mlma or .fastGWA).
+
+    GCTA 1.94 writes ``Chr`` / ``bp`` / ``p`` (MLMA) or ``CHR`` / ``POS`` / ``P``
+    (fastGWA). Manhattan plotting needs ``CHR``, ``BP``, and ``PVALUE``.
+    """
     df = load_df_generic(path)
     if df is None or df.empty:
         raise ValueError(f'Empty GCTA GWAS result: {path}')
-    if 'P' in df.columns and 'PVALUE' not in df.columns:
-        df = df.rename(columns={'P': 'PVALUE'})
+    rename = {}
+    for col in df.columns:
+        key = str(col).lstrip('#').lower()
+        if key in ('p', 'pvalue') and col != 'PVALUE':
+            rename[col] = 'PVALUE'
+        elif key in ('chr', 'chrom') and col != 'CHR':
+            rename[col] = 'CHR'
+        elif key in ('bp', 'pos') and col != 'BP':
+            rename[col] = 'BP'
+    if rename:
+        df = df.rename(columns=rename)
     df['PVALUE'] = pd.to_numeric(df['PVALUE'], errors='coerce')
     df = df.dropna(subset=['PVALUE']).sort_values('PVALUE').reset_index(drop=True)
     df['Index'] = np.arange(1, len(df) + 1)

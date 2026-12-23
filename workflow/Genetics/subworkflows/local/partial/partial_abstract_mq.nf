@@ -23,6 +23,7 @@ include {
 include {
     hasSiteMqRef
     countSiteMqRefs
+    siteMqStoreDir
 } from '../../../modules/local/infra/infra_mq_reuse.nf'
 
 workflow RUN_ABSTRACT_MQ_50_BAMS {
@@ -41,6 +42,7 @@ workflow RUN_ABSTRACT_MQ_50_BAMS {
     }
 
     def mq_root = params.mq_dir
+    def mq_store = siteMqStoreDir(mq_root)
     def bam_list = file(params.mq_bam_list_file, checkIfExists: true)
     def chr_list = params.chr
         ? [params.chr.toString().replaceFirst(/^chr/, '')]
@@ -60,11 +62,11 @@ workflow RUN_ABSTRACT_MQ_50_BAMS {
         }
         def skipped = before - chr_list.size()
         if (skipped > 0) {
-            log.info "${params.c_green}Reuse frozen site MQ from:${params.c_reset} ${mq_root}/reference (${skipped} chr skipped)"
+            log.info "${params.c_green}Reuse frozen site MQ from:${params.c_reset} ${mq_store} (${skipped} chr skipped)"
         }
     }
 
-    log.info "abstract_mq_50_bams: frozen publish root ${mq_root} (reference/, logs/)"
+    log.info "abstract_mq_50_bams: frozen publish root ${mq_store}"
     log.info "abstract_mq_50_bams: full-chromosome mpileup reference (NOT variant-target list)"
     log.info "abstract_mq_50_bams: BAM list ${bam_list}"
     log.info "abstract_mq_50_bams: chromosomes to compute ${chr_list}"
@@ -72,7 +74,7 @@ workflow RUN_ABSTRACT_MQ_50_BAMS {
 
     def existing = countSiteMqRefs(mq_root)
     if (chr_list.isEmpty()) {
-        log.info "${params.c_green}All site MQ references present (${existing} chr under ${mq_root}/reference); nothing to run.${params.c_reset}"
+        log.info "${params.c_green}All site MQ references present (${existing} chr under ${mq_store}); nothing to run.${params.c_reset}"
     } else {
         def ch = channel.from(chr_list).map { chr ->
             def chr_int = chr.toString().toInteger()

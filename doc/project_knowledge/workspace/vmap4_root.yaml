@@ -44,18 +44,64 @@ modules:
       Distinct from 12depth (mosdepth reruns).
 
   - id: "16stats.genome"
-    role: Current genotype-stats test runs (successor of 14stats.genome)
+    role: Genotype-stats test runs through NN=99 (successor of 14stats.genome)
+    status: full
     knowledge: workspace/vmap4_16stats_genome.yaml
     note: >
-      Default module for new stats launches (NN from 01). Same science area as
-      14stats.genome. Distinct from 12depth (mosdepth reruns).
+      Highest run is 99run_*. New stats work uses successor 18stats.genome.
+      Distinct from 12depth (mosdepth reruns).
+
+  - id: "18stats.genome"
+    role: Genotype-stats test runs through NN=99 (successor of 16stats.genome) plus HNU re-alignment
+    status: full
+    knowledge: workspace/vmap4_18stats_genome.yaml
+    note: >
+      Highest run is 99run_*. New stats work uses successor 20stats.genome.
+      01run and 02run are HNU re-alignment, not genotype-stats.
+      Do not add 100run_* here.
+
+  - id: "20stats.genome"
+    role: Current stats runs (successor of 18stats.genome)
+    knowledge: workspace/vmap4_20stats_genome.yaml
+    note: >
+      18stats.genome reached NN=99. New stats launches start here at the next
+      free NN. Distinct from 20popstruct.genome.
+
+  - id: "20popstruct.genome"
+    role: WAP population structure (cohort metadata, PCA, ancestry, tree, diversity, Fst)
+    knowledge: workspace/vmap4_20popstruct_genome.yaml
+    note: >
+      New science-area module; reads published test_wap pfiles under job popstruct.
+      Reached 98run, one slot below its NN ceiling. New popstruct work starts in
+      22popstruct.genome.
+
+  - id: "22popstruct.genome"
+    role: WAP population structure rebuild (4DTv trees, introgression-filtered ancestry)
+    knowledge: workspace/vmap4_22popstruct_genome.yaml
+    note: >
+      Successor of 20popstruct.genome, which is one run short of NN 99. First
+      batch: A/B/D-only structure matrices, introgression-filtered ADMIXTURE,
+      and the four-fold degenerate site list the Cheng et al. 2024 trees need.
+
+  - id: "21paramask.genome"
+    role: ParaMask multicopy-region calls on the 500 high-depth samples
+    knowledge: workspace/vmap4_21paramask_genome.yaml
+    note: >
+      New science-area module. Reads the published VCF_paramask_500 VCFs from
+      04runScreens; tool checkout is lib/ParaMask-main.
 
   - id: "11aneuploidy"
     role: Mosdepth aneuploidy benchmark + MAPQ bin cohort scan
     knowledge: workspace/vmap4_11aneuploidy.yaml
 
   - id: "05reliable.lib"
-    role: Site MQ (abstract_mq_50_bams) and library QC
+    role: Site MQ (publish process/v1_pileup_mq), library QC, and PopDep bench inputs
+    note: >
+      10popdep_bench is the former 00data/popdep_bench tree, moved 2026-12-03.
+      It holds head2head_20260619_175321 and test_1M_96 monitor TSVs, plus
+      n500_aneuploidy_samechr_chr{1,2,3,4,6,7}.taxa.txt and
+      n500_aneuploidy_samechr_loo.manifest.tsv.
+      stub.vcf.gz is not in this tree.
 
   - id: "03chr1Run"
     role: chr1-scale caller / production trials

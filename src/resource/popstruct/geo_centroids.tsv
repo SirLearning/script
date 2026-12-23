@@ -1,0 +1,163 @@
+level	country	place	lat	lon
+country	Afghanistan		33.9	66.0
+country	Albania		41.2	20.2
+country	Algeria		28.0	2.6
+country	Angola		-11.2	17.9
+country	Argentina		-34.6	-64.0
+country	Armenia		40.2	45.0
+country	Australia		-25.3	133.8
+country	Austria		47.5	14.5
+country	Azerbaijan		40.1	47.6
+country	Belarus		53.7	27.95
+country	Belgium		50.5	4.5
+country	Bolivia		-16.3	-63.6
+country	Bosnia and Herzegovina		44.2	17.7
+country	Brazil		-14.2	-51.9
+country	Bulgaria		42.7	25.5
+country	Burundi		-3.4	29.9
+country	Canada		56.1	-106.3
+country	Chile		-35.7	-71.5
+country	China		35.0	103.0
+country	Colombia		4.6	-74.1
+country	Cyprus		35.1	33.4
+country	Czech Republic		49.8	15.5
+country	Denmark		56.0	10.0
+country	Ecuador		-1.8	-78.2
+country	Egypt		26.8	30.8
+country	Estonia		58.6	25.0
+country	Ethiopia		9.1	40.5
+country	Finland		64.0	26.0
+country	France		46.6	2.2
+country	Georgia		42.3	43.4
+country	Germany		51.2	10.4
+country	Greece		39.1	22.9
+country	Guatemala		15.5	-90.2
+country	Honduras		15.2	-86.2
+country	Hungary		47.2	19.5
+country	India		22.0	79.0
+country	Indonesia		-2.2	118.0
+country	Iran		32.4	53.7
+country	Iraq		33.2	43.7
+country	Ireland		53.1	-8.2
+country	Israel		31.4	35.0
+country	Italy		42.8	12.5
+country	Japan		36.2	138.3
+country	Jordan		31.0	36.5
+country	Kazakhstan		48.0	67.0
+country	Kenya		0.0	37.9
+country	Kyrgyzstan		41.2	74.8
+country	Lebanon		33.9	35.9
+country	Lithuania		55.2	23.9
+country	Malawi		-13.3	34.3
+country	Mali		17.6	-4.0
+country	Mexico		23.6	-102.5
+country	Moldova		47.4	28.5
+country	Mongolia		46.9	103.8
+country	Morocco		31.8	-7.1
+country	Mozambique		-18.7	35.5
+country	Nepal		28.4	84.1
+country	Netherlands		52.1	5.3
+country	New Zealand		-41.3	174.0
+country	Nigeria		9.1	8.7
+country	Oman		21.5	57.0
+country	Pakistan		30.4	69.3
+country	Paraguay		-23.4	-58.4
+country	Peru		-9.2	-75.0
+country	Philippines		12.9	121.8
+country	Poland		52.1	19.4
+country	Portugal		39.4	-8.2
+country	Romania		45.9	24.97
+country	Russia		55.0	40.0
+country	Saudi Arabia		24.0	45.0
+country	Serbia		44.0	21.0
+country	Slovenia		46.2	14.8
+country	South Africa		-29.0	25.0
+country	South Korea		36.4	127.8
+country	Spain		40.4	-3.7
+country	Sudan		15.6	32.5
+country	Sweden		62.1	15.1
+country	Switzerland		46.8	8.2
+country	Syria		35.0	38.5
+country	Tajikistan		38.9	71.3
+country	Tanzania		-6.4	34.9
+country	Thailand		15.9	100.99
+country	Tunisia		34.0	9.5
+country	Turkey		39.0	35.2
+country	Turkmenistan		38.97	59.6
+country	Ukraine		49.0	32.0
+country	United Kingdom		54.0	-2.5
+country	United States		39.8	-98.5
+country	Uruguay		-32.5	-55.8
+country	Uzbekistan		41.4	64.6
+country	Venezuela		8.0	-66.0
+country	Yemen		15.6	48.0
+country	Zambia		-13.1	27.8
+country	Zimbabwe		-19.0	29.2
+place	Afghanistan	Baghlān	36.1	68.7
+place	Afghanistan	Farāh	32.4	62.1
+place	Afghanistan	Ghōr	34.5	65.3
+place	Afghanistan	Herāt	34.3	62.2
+place	Australia	New South Wales	-33.0	147.0
+place	Austria	Tirol	47.3	11.4
+place	Bosnia and Herzegovina	Republika Srpska	44.8	17.2
+place	Brazil	Goiás	-16.0	-49.0
+place	Brazil	Minas Gerais	-18.5	-44.5
+place	Brazil	Rio Grande do Sul	-30.0	-53.5
+place	Brazil	São Paulo	-22.0	-48.5
+place	Chile	Los Lagos	-41.5	-73.0
+place	China	Anhui	31.8	117.2
+place	China	Beijing	39.9	116.4
+place	China	Chongqing	29.6	106.5
+place	China	Fujian	26.1	118.0
+place	China	Gansu	36.1	103.8
+place	China	Guangdong	23.4	113.4
+place	China	Guangxi	23.8	108.8
+place	China	Guizhou	26.6	106.7
+place	China	Hainan	19.2	109.7
+place	China	Hebei	38.04	114.5
+place	China	Heilongjiang	47.3	128.0
+place	China	Henan	33.9	113.6
+place	China	Hubei	30.6	114.3
+place	China	Hunan	27.6	111.7
+place	China	Inner Mongolia	40.8	111.7
+place	China	Jiangsu	32.9	119.8
+place	China	Jiangxi	27.6	115.9
+place	China	Jilin	43.8	125.3
+place	China	Liaoning	41.3	122.6
+place	China	Ningxia	37.3	106.2
+place	China	Qinghai	35.6	96.0
+place	China	Shaanxi	34.3	108.7
+place	China	Shandong	36.4	118.0
+place	China	Shanghai	31.2	121.5
+place	China	Shanxi	37.6	112.3
+place	China	Sichuan	30.6	104.1
+place	China	Taiwan	23.7	121.0
+place	China	Tianjin	39.1	117.2
+place	China	Tibet	31.7	88.1
+place	China	Xinjiang	41.8	85.0
+place	China	Yunnan	24.5	101.5
+place	China	Zhejiang	29.2	120.1
+place	France	Île-de-France	48.7	2.35
+place	India	Jammu and Kashmir	33.5	75.3
+place	Kazakhstan	Shyghys Qazaqstanoblysy	49.0	82.0
+place	Pakistan	Gilgit-Baltistan	35.8	74.8
+place	Pakistan	North-West Frontier	34.0	71.5
+place	Pakistan	Punjab	31.2	72.3
+place	South Africa	Free State	-28.5	26.8
+place	Spain	Andalucía	37.4	-4.5
+place	Spain	Canarias	28.1	-15.6
+place	Spain	Castilla y León	41.8	-4.5
+place	Switzerland	Valais	46.2	7.6
+place	Syria	Dimashq	33.5	36.3
+place	Tajikistan	Sughd	40.3	69.6
+place	Turkey	Adana	37.0	35.3
+place	Turkey	Adıyaman	37.8	38.3
+place	Turkey	Diyarbakır	37.9	40.2
+place	Turkey	Erzincan	39.7	39.5
+place	Turkey	Erzurum	39.9	41.3
+place	Turkey	Hakkâri	37.6	43.7
+place	United States	Colorado	39.0	-105.5
+place	United States	Kansas	38.5	-98.4
+place	United States	Nebraska	41.5	-99.8
+place	United States	Oklahoma	35.5	-97.5
+place	United States	Texas	31.5	-99.3

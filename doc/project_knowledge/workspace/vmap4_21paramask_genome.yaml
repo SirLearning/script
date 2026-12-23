@@ -1,0 +1,227 @@
+kind: workspace_module
+id: vmap4_21paramask_genome
+title: ParaMask multicopy regions (500 high-depth samples)
+version: "1.0"
+path: /data/home/tusr1/01projects/vmap4/21paramask.genome
+purpose: >
+  Call multicopy / collapsed-repeat regions with ParaMask on the 500 samples
+  selected for high depth, one sub-genome at a time (the method is diploid-only).
+
+inputs:
+  - path: /data/home/tusr1/01projects/vmap4/04runScreens/final/VCF_paramask_500/vcf
+    role: 500-sample subset of the scan3 VCFs, FORMAT GT:AD:GL, no FORMAT/DP
+  - path: /data/home/tusr1/git/script/src/resource/tmp/ngdc_database/paramask_500.tsv
+    role: The 500 samples, stratified by subgroup with coverage
+
+tools:
+  - path: /data/home/tusr1/01projects/vmap4/lib/ParaMask-main
+    role: >
+      ParaMask checkout (tarball, not a git clone; the GitHub org is
+      Fulgione-group). Java steps need Java 1.8 and the R step needs VGAM;
+      conda env het has both, so run with
+      PATH=<envs>/het/bin:$PATH and JAVA_HOME unset.
+  - path: /data/home/tusr1/miniconda3/envs/het/lib/R/library/ParaMaskEM
+    role: ParaMaskEM 1.0.3 installed from ParaMaskEM_v1.0.3 via R CMD INSTALL
+
+contract:
+  - ParaMask step 1 requires FORMAT/DP and FORMAT/AD. The scan3 subset has no
+    FORMAT/DP, so prefilter adds it with
+    bcftools +fill-tags -- -t 'FORMAT/DP:1=int(smpl_sum(FORMAT/AD))'.
+  - Prefilter also keeps biallelic SNPs, sets genotypes with DP<5 to missing,
+    drops sites above 0.3 missingness and below 0.05 MAF.
+  - SNPs must not be thinned below about 200 bp spacing, because the distance
+    EM in step 2 searches cutoffs in 0-1000 bp and returns NA when seeds are
+    ~1 kb apart. At 1 kb spacing clustering still ran with a manual --cutoff.
+
+runs:
+
+  - folder: 01run_test_2A
+    summary: >
+      First smoke test on contig 2 (the 122.8 Mb second part of chromosome 1A),
+      384 samples. Two site densities: 88,656 sites at 1 kb spacing (EM only)
+      and 311,641 sites at 200 bp spacing (full three-step run).
+    entry: none (shell; ParaMask jar + Rscript)
+    params: {contig: 2, samples: 384, maf: 0.05, missingness: 0.3, min_dp: 5}
+    artefacts:
+      - 2A_dense_EMresults.het
+      - 2A_dense_EMresults.finalClass.bed
+      - 2A_dense_EMresults.clusters.txt
+      - cut1000, cut2000, cut5000/2A_dense_EMresults.finalClass.bed
+    screen: pm_prep, pm_dense, pm_run, pm_run2
+    result: >
+      EM: 90.6% single-copy, 9.1% multicopy seeds, 0.3% uncertain. Clustering
+      (cutoff 2000 bp): 6,082 multicopy regions covering 10.43 Mb = 8.50% of
+      the 122.8 Mb arm; 92.1% of the 311,641 tested sites final-classed single
+      copy. Cutoff 1000 / 5000 give 8.21% / 8.88%, so the call is insensitive
+      to the cutoff.
+    nf_cmd_ref: "doc/progress/2026-12-09.md — ParaMask smoke test on 1A part2"
+    status: completed_2026-12-09
+  - folder: 02run_full41
+    summary: >
+      ParaMask on all 41 published 500-sample chromosome VCFs, one directory per
+      contig (chrNNN/). Full SNP density (no thinning). Stages are capped
+      separately: prefilter 12, step 1 20, step 2 10, step 3 10, because step 3
+      needs about 5 KB of heap per site and the largest contig is 6.1M sites.
+    entry: 02run_full41/run_all.sh
+    params: {contigs: 41, pre_slots: 12, step1_slots: 20, em_slots: 10, cluster_slots: 10, cutoff: 2000}
+    artefacts:
+      - chrNNN/chrNNN.het.stat.txt
+      - chrNNN/chrNNN_EMresults.het
+      - chrNNN/chrNNN_EMresults.finalClass.bed
+      - chrNNN/status.txt
+    screen: pm41
+    notes: >
+      Each contig directory carries status.txt with per-stage timestamps and
+      finalClass.done when it finishes; all.done appears when every contig is
+      through. The cutoff falls back to 2000 bp because the distance EM returns
+      NA on this data. Do not edit run_all.sh while it is running: bash reads
+      the script incrementally. A prefilter interrupted mid-write leaves a
+      partial *.snp.vcf.gz, and the resume check only tests for a non-empty
+      file, so delete that contig's snp.vcf.gz before relaunching.
+    status: launched_2026-12-09
+  - folder: 03run_chr2_mafhet
+    summary: >
+      One-off figure: MAF vs heterozygosity for the chr002 test_v2 sites, with
+      sites inside a ParaMask multicopy region drawn in blue over the white-red
+      fraction heatmap.
+    entry: 03run_chr2_mafhet/plot_chr002_maf_het.py
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_v2/A_test.plink2.{pgen,pvar,psam}
+      - 01run_test_2A/cut2000/2A_dense_EMresults.finalClass.bed
+    artefacts:
+      - chr002.gcount.gcount
+      - chr002.test_v2.maf_het.0_0.01.multicopy.png
+      - chr002.test_v2.maf_het.0_0.1.multicopy.png
+      - chr002.test_v2.maf_het.0_0.5.multicopy.png
+      - chr002.maf_het.multicopy.info.tsv
+    notes: >
+      test_v2 has no MAF filter (that is test_v2_common), so its chr002 sites sit
+      at a median MAF of 0.0014 and the 0.01 window is the one that resolves the
+      multicopy excess. Marking is by BED interval, not by ParaMask site table,
+      because ParaMask sites are thinned to 1 per 200 bp while test_v2 is a
+      random 1-in-700 draw; interval membership gives every test_v2 site a
+      verdict. The per-chromosome pfiles under test_v2/chr lack a psam, so the
+      gcount is computed on A_test with --chr 2.
+      plot_multicopy_drop_curve.py adds the F-vs-P sweep restricted to
+      multicopy sites (chr002.multicopy_drop_vs_p.png / .th.tsv).
+    status: completed_2026-12-09
+  - folder: 04run_last4
+    summary: >
+      Continuation of 02run_full41 for the four contigs that it did not finish
+      (chr005 = 1D part 1, chr017 = 3D part 1, chr019 = 4A part 1, chr029 = 5D
+      part 1). Truncated prefilter outputs are kept as *.truncated.
+    entry: 04run_last4/run_all.sh
+    notes: >
+      Unfinished as of 2026-12-10: the four directories hold prefilter and step
+      logs but no *_EMresults.finalClass.bed, so those contigs have no
+      multicopy calls. Any analysis over ParaMask regions must state that it
+      covers 41 of 45 contigs.
+    status: running_or_partial
+  - folder: 06run_multicopy_te
+    summary: >
+      TE enrichment of the ParaMask multicopy regions. Reads every
+      chrNNN_EMresults.finalClass.bed from 02run_full41 (column 4 == 1), maps
+      contig coordinates to linear RefSeq v1.0, and compares multicopy with
+      single-copy sites: fraction inside all TE, intact TE, and the six largest
+      superfamilies, at all test_v2 sites and at MAF >= 0.05. Also compares
+      multicopy and single-copy bp inside each feature.
+    entry_nf: workflow/Genetics/subworkflows/tmp/paramask_te_enrichment.nf
+    library: src/python/genetics/genomics/variant/paramask_te_enrichment.py
+    job: test_plink
+    mod: paramask500
+    screen: pmte4
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/paramask500/
+    outputs:
+      - test_plink/stats/paramask500/info/test_v2.paramask_multicopy.te.multicopy_te_enrichment.tsv
+      - test_plink/stats/paramask500/info/test_v2.paramask_multicopy.te.multicopy_te_bp.tsv
+      - test_plink/stats/paramask500/info/test_v2.paramask_multicopy.te.genome_te_coverage.tsv
+      - test_plink/stats/paramask500/plots/test_v2.paramask_multicopy.te.multicopy_te_fold.all_sites.png
+      - test_plink/stats/paramask500/plots/test_v2.paramask_multicopy.te.multicopy_te_fold.maf_ge_0.05.png
+    nf_cmd_ref: "doc/progress/2026-12-10.md — NF replay: ParaMask multicopy TE enrichment"
+    status: completed_2026-12-10
+  - folder: 07run_multicopy_context
+    summary: >
+      Background-corrected context of the ParaMask multicopy regions. Measures
+      merged bp coverage of the genome for three TE definitions and for gene
+      rows, then the share of multicopy and single-copy ParaMask bp inside each,
+      so "less TE than expected" can be separated from "not TE". Table stays in
+      this run folder.
+    entry: none (scratch script in the run folder)
+    script: 21paramask.genome/07run_multicopy_context/multicopy_feature_context.py
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/paramask500
+      - /data/home/tusr1/01projects/vmap4/00data/03ref/annotation/iwgsc_v1.0/iwgsc_refseqv1.0_TransposableElements_2017Mar13.gff3
+      - /data/public_data/wheat/00_genome/reference/annotation/gene/v1.1/wheat_v1.1_Lulab.gff3
+    outputs:
+      - 21paramask.genome/07run_multicopy_context/paramask_multicopy.feature_background.tsv
+    status: completed_2026-12-10
+  - folder: 08run_multicopy_te_profile
+    summary: >
+      Composition profile of ParaMask multicopy sites along TEs. Three figures
+      from the same panel (all TEs, intact TEs, LTR retrotransposons), each with
+      two lines: the share of the bin's sites that are multicopy and the share
+      that are single-copy, so the lines sum to 1. Geometry matches the
+      excess-het element metaplots (2 kb flanks, body scaled to the flank width,
+      strand-oriented); the LTR figure splits 5' LTR, internal region and 3' LTR.
+    entry_nf: workflow/Genetics/subworkflows/tmp/paramask_multicopy_profile.nf
+    library: src/python/genetics/genomics/variant/paramask_multicopy_profile.py
+    job: test_plink
+    mod: paramask500
+    screen: pmprof
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/paramask500/
+    outputs:
+      - test_plink/stats/paramask500/plots/test_v2.paramask_multicopy.profile.all_te.png
+      - test_plink/stats/paramask500/info/test_v2.paramask_multicopy.profile.all_te.tsv
+      - test_plink/stats/paramask500/plots/test_v2.paramask_multicopy.profile.intact_te.png
+      - test_plink/stats/paramask500/info/test_v2.paramask_multicopy.profile.intact_te.tsv
+      - test_plink/stats/paramask500/plots/test_v2.paramask_multicopy.profile.ltr.png
+      - test_plink/stats/paramask500/info/test_v2.paramask_multicopy.profile.ltr.tsv
+    nf_cmd_ref: "doc/progress/2026-12-10.md — NF replay: ParaMask multicopy TE profile"
+    status: completed_2026-12-10
+  - folder: 09run_multicopy_contrast
+    summary: >
+      MAC-adjusted drop contrast on ParaMask multicopy sites, per sub-genome.
+      Complements paramask_drop_curves: the crude multicopy / single-copy ratio
+      is confounded by MAC, so this run adds the Mantel-Haenszel odds ratio with
+      a 95 % interval, the position-class split (HC exon / HC gene non-exon /
+      intergenic) inside each copy class, the exon-vs-non-exon contrast within
+      multicopy sites, and the bp share inside HC exons.
+    entry_nf: workflow/Genetics/subworkflows/tmp/paramask_multicopy_contrast.nf
+    library: src/python/genetics/genomics/variant/paramask_multicopy_contrast.py
+    job: test_plink
+    mod: paramask500
+    params: {bed_glob: "21paramask.genome/*/chr*/chr*_EMresults.finalClass.bed", f_values: "0.2,0.4,0.6,0.8,0.9", alpha: 1e-6, stem: test_v2.paramask_multicopy.contrast}
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/paramask500/
+    outputs:
+      - test_plink/stats/paramask500/info/test_v2.paramask_multicopy.contrast.contrast.tsv
+      - test_plink/stats/paramask500/info/test_v2.paramask_multicopy.contrast.region_class.f0.6.tsv
+      - test_plink/stats/paramask500/info/test_v2.paramask_multicopy.contrast.exon_contrast.tsv
+      - test_plink/stats/paramask500/info/test_v2.paramask_multicopy.contrast.bp_by_class.tsv
+      - test_plink/stats/paramask500/plots/test_v2.paramask_multicopy.contrast.drop_rate.f0.6.png
+      - test_plink/stats/paramask500/plots/test_v2.paramask_multicopy.contrast.mh_odds_ci.f0.6.png
+      - test_plink/stats/paramask500/plots/test_v2.paramask_multicopy.contrast.mh_odds_vs_F.png
+      - test_plink/stats/paramask500/info/test_v2.paramask_multicopy.contrast.multicopy_share.f0.6.tsv
+      - test_plink/stats/paramask500/plots/test_v2.paramask_multicopy.contrast.multicopy_share.f0.6.png
+    nn_note: >
+      Created 2026-12-10 as NN=08 and renamed to 09 the same day because
+      08run_multicopy_te_profile already existed from a parallel session.
+    nf_cmd_ref: "doc/progress/2026-12-10.md — NF replay: ParaMask multicopy MAC-adjusted contrast"
+    status: completed_2026-12-10
+
+  - folder: 10run_ltr_multicopy_share
+    summary: >
+      Single-line LTR profile of the ParaMask multicopy share. Reads the
+      finished profile.ltr.tsv from 08run_multicopy_te_profile rather than
+      re-running the genome-wide LTR lag scan, and draws
+      frac_multicopy per bin across 2 kb upstream, 5' LTR, internal, 3' LTR and
+      2 kb downstream. The two-line composition figure is left in place.
+    entry_nf: workflow/Genetics/subworkflows/tmp/paramask_ltr_multicopy_share.nf
+    library: src/python/genetics/genomics/variant/paramask_multicopy_profile.py
+    job: test_plink
+    mod: paramask500
+    params: {stem: test_v2.paramask_multicopy.profile, flank_bp: 2000, ltr_width: 1000, internal_width: 4000}
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/paramask500/
+    outputs:
+      - test_plink/stats/paramask500/plots/test_v2.paramask_multicopy.profile.ltr.multicopy_share.png
+    nf_cmd_ref: "doc/progress/2026-12-10.md — NF replay: multicopy share figures"
+    status: completed_2026-12-10

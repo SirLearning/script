@@ -21,6 +21,7 @@ include {
     popdep_density_merge
     variant_filter_cascade_popdep_density
 } from '../../modules/local/genotype/stats/stats_variant.nf'
+include { popdepGridDir } from '../../modules/local/infra/infra_popdep_reuse.nf'
 
 params.job = 'test_plink'
 params.mod = 'test_thin'
@@ -47,7 +48,7 @@ workflow {
     def wap_mod = params.filter_cascade_wap_mod ?: 'test_wap'
     def keep_name = params.filter_cascade_wap_keep ?: "${wap_mod}.keep"
     def wap_keep = file("${params.output_dir}/${params.job}/process/${wap_mod}/${keep_name}", checkIfExists: true)
-    def grids = Channel.fromPath("${popdep_root}/variant/chr*.popdep.txt.bgz", checkIfExists: true)
+    def grids = Channel.fromPath("${popdepGridDir(popdep_root)}/chr*.popdep.txt.bgz", checkIfExists: true)
 
     log.info "${params.c_green}PopDep density cascade ${params.mod} from ${popdep_root}${params.c_reset}"
     popdep_density_hist_chr(grids)

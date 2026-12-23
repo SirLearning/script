@@ -42,14 +42,73 @@ def load_df_from_tbm_no_header(input_file):
     return df
 
 
+def load_df_from_tbm_ragged(input_file):
+    """
+    Load a taxaBamMap whose rows may hold different numbers of BAM columns.
+
+    Merged-sample maps (``final.*.taxaBamMap.txt``) list one BAM per merged member,
+    so rows are ragged and pandas' tabular readers reject the file. This parser
+    reads the first two fields (Taxa, Coverage) and treats every remaining
+    non-empty field as a member BAM path.
+
+    Returns: DataFrame with columns [Sample, Coverage, Bam_Path(list)]
+    """
+    print(f"[Info] Loading ragged taxaBamMap: {input_file}")
+    rows = []
+    with open(input_file, "r", encoding="utf-8") as fh:
+        header = fh.readline()
+        first = header.rstrip("\n").split("\t")
+        has_header = len(first) >= 2 and first[0].strip() == "Taxa"
+        if not has_header:
+            fh.seek(0)
+        for line in fh:
+            if not line.strip():
+                continue
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) < 2:
+                continue
+            rows.append(
+                {
+                    "Sample": parts[0],
+                    "Coverage": pd.to_numeric(parts[1], errors="coerce"),
+                    "Bam_Path": [p for p in parts[2:] if p.strip()],
+                }
+            )
+    if not rows:
+        return None
+    df = pd.DataFrame(rows)
+    df["Coverage"] = df["Coverage"].fillna(0)
+    return df
+
+
+def _tbm_field_counts(input_file, limit: int = 1000) -> set[int]:
+    """Distinct tab-field counts over the first ``limit`` non-empty lines."""
+    counts: set[int] = set()
+    with open(input_file, "r", encoding="utf-8") as fh:
+        for idx, line in enumerate(fh):
+            if idx >= limit:
+                break
+            if not line.strip():
+                continue
+            counts.add(len(line.rstrip("\n").split("\t")))
+    return counts
+
+
 def load_df_from_tbm(input_file):
     """
     Wrapper to load taxaBamMap file, handling header if present.
     Returns: DataFrame with columns [Sample, Coverage, Bam_Path(list)]
     """
     print(f"[Info] Loading taxaBamMap with header check: {input_file}")
-    # First try with header
-    df = load_df_from_tsv(input_file)
+    # Ragged rows (merged samples list one BAM per member) make pandas shift the
+    # header by one field and silently mis-parse, so detect that case first.
+    try:
+        if len(_tbm_field_counts(input_file)) > 1:
+            return load_df_from_tbm_ragged(input_file)
+        df = load_df_from_tsv(input_file)
+    except Exception:
+        # Ragged merged-sample maps fail tabular parsing; parse them row by row.
+        return load_df_from_tbm_ragged(input_file)
     if df is not None and not df.empty and 'Taxa' in df.columns and 'Coverage' in df.columns:
         # Rename columns
         df = df.rename(columns={'Taxa': 'Sample'})

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wheat · v4 subgenome trees</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f8fb;color:#153444;font:14px system-ui}
+header{padding:15px 3vw 10px;background:#123343;color:white}h1{font-size:20px;margin:0 0 12px}
+nav,#key{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input,button,select,label{background:white;border:1px solid #aac2cc;padding:7px;color:#153444;border-radius:5px;font:inherit}
+button,label,select{cursor:pointer}#key,footer,#msg{margin:10px 3vw}#msg{font-weight:600}
+#pane{position:relative;overflow:auto;height:calc(100vh - 246px);min-height:300px;background:white;border-block:1px solid #dae5eb}
+canvas{position:sticky;top:0;display:block}footer{font-size:13px;line-height:1.6}
+#key span{border-left:10px solid;padding-left:4px}#file{display:none}
+</style>
+<header><h1>Wheat &nbsp; / &nbsp; v4 subgenome trees</h1>
+<nav>
+<select id="sg" aria-label="Subgenome"><option>A</option><option>B</option><option>D</option></select>
+<select id="mode" aria-label="Tree"><option value="full">FastTree · full</option><option value="conservative">FastTree · conservative</option></select>
+<input id="query" placeholder="Sample ID" aria-label="Find sample"><button id="find">Find next</button>
+<select id="spacing" aria-label="Row spacing"><option value="22">Sample view</option><option value="5">Compact</option><option value="0">Overview</option></select>
+<label>Open matching IQ-TREE .nwk<input type="file" id="file"></label>
+</nav></header>
+<div id="key">K = 10</div><div id="msg" role="status"></div>
+<div id="pane"><canvas id="plot"></canvas><div id="space"></div></div>
+<footer>Unrooted topology shown from an arbitrary node. Horizontal spacing shows branching order, not genetic distance.
+Labels show dominant K10 group, max Q and N percentage. * denotes admixed. Red marks N &gt; 50%.<br>
+Hover a branch to inspect its support. Conservative FastTree retains positive edges with SH-like ≥ 0.95 replicated in the second search.
+Choose the subgenome before opening its local IQ-TREE file. Data stay on this device.</footer>
+<script id="payload" type="application/json">DATA_PLACEHOLDER</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const db=JSON.parse($("payload").textContent), pane=$("pane"), canvas=$("plot"), ctx=canvas.getContext("2d");
+const colors=["#1867ab","#d15128","#00876e","#7650ae","#bd3878","#96710a","#037d96","#648230","#a94845","#47566b"];
+colors.forEach((c,i)=>{let el=document.createElement("span");el.style.borderColor=c;el.textContent="C"+(i+1);$("key").append(el)});
+let nodes=[], leaves=[], maxDepth=0, selected=-1, step=22, margin=0, source="", meta, hits=[];
+function parse(text,table){
+  const stack=[], all=[], tips=[], seen=new Set();
+  let last=null, depth=0, root=null;
+  for(const token of text.trim().split(/([(),;])/)){
+    const s=token.trim(); if(!s||s===","||s===";")continue;
+    if(s===")"){
+      last=stack.pop();
+      if(!last||last.children.length<2)throw Error("Malformed internal node");
+      last.y=(last.children[0].y+last.children[last.children.length-1].y)/2;
+      continue;
+    }
+    if(last && s!=="("){
+      last.support=s.split(":")[0];last=null;continue;
+    }
+    const n={children:[],d:stack.length,support:""};
+    if(stack.length)stack[stack.length-1].children.push(n);
+    else if(root)throw Error("Multiple roots");else root=n;
+    all.push(n);last=null;
+    if(s==="(")stack.push(n);
+    else{
+      n.id=s.split(":")[0];n.y=tips.length;tips.push(n);
+      if(!table.has(n.id)||seen.has(n.id))throw Error("Unexpected or duplicate sample "+n.id);
+      seen.add(n.id);depth=Math.max(depth,n.d);
+    }
+  }
+  if(stack.length||!text.trim().endsWith(";")||tips.length!==table.size)throw Error("Incomplete tree or wrong subgenome");
+  nodes=all;leaves=tips;maxDepth=depth;meta=table;
+}
+function draw(){
+  const w=Math.max(640,pane.clientWidth-1),h=pane.clientHeight,dpr=window.devicePixelRatio||1;
+  step=Number($("spacing").value)||h/leaves.length;
+  canvas.width=w*dpr;canvas.height=h*dpr;canvas.style.width=w+"px";canvas.style.height=h+"px";
+  $("space").style.height=Math.max(0,leaves.length*step-h)+"px";
+  ctx.scale(dpr,dpr);ctx.font="13px system-ui";ctx.textBaseline="middle";
+  margin=w-(step>=20?340:24);hits=[];
+  const X=n=>n.id?margin:10+n.d*(margin-16)/maxDepth;
+  const Y=n=>(n.y+.5)*step-pane.scrollTop;
+  if(selected>=0){ctx.fillStyle="#fce6ac";ctx.fillRect(0,Y(leaves[selected])-step/2,w,step)}
+  ctx.strokeStyle="#6e8796";ctx.lineWidth=step<1?.25:1;ctx.beginPath();
+  for(const n of nodes){
+    if(!n.children.length)continue;
+    const x=X(n),a=Y(n.children[0]),b=Y(n.children[n.children.length-1]);
+    if(a>h||b<0)continue;
+    ctx.moveTo(x,a);ctx.lineTo(x,b);
+    for(const child of n.children){
+      let y=Y(child);if(y<0||y>h)continue;
+      ctx.moveTo(x,y);ctx.lineTo(X(child),y);hits.push([x,X(child),y,child]);
+    }
+  }
+  ctx.stroke();
+  for(const n of leaves){
+    const y=Y(n);if(y<0||y>h)continue;
+    const [group,q,flag,pct,,high]=meta.get(n.id);
+    ctx.fillStyle=colors[Number(group.slice(1))-1];ctx.fillRect(margin,y-step/2,12,Math.max(1,step));
+    if(step<20)continue;
+    ctx.fillStyle=high==="1"?"#bf2f21":"#153444";
+    ctx.fillText(n.id,margin+20,y,138);
+    ctx.fillText(group+(flag==="admixed"?"*":""),margin+164,y);
+    ctx.fillText("Q "+q,margin+202,y);ctx.fillText("N "+pct+"%",margin+270,y);
+  }
+}
+function show(text,name){
+  const data=db[$("sg").value];
+  parse(text,new Map(data.samples.map(([id,...rest])=>[id,rest])));
+  source=name+" · "+$("sg").value+" · "+leaves.length+" samples";
+  $("msg").textContent=source;selected=-1;pane.scrollTop=0;draw();
+}
+function load(){show(db[$("sg").value][$("mode").value],$("mode").selectedOptions[0].textContent)}
+$("sg").onchange=$("mode").onchange=load;
+$("file").onchange=async e=>{
+  try{const f=e.target.files[0];if(!f)return;show(await f.text(),f.name)}
+  catch(err){$("msg").textContent=source+" · "+err.message}finally{e.target.value=""}
+};
+$("find").onclick=()=>{
+  const q=$("query").value.trim().toLowerCase();if(!q)return;
+  for(let j=1;j<=leaves.length;j++){
+    let k=(selected+j)%leaves.length;
+    if(leaves[k].id.toLowerCase().includes(q)){
+      selected=k;$("spacing").value="22";draw();pane.scrollTop=k*step-pane.clientHeight/2;
+      $("msg").textContent=source+" · "+leaves[k].id;draw();return;
+    }
+  }
+  $("msg").textContent=source+" · No matching sample";
+};
+$("query").onkeydown=e=>{if(e.key==="Enter")$("find").click()};
+canvas.onmousemove=e=>{
+  const hit=hits.find(([a,b,y])=>a<=e.offsetX&&b>=e.offsetX&&Math.abs(y-e.offsetY)<3);
+  canvas.title=hit?(hit[3].id||"Support "+(hit[3].support||"unlabelled")):"";
+};
+$("spacing").onchange=()=>{pane.scrollTop=0;draw()};
+pane.onscroll=window.onresize=draw;load();
+</script></html>

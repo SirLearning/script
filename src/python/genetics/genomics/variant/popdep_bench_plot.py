@@ -27,7 +27,7 @@ POPDEP_BENCH_PUBLISH_DIR = Path(
     "/data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/popdep_bench"
 )
 H2H_1M96_DATA_DIR = Path(
-    "/data/home/tusr1/01projects/vmap4/00data/popdep_bench/head2head_20260619_175321"
+    "/data/home/tusr1/01projects/vmap4/05reliable.lib/10popdep_bench/head2head_20260619_175321"
 )
 
 H2H_1M96_SERIES = (

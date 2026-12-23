@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wheat diversity · Evolutionary classes</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f6f2;color:#173034;font:15px system-ui;margin:0}
+main{max-width:1240px;margin:auto;padding:30px 4%}h1{font:500 clamp(25px,4vw,42px) Georgia;margin:8px 0 20px}
+h2{font:500 23px Georgia;margin:0 0 8px}small,p{color:#506469;line-height:1.5}
+header{letter-spacing:.16em;color:#286663;font-size:12px;font-weight:700}
+nav,.stats,.charts,.opts{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+nav{padding-bottom:15px}select,button{font:inherit;border:1px solid #becdca;padding:9px;border-radius:6px;background:white;color:inherit;max-width:100%}
+button{cursor:pointer}.group{flex:1;min-width:220px;border-left:7px solid #007d79}.group:last-child{border-color:#c35130}
+.stats{gap:0;background:#163b40;color:white;border-radius:9px;padding:12px}
+.stats div{flex:1;padding:6px 12px;min-width:128px}.stats b{display:block;font-size:24px;font-weight:500;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:#c7ded9}section{background:#fff;padding:20px;border:1px solid #dbe1dd;border-radius:10px;margin:12px 0}
+.charts{align-items:stretch}.charts section{flex:1;min-width:min(360px,100%)}canvas{width:100%;display:block;margin:auto;max-width:530px}
+.opts select,.opts button{padding:5px 8px;font-size:13px}.opts{min-height:34px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
+td,th{text-align:right;border-bottom:1px solid #e6ebe8;padding:9px;white-space:nowrap}th:first-child,td:first-child{text-align:left}
+tbody tr{cursor:pointer}tbody tr:hover,.active{background:#e4f3ed}#note{color:#954126;margin:8px 0 0}#note:empty{display:none}
+</style>
+<main><header>V4 FILTERED &nbsp; / &nbsp; WHEAT DIVERSITY</header>
+<h1>Evolutionary classes across the wheat genome</h1>
+<nav><select id="sg" aria-label="Subgenome"><option>A</option><option>B</option><option>D</option></select>
+<select class="group" id="a" aria-label="First group"></select><select class="group" id="b" aria-label="Second group"></select></nav>
+<div class="stats" id="stats"></div><p id="note"></p>
+<div class="charts"><section><h2>Principal components</h2>
+<div class="opts"><select id="x" aria-label="Horizontal axis"></select><select id="y" aria-label="Vertical axis"></select>
+<label><input type="checkbox" id="zoom"> Fit selected groups</label></div>
+<canvas id="pc" width="1080" height="1080"></canvas>
+<small>Crosses mark the two group means. The PC distance above uses all ten leading components, regardless of the displayed axes.</small></section>
+<section><h2>FastTree topology</h2><div class="opts" id="tips"></div>
+<canvas id="tree" width="1080" height="1080"></canvas>
+<small>Each tick represents a sample. The two rings use the group colors above. Radius shows branching order, while the distance statistics use branch lengths.</small></section></div>
+<section><h2>Comparisons with the first group</h2><p>Sorted by increasing Fst. Select a row to inspect the pair. An asterisk marks a group with fewer than ten samples.</p>
+<div style="overflow:auto"><table><thead><tr><th>Class</th><th>n</th><th>Hudson Fst</th><th>Dxy</th><th>PC distance</th><th>Tree distance</th><th>Net tree distance</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<p>Only classes with two or more samples are shown. Fst and Dxy use the original v4_filtered SNP panel. Dxy uses physical reference length. PC scores are scaled by the square root of each eigenvalue. Net tree distance subtracts the average within-group tip distance from the between-group mean. The full reference tree includes all samples. Compare values within each subgenome.</p>
+</main>
+<script id="payload" type="application/json">EVOLUTION_DATA</script>
+<script>
+const data=JSON.parse(document.getElementById("payload").textContent), $=id=>document.getElementById(id);
+const colors=["#007d79","#c35130"],tau=Math.PI*2;
+let d,one,two;
+function options(sel,items,value){
+ sel.replaceChildren(...items.map(([v,t])=>new Option(t,v)));sel.value=value;
+}
+function start(){
+ const old=[d?.labels[one],d?.labels[two]];
+ d=data[$("sg").value];
+ const groups=d.labels.map((l,i)=>[i,l.replaceAll("_"," ")+" · "+d.counts[i]]).filter(([i])=>d.counts[i]>=2);
+ for(const [k,id] of ["a","b"].entries()){
+  const i=d.labels.indexOf(old[k]);
+  options($(id),groups,d.counts[i]>=2?i:d.labels.indexOf(k?"Landrace_EastAsian (LR_EA)":"Cultivar (CL)"));
+ }
+ for(const [k,id] of ["x","y"].entries())options($(id),d.variance.slice(0,10).map((v,i)=>[i,"PC"+(i+1)+" · "+v.toFixed(1)+"%"]),k);
+ update();
+}
+function ctx(id){let c=$(id).getContext("2d");c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,540,540);return c}
+function line(c,x,y,X,Y,color,w=1){
+ c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke()
+}
+function pca(){
+ const c=ctx("pc"),x=+$("x").value,y=+$("y").value, ids=[one,two];
+ const pts=d.pc.map((p,i)=>[p[x],p[y],ids.indexOf(d.codes[i])]).filter(p=>!$("zoom").checked||p[2]>=0);
+ const bounds=k=>[Math.min(...pts.map(p=>p[k])),Math.max(...pts.map(p=>p[k]))];
+ const [l,r]=bounds(0),[b,t]=bounds(1),scale=430/Math.max(r-l,t-b,1e-12);
+ const X=v=>283+scale*(v-(l+r)/2),Y=v=>252-scale*(v-(t+b)/2);
+ c.font="13px system-ui";c.fillStyle="#566871";
+ for(let i=-2;i<=2;i++){
+  let u=283+i*105,v=252-i*105;
+  line(c,u,22,u,482,"#e6eceb");line(c,53,v,513,v,"#e6eceb");
+  c.textAlign="center";c.fillText(((l+r)/2+i*105/scale).toFixed(2),u,503);
+  c.textAlign="right";c.fillText(((b+t)/2+i*105/scale).toFixed(2),48,v+5);
+ }
+ c.textAlign="center";c.fillText("PC"+(x+1),283,529);c.fillText("PC"+(y+1),31,21);
+ for(let g=-1;g<2;g++){
+  c.fillStyle=g<0?"#a8b5b94d":colors[g]+"94";
+  for(const [a,b,k] of pts)if(g===k){c.beginPath();c.arc(X(a),Y(b),g<0?1.55:2.7,0,tau);c.fill()}
+ }
+ ids.forEach((id,g)=>{
+  const group=pts.filter(p=>p[2]===g);
+  const avg=k=>group.reduce((s,p)=>s+p[k],0)/group.length,u=X(avg(0)),v=Y(avg(1));
+  for(const w of [7,3]){let col=w===7?"white":colors[g];line(c,u-9,v,u+9,v,col,w);line(c,u,v-9,u,v+9,col,w)}
+ });
+}
+function tree(){
+ const c=ctx("tree"),n=d.parent.length,angle=new Float64Array(n),depth=new Float64Array(n),kids=Array.from({length:n},()=>[]);
+ for(let i=1;i<n;i++){kids[d.parent[i]].push(i);depth[i]=depth[d.parent[i]]+1}
+ const unit=198/Math.max(...depth),radius=i=>kids[i].length?12+unit*depth[i]:220;
+ d.tip.forEach((v,i)=>angle[v]=tau*d.order[i]/d.tip.length);
+ c.translate(270,270);c.rotate(-Math.PI/2);
+ function ray(a,r,R,col,w){line(c,r*Math.cos(a),r*Math.sin(a),R*Math.cos(a),R*Math.sin(a),col,w)}
+ for(let i=n-1;i>=0;i--){
+  if(!kids[i].length)continue;
+  const a=angle[kids[i][0]],b=angle[kids[i].at(-1)];
+  angle[i]=(a+b)/2;c.strokeStyle="#82969c";c.lineWidth=.6;c.beginPath();c.arc(0,0,radius(i),a,b);c.stroke();
+  for(const j of kids[i])ray(angle[j],radius(i),radius(j),"#82969c77",.55);
+ }
+ d.tip.forEach((v,i)=>{const g=[one,two].indexOf(d.codes[i]);if(g>=0)ray(angle[v],224+g*19,241+g*19,colors[g],.92)});
+ $("tips").textContent=d.tip.length.toLocaleString()+" tips · inner ring 1 / outer ring 2";
+}
+function update(){
+ one=+$("a").value;two=+$("b").value;
+ if(one===two){two=d.counts.findIndex((n,i)=>i!==one&&n>=2);$("b").value=two}
+ let rows=d.pairs.filter(([i,j])=>i===one||j===one).map(([i,j,...v])=>[i===one?j:i,...v]).sort((a,b)=>a[1]-b[1]);
+ let [, ...values]=rows.find(r=>r[0]===two);
+ $("stats").innerHTML=["Hudson Fst","Dxy per bp","PC1–10 distance","Tree distance","Net tree distance"].map((label,i)=>"<div><span>"+label+"</span><b>"+values[i].toFixed(i===1?6:5)+"</b></div>").join("");
+ $("note").textContent=[one,two].some(i=>d.counts[i]<10||/^(unsure|corrected|Other hexaploids)/.test(d.labels[i]))?"Exploratory comparison · small sample or broad / uncertain category.":"";
+ $("rows").replaceChildren(...rows.map(([i,...v])=>{
+  let tr=document.createElement("tr");if(i===two)tr.className="active";
+  for(const t of [d.labels[i].replaceAll("_"," ")+(d.counts[i]<10?" *":""),d.counts[i],...v.map((a,k)=>a.toFixed(k===1?6:5))])tr.insertCell().textContent=t;
+  tr.onclick=()=>{$("b").value=i;update();window.scrollTo(0,0)};return tr;
+ }));
+ pca();tree();
+}
+$("sg").onchange=start;
+$("a").onchange=$("b").onchange=update;
+$("zoom").onchange=pca;
+for(const id of ["x","y"])$(id).onchange=()=>{if($("x").value===$("y").value)$(id==="x"?"y":"x").value=(+$(id).value+1)%10;pca()};
+start();
+</script></html>

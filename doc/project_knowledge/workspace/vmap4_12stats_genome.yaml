@@ -333,6 +333,7 @@ runs:
       popdep_crosschr_memory_gb: 640
       popdep_skip_vcf_check: true
     status: completed
+    note: "Publish tree removed 2026-12-02. PopDep stays unfiltered by MAPQ; live tree is process/v1_popdep."
 
   - folder: 23run_ld_along_chr_all_homoeologs
     summary: Along-chr r2=0.2 for chr1-chr7 x A/B/D on test_wap_common_refchr; one stacked PNG per subgenome
@@ -708,6 +709,9 @@ runs:
     job: test_plink
     publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/sample_manifest/
     publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/sample_manifest/
+    note: >
+      stats/sample_manifest was removed 2026-12-02. sample_manifest_build now
+      publishes only assoc.keep and wgs_core.keep under process/sample_manifest.
     status: completed_2026-09-02
 
   - folder: 58run_cohort_assoc_skeleton_preview

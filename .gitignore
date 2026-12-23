@@ -35,3 +35,6 @@ work/
 .nextflow.log
 .nextflow.log.*
 pipeline_info/
+
+# Local DSH plugin sources (installed into $DSH_HOME, not part of the pipeline)
+.dsh-plugins/

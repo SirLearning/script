@@ -8,7 +8,8 @@ nextflow.enable.dsl=2
  * PopDepFull / PopDepCrossChr TIGER steps emit per-chr *.popdep.txt.gz; shared popdep_tiger_gz_to_bgzip_tabix
  * converts gzip → BGZF + tabix (label popdep_bgz_tabix, parallel per chr).
  *
- * Published once to frozen params.popdep_dir/variant (default main_raw under vmap4 test_plink/process).
+ * Published once under params.popdep_publish_dir (default process/v1_popdep/site).
+ * Input VCFs stay under params.popdep_dir (main_raw/chrNNN.vcf.gz).
  * Re-runs skip chromosomes that already have *.popdep.txt.bgz (or legacy *.popdep.txt) unless popdep_force_rerun=true.
  * Not part of main.nf — launch only via partial_router.nf --partial_task main_raw_popdepth.
  *
@@ -26,6 +27,7 @@ include { getTigerJarConfig } from '../../../modules/local/infra/infra_tiger.nf'
 include {
     hasPopdepForChr
     countPopdeps
+    popdepGridDir
 } from '../../../modules/local/infra/infra_popdep_reuse.nf'
 
 workflow RUN_MAIN_RAW_POPDEPTH {
@@ -41,6 +43,8 @@ workflow RUN_MAIN_RAW_POPDEPTH {
     }
 
     def popdep_root = params.popdep_dir
+    def grid_root = params.popdep_publish_dir ?: params.popdep_dir
+    def grid_dir = popdepGridDir(grid_root)
     def chr_list = params.popdep_chr_list
         ? params.popdep_chr_list.toString().split(/[,\\s]+/).collect { it.replaceFirst(/^chr/, '').trim() }.findAll { it }
         : (params.chr
@@ -63,11 +67,11 @@ workflow RUN_MAIN_RAW_POPDEPTH {
         def before = chr_list.size()
         chr_list = chr_list.findAll { chr ->
             def id = String.format('chr%03d', chr.toString().toInteger())
-            !hasPopdepForChr(popdep_root, id)
+            !hasPopdepForChr(grid_root, id)
         }
         def skipped = before - chr_list.size()
         if (skipped > 0) {
-            log.info "${params.c_green}Reuse frozen popdepth from:${params.c_reset} ${popdep_root}/variant (${skipped} chr skipped)"
+            log.info "${params.c_green}Reuse frozen popdepth from:${params.c_reset} ${grid_dir} (${skipped} chr skipped)"
         }
     }
 
@@ -80,13 +84,13 @@ workflow RUN_MAIN_RAW_POPDEPTH {
         chr_list = chr_list.findAll { chr -> !missing_vcf.contains(chr.toString()) }
     }
 
-    log.info "main_raw_popdepth: frozen publish root ${params.popdep_publish_dir ?: popdep_root}/variant"
+    log.info "main_raw_popdepth: frozen publish root ${grid_dir}"
     log.info "main_raw_popdepth: input VCFs ${popdep_root}/chrNNN.vcf.gz"
     log.info "main_raw_popdepth: chromosomes to compute ${chr_list}"
 
-    def existing = countPopdeps(popdep_root)
+    def existing = countPopdeps(grid_root)
     if (chr_list.isEmpty()) {
-        log.info "${params.c_green}All popdepth references present (${existing} chr under ${popdep_root}/variant); nothing to run.${params.c_reset}"
+        log.info "${params.c_green}All popdepth references present (${existing} chr under ${grid_dir}); nothing to run.${params.c_reset}"
     } else {
         def pd_config = getTigerJarConfig(params.popdep_tiger_jar, params.home_dir, params.popdep_tiger_app)
         log.info "main_raw_popdepth: TIGER ${params.popdep_tiger_jar} app=${pd_config.app_name}"
@@ -120,7 +124,7 @@ workflow RUN_MAIN_RAW_POPDEPTH {
                 def chr_int = chr.toString().toInteger()
                 def id = String.format('chr%03d', chr_int)
                 def vcf = params.popdep_skip_vcf_check
-                    ? file("${params.home_dir}/00data/popdep_bench/stub.vcf.gz")
+                    ? file("${params.home_dir}/05reliable.lib/10popdep_bench/stub.vcf.gz")
                     : file("${popdep_root}/${id}.vcf.gz", checkIfExists: true)
                 tuple(id, chr_int.toString(), vcf)
             }

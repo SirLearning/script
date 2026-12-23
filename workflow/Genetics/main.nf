@@ -28,7 +28,7 @@ include {
     collinear_sites_prep
     publish_collinear_root
 } from './modules/local/genotype/processor/processor_test.nf'
-include { RUN_WHEAT_INTEGRATED } from './subworkflows/local/wheat/wheat_integrated_study.nf'
+include { RUN_WHEAT_INTEGRATED } from './subworkflows/local/ref_study/watkins_ana.nf'
 
 workflow {
     log.info header()

@@ -66,7 +66,7 @@ process filter_bam_with_samtools {
         -@ ${task.cpus} - - | \\
     samtools sort \\
         -m 4G \\
-        -@ ${task.cpus} - - | \\
+        -@ ${task.cpus} -o - - | \\
     samtools markdup \\
         -r -@ ${task.cpus} - ${bam_id}.rmdup.bam
     echo "Filtered BAM file saved as ${bam_id}.rmdup.bam"
@@ -96,7 +96,7 @@ process filter_bam_with_samtools_no_rmdup {
         -@ ${task.cpus} - - | \\
     samtools sort \\
         -m 4G \\
-        -@ ${task.cpus} - - | \\
+        -@ ${task.cpus} -o - - | \\
     samtools markdup \\
         -@ ${task.cpus} - ${bam_id}.markdup.bam
     echo "Filtered BAM file (no rmdup) saved as ${bam_id}.markdup.bam"

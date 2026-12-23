@@ -19,6 +19,85 @@ def _open(path: str):
         return gzip.open(path, 'rt')
     return open(path, 'rt')
 
+
+def count_data_lines(input_file, skip_prefix="#"):
+    """
+    Count records in a text table, ignoring ``skip_prefix`` header lines.
+
+    PLINK2 ``.pvar`` / ``.bim`` files carry several ``##`` metadata lines before
+    the ``#CHROM`` header, so ``wc -l`` minus one overcounts by the number of
+    header lines. This counts only the data rows in a single streaming pass.
+    """
+    n = 0
+    with _open(str(input_file)) as handle:
+        for line in handle:
+            if not line.strip():
+                continue
+            if skip_prefix and line.startswith(skip_prefix):
+                continue
+            n += 1
+    return n
+
+class IndexedFastaReader:
+    """Random access to a plain FASTA through a samtools ``.fai`` index.
+
+    Only bases are read; headers are skipped by the index arithmetic. Coordinates
+    are 1-based and inclusive, matching GFF and BED-converted positions.
+    """
+
+    def __init__(self, fasta_path, fai_path=None):
+        self.fasta_path = str(fasta_path)
+        index_path = str(fai_path) if fai_path else f"{self.fasta_path}.fai"
+        if not os.path.isfile(index_path):
+            fail(f"FASTA index not found: {index_path}", exc=FileNotFoundError)
+        self.index = {}
+        with open(index_path, "rt") as handle:
+            for line in handle:
+                name, length, offset, linebases, linewidth = line.rstrip("\n").split("\t")[:5]
+                self.index[name] = (
+                    int(length),
+                    int(offset),
+                    int(linebases),
+                    int(linewidth),
+                )
+        self.handle = open(self.fasta_path, "rb")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.close()
+
+    def close(self):
+        if self.handle is not None:
+            self.handle.close()
+            self.handle = None
+
+    def chromosome_length(self, chrom):
+        if chrom not in self.index:
+            fail(f"FASTA has no sequence named {chrom}")
+        return self.index[chrom][0]
+
+    def chromosome_lengths(self):
+        """Sequence name to length for every indexed sequence."""
+        return {name: values[0] for name, values in self.index.items()}
+
+    def fetch(self, chrom, start, end):
+        """Upper-case sequence for 1-based ``start``..``end``, clipped to the sequence."""
+        if chrom not in self.index:
+            fail(f"FASTA has no sequence named {chrom}")
+        length, offset, linebases, linewidth = self.index[chrom]
+        first_base = max(1, int(start))
+        last_base = min(int(end), length)
+        if last_base < first_base:
+            return b""
+        first_offset = offset + (first_base - 1) // linebases * linewidth + (first_base - 1) % linebases
+        last_offset = offset + (last_base - 1) // linebases * linewidth + (last_base - 1) % linebases
+        self.handle.seek(first_offset)
+        chunk = self.handle.read(last_offset - first_offset + 1)
+        return chunk.replace(b"\n", b"").replace(b"\r", b"").upper()
+
+
 def detect_delimiter(first_line: str) -> Optional[str]:
     """
     Detects delimiter (tab, comma) from string content.

@@ -6,7 +6,7 @@ path: /data/home/tusr1/01projects/vmap4/16stats.genome
 purpose: >
   Successor stats module after 14stats.genome reached NN=99. Same science area
   (genotype stats / assess / LD / MAC / popdep partials, combine IBS replots).
-  Numbered runs from 01.
+  Numbered runs 01–99. Full: new stats launches use 18stats.genome.
 default_job: test_plink
 publish_base: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/
 
@@ -279,7 +279,7 @@ runs:
       python -I selfing_filtered_ibs.py --src-dir <repo>/src
       --process-dir <publish>/process/test_common_inter
       --het-dir <publish>/process/test_common_only/sample
-      --popdep-dir <publish>/process/_popdep_n500_cv_reliable
+      --popdep-dir <publish>/process/v1_popdep
       --pairs <info>/all.sample.combine_ibs.pairs.tsv
       --random <info>/all.sample.identity.ploidy_group_ibs.pairs.tsv --outdir full
     mod: test_common_inter
@@ -1209,6 +1209,7 @@ runs:
     params:
       qc_dir: 16stats.genome/75run_d_wap_bam_qc_dist
     publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/bam_qc_dist/
+    note: Publish tree removed 2026-12-02. Live figures are stats/bam_qc_lineage.
     artefacts:
       - plots/d_wap_metric_distributions.png
       - plots/d_wap_metric_histograms.png
@@ -1363,3 +1364,328 @@ runs:
       - plots/all.sample.combine_ibs_ipk_hzau_watkins.watkins_lowcov_vs_homsnp.highlight999.png
       - plots/all.sample.combine_ibs_ipk_hzau_watkins.watkins_lowcov_vs_homsnp.highlight999.missing_sum.png
     status: completed
+
+  - folder: 84run_combine_map_decision_threshold
+    summary: >
+      Python-only re-scoring of combine_map.pair_decisions.tsv on
+      test_common_only hom-SNP IBS: which merged pairs fail 0.997, and the
+      threshold sweep (recall on merged vs false positives on blocked) that
+      would preserve them. No Nextflow entry; figures and tables stay in the
+      run folder.
+    nf_cmd_ref: null
+    screen: null
+    entry_nf: null
+    mod: test_common_only
+    job: test_plink
+    params:
+      decisions: src/resource/sample_combine/combine_map.pair_decisions.tsv
+    artefacts:
+      - decision_summary.tsv
+      - threshold_sweep.tsv
+      - merged_pairs_below_0.997.tsv
+      - decision_ecdf.png
+      - decision_threshold_sweep.png
+      - decision_scatter.png
+      - other_decision_ecdf.png
+      - other_threshold_sweep.png
+      - other_threshold_sweep.tsv
+      - other_decision_summary.tsv
+      - other_pairs_below_0.997.tsv
+    status: completed
+
+  - folder: 85run_d_wap_bam_qc_sep
+    summary: >
+      One figure per metric for the D and WAP BAM QC (mapped fraction,
+      MAPQ>=30, mismatch rate, mean NM, chr6 heterozygosity, called sites) plus
+      a subgenome-resolved multi-region heatmap. Figures are rendered by
+      genetics.genomics.sample.bam_qc_dist through infra.utils.graph; the
+      workflow is plot-only and takes the 75run tables as input.
+    nf_cmd_ref: "doc/progress/2026-11-03.md — NF replay: D/WAP BAM QC separate figures"
+    entry_nf: workflow/Genetics/subworkflows/tmp/d_wap_bam_qc_dist.nf
+    mod: bam_qc_dist
+    job: test_plink
+    params:
+      metrics: 16stats.genome/75run_d_wap_bam_qc_dist/d_wap_metrics_merged.tsv
+      multiregion: 16stats.genome/75run_d_wap_bam_qc_dist/wap_extreme_multiregion.tsv
+      plot_prefix: bam_qc
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/bam_qc_dist/
+    note: Publish tree removed 2026-12-02. Live figures are stats/bam_qc_lineage.
+    artefacts:
+      - plots/bam_qc.mapped_fraction.distribution.png
+      - plots/bam_qc.mapq30.distribution.png
+      - plots/bam_qc.mismatch_rate.distribution.png
+      - plots/bam_qc.mean_nm.distribution.png
+      - plots/bam_qc.het.distribution.png
+      - plots/bam_qc.called_sites.distribution.png
+      - plots/bam_qc.wap_multiregion_mismatch.heatmap.png
+    status: completed
+
+  - folder: 86run_d_wap_bam_qc_wg
+    summary: >
+      Whole-genome-sampled BAM QC for D and WAP: 3 x 50 kb windows per contig
+      (D 45 windows, WAP 129) for mapped fraction, MAPQ>=30, mismatch and mean
+      NM; heterozygosity and called sites come from the test_common_inter pgens
+      (45 chromosomes, plink2 --het summed per sample). One figure per metric.
+    nf_cmd_ref: "doc/progress/2026-11-03.md — NF replay: D/WAP whole-genome BAM QC figures"
+    entry_nf: workflow/Genetics/subworkflows/tmp/d_wap_bam_qc_dist.nf
+    mod: bam_qc_dist_wg
+    job: test_plink
+    params:
+      metrics: 16stats.genome/86run_d_wap_bam_qc_wg/d_wap_metrics_wg_merged.tsv
+      multiregion: 16stats.genome/86run_d_wap_bam_qc_wg/wap_extreme_multiregion.tsv
+      plot_prefix: bam_qc_wg
+      scope_label: " (whole-genome sample)"
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/bam_qc_dist_wg/
+    note: Publish tree removed 2026-12-02. Live figures are stats/bam_qc_lineage.
+    artefacts:
+      - plots/bam_qc_wg.mapped_fraction.distribution.png
+      - plots/bam_qc_wg.mapq30.distribution.png
+      - plots/bam_qc_wg.mismatch_rate.distribution.png
+      - plots/bam_qc_wg.mean_nm.distribution.png
+      - plots/bam_qc_wg.het.distribution.png
+      - plots/bam_qc_wg.called_sites.distribution.png
+      - plots/bam_qc_wg.wap_multiregion_mismatch.heatmap.png
+      - plots/bam_qc_wg.missing_rate.distribution.png
+      - plots/bam_qc_wg.missing_vs_mapped.scatter.png
+    status: completed
+
+  - folder: 87run_d_lineage_bam_qc_stack
+    summary: >
+      D-only BAM QC distributions stacked by dd_lineage from the curation dict
+      (600/600 D tokens matched). One colour per lineage, bars stacked in the
+      same bin, so the overall D shape and its lineage composition share one
+      figure. Used to separate aligner batches from lineage signal. Re-rendered
+      against the 2026-11-04 curation (L2 split into L2/L2E/L2W): the 37
+      bwa-mem2 BAMs are L2E+L2W but straddle the same two modes as the normal
+      L2E/L2W members, and the 7 shared-haplotype samples stay inside L1W.
+      A second set (`--lineage_level coarse`, prefix bam_qc_lineage_coarse)
+      collapses the labels to L1 / L1/L2 / L2 / L3 and additionally isolates
+      D_0565-D_0601 as a `new_download` class so that alignment batch stays
+      visible as its own colour.
+    nf_cmd_ref: "doc/progress/2026-11-04.md — NF replay: D BAM QC stacked by dd_lineage"
+    entry_nf: workflow/Genetics/subworkflows/tmp/d_lineage_bam_qc_stack.nf
+    mod: bam_qc_lineage
+    job: test_plink
+    params:
+      metrics: 16stats.genome/87run_d_lineage_bam_qc_stack/d_wap_metrics_lineage.tsv
+      plot_prefix: bam_qc_lineage
+      cohort: D
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/bam_qc_lineage/
+    artefacts:
+      - plots/bam_qc_lineage.mapped_fraction.stacked.png
+      - plots/bam_qc_lineage.mapq30.stacked.png
+      - plots/bam_qc_lineage.mismatch_rate.stacked.png
+      - plots/bam_qc_lineage.mean_nm.stacked.png
+      - plots/bam_qc_lineage.het.stacked.png
+      - plots/bam_qc_lineage.called_sites.stacked.png
+      - plots/bam_qc_lineage_coarse.mapped_fraction.stacked.png
+      - plots/bam_qc_lineage_coarse.mapq30.stacked.png
+      - plots/bam_qc_lineage_coarse.mismatch_rate.stacked.png
+      - plots/bam_qc_lineage_coarse.mean_nm.stacked.png
+      - plots/bam_qc_lineage_coarse.het.stacked.png
+      - plots/bam_qc_lineage_coarse.called_sites.stacked.png
+      - plots/bam_qc_lineage.missing_rate.stacked.png
+      - plots/bam_qc_lineage_coarse.missing_rate.stacked.png
+      - plots/bam_qc_lineage.missing_vs_mapped.scatter.png
+      - plots/bam_qc_lineage_coarse.missing_vs_mapped.scatter.png
+    status: completed
+
+  - folder: 88run_scan3_pgen_test_merge_scan3
+    summary: >
+      Converts 12 finished scan3 chromosome VCFs (A/B/D nuclear) to PLINK2
+      pfiles with plink2 --make-pgen, two forks at a time, and publishes
+      chrNNN_final.{pgen,psam,pvar} under process/test_merge_scan3. New tmp
+      entry scan3_make_pgen.nf; --chr-set 42 is required for codes above 22.
+    nf_cmd_ref: "doc/progress/2026-11-03.md — NF replay: scan3 pgen build + merge-het analysis (test_merge_scan3)"
+    screen: scan3_merge_scan3
+    entry_nf: workflow/Genetics/subworkflows/tmp/scan3_make_pgen.nf
+    mod: test_merge_scan3
+    job: test_plink
+    params:
+      chromosomes: chr002,chr003,chr004,chr010,chr012,chr014,chr016,chr028,chr030,chr032,chr038,chr042
+      vcf_dir: 04runScreens/26run_scan3_all_stream/out/all/gen3/VCF
+      chr_set: 42
+      pgen_max_forks: 12
+      pgen_threads: 8
+      pgen_memory_mb: 60000
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_merge_scan3/
+    status: completed
+
+  - folder: 89run_scan3_merge_het_test_merge_scan3
+    summary: >
+      Per-chromosome merged-heterozygosity analysis for test_merge_scan3,
+      mirroring test_merge_chr6: plink2 --het on the scan3 pfile, then
+      scan3_merge_het_check (D_ split/no-D only on D chromosomes) and
+      scan3_merge_het_before_after against main_raw. Chained after 88run.
+    nf_cmd_ref: "doc/progress/2026-11-03.md — NF replay: scan3 pgen build + merge-het analysis (test_merge_scan3)"
+    screen: scan3_merge_scan3
+    entry_nf: workflow/Genetics/subworkflows/tmp/scan3_merge_het_check.nf
+    mod: test_merge_scan3
+    job: test_plink
+    params:
+      chromosomes: 002:A,003:B,004:B,010:B,012:D,014:A,016:B,028:B,030:D,032:A,038:A,042:D
+      merge_maps: 00data/05taxaBamMap/final.{A,B,D}.taxaMergeMap.txt
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_merge_scan3/
+    status: completed
+
+  - folder: 95run_scan3_subgenome_het_test_merge_scan3
+    summary: >
+      Pools test_merge_scan3 chromosomes by sub-genome (A 002/014/032/038,
+      B 003/004/010/016/028, D 012/030/042) and repeats the merged-vs-unmerged
+      and before/after heterozygosity analysis once per sub-genome. Counts are
+      summed from per-chromosome plink2 --het tables (exact), so no pgen merge
+      is needed. Prefixes A_genome/B_genome/D_genome.
+    nf_cmd_ref: "doc/progress/2026-11-05.md — NF replay: test_merge_scan3 pooled by sub-genome"
+    screen: scan3_subgenome
+    entry_nf: workflow/Genetics/subworkflows/tmp/scan3_subgenome_before_after.nf
+    mod: test_merge_scan3
+    job: test_plink
+    params:
+      subgenomes: "A:002,014,032,038 B:003,004,010,016,028 D:012,030,042"
+      merge_maps: 00data/05taxaBamMap/final.{A,B,D}.taxaMergeMap.txt
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_merge_scan3/
+    artefacts:
+      - info/A_genome.sample.het.info.tsv
+      - info/A_genome.merged.before_after.summary.info.tsv
+      - plots/A_genome.sample.het.distribution.png
+      - plots/A_genome.merged.before_after.scatter.png
+    status: completed
+
+  - folder: 90run_pca_ploidy_replot
+    summary: >
+      Replot PLINK2 approx PCA from existing process/{mod}/pca/*.pca.eigenvec for
+      test_common_inter and test_common_only, adding the ploidy-coloured
+      {A,B,D,Others}.sample.pca.ploidy.png beside the Group-coloured pca.png.
+    nf_cmd_ref: "doc/progress/2026-11-04.md — NF replay: ploidy PCA replot (test_common_inter, test_common_only)"
+    screen: pca_ploidy_replot
+    entry_nf: workflow/Genetics/subworkflows/tmp/pca_plot_replot.nf
+    mod: test_common_inter,test_common_only
+    job: test_plink
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/
+    status: completed
+
+  - folder: 93run_wap_common_gcta
+    summary: >
+      GCTA fastGWA-mlm for plant height on test_wap_common_refchr, same WAP
+      keep, PH_M_cm_mean, and subgenome-A PCs as the published plink2 GLM.
+      GLM is not rerun.
+    nf_cmd_ref: "doc/progress/2026-11-04.md — NF replay: WAP common GCTA fastGWA-mlm"
+    screen: wapgcta
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: assoc_wap
+    mod: test_wap_common_refchr
+    job: test_plink
+    params:
+      assoc_wap_trait: PH_M_cm_mean
+      assoc_wap_pheno: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/wap_ph/phenotype/wap_ph.pheno.tsv
+      assoc_wap_covar: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_wap_common_refchr/assoc/pca/A.wap.pca.eigenvec
+      assoc_wap_glm: false
+      assoc_wap_gcta: true
+      assoc_wap_gcta_sparse_cutoff: 0.05
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_wap_common_refchr/assoc/
+    publish_stats: "/data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_wap_common_refchr/{info,plots,logs}/"
+    status: completed_2026-11-04
+
+  - folder: 91run_sample_ploidy_replot
+    summary: >
+      First attempt to replot ref-IBS, IBS-MDS and LD-pruned PCA from existing
+      artefacts for test_common_inter / test_common_only. Stopped on request
+      before completion; superseded by 92run.
+    nf_cmd_ref: "doc/progress/2026-11-04.md — NF replay: ploidy structure replot"
+    entry_nf: workflow/Genetics/subworkflows/tmp/sample_ploidy_replot.nf
+    mod: test_common_inter,test_common_only
+    job: test_plink
+    status: aborted
+
+  - folder: 92run_sample_ploidy_tol
+    summary: >
+      PCA + ref-IBS + IBS-MDS + LD-pruned PCA replots with the Paul Tol bright
+      ploidy palette; rewrites *.ploidy.png for both mods (fresh work dir, no
+      Nextflow cache reuse of the old-colour PNGs).
+    nf_cmd_ref: "doc/progress/2026-11-04.md — NF replay: ploidy structure replot"
+    entry_nf: workflow/Genetics/subworkflows/tmp/sample_ploidy_replot.nf
+    mod: test_common_inter,test_common_only
+    job: test_plink
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/{mod}/plots/
+    status: completed
+
+  - folder: 93run_sample_ploidy_tol_a75
+    summary: >
+      Same replots at PLOIDY_PLOT_ALPHA 0.75 so the Tol hues stay solid against
+      the dense AABBDD cloud; supersedes the 0.5-alpha 92run figures in place.
+    nf_cmd_ref: "doc/progress/2026-11-04.md — NF replay: ploidy structure replot"
+    entry_nf: workflow/Genetics/subworkflows/tmp/sample_ploidy_replot.nf
+    mod: test_common_inter,test_common_only
+    job: test_plink
+    params:
+      ploidy_plot_alpha: 0.75
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/{mod}/plots/
+    status: completed
+
+  - folder: 96run_wap_f3_panel
+    summary: >
+      All-sample main_raw filter (MAC>=5, PopDep keep80, excess-het P>1e-6),
+      then WAP MAC>=1 extracts test_wap_f3_exon and test_wap_f3_common_refchr
+      (common is WAP MAF>0.01 on linear chromosomes). Chain continues with
+      mean and year+replicate BLUE GWAS for plant height and days to heading.
+    nf_cmd_ref: "doc/progress/2026-11-05.md — NF replay: wap f3 panel extract and GWAS chain"
+    screen: wapf3
+    entry_nf: workflow/Genetics/subworkflows/tmp/wap_f3_chain.sh
+    mod: test_wap_f3_exon,test_wap_f3_common_refchr
+    job: test_plink
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/{test_wap_f3_exon,test_wap_f3_common_refchr,_panel_mac5_pop80_het,wap_f3_pheno}/
+    publish_stats: "/data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/{test_wap_f3_exon,test_wap_f3_common_refchr,wap_f3_pheno}/"
+    status: stopped_2026-11-05
+    note: >
+      Stopped at 15:51 when the panel filter return value changed under the
+      running job. Superseded by 98run. Work directory left in place.
+
+  - folder: 97run_wap_f3_direct
+    summary: >
+      First one-step thinned extract. Stopped because base.config mod=null
+      made gff_feature_bed publish test_plink/process/null.
+    nf_cmd_ref: "doc/progress/2026-11-05.md — NF replay: wap f3 direct extract stopped"
+    screen: wapf3
+    entry_nf: workflow/Genetics/subworkflows/tmp/wap_f3_chain.sh
+    mod: test_wap_f3_exon,test_wap_f3_common_refchr
+    job: test_plink
+    status: stopped_2026-11-05
+
+  - folder: 98run_wap_f3_direct
+    summary: >
+      One plink2 pass per dataset from main_raw. Panel keep-list stays in the
+      task work dir. Exon thin 0.005, common MAF>=0.01 and thin 0.01895, both
+      seed 42, then WAP MAC>=1. Chain continues with mean and BLUE GWAS.
+    nf_cmd_ref: "doc/progress/2026-11-05.md — NF replay: wap f3 direct extract and GWAS chain"
+    screen: wapf3
+    entry_nf: workflow/Genetics/subworkflows/tmp/wap_f3_chain.sh
+    mod: test_wap_f3_exon,test_wap_f3_common_refchr
+    job: test_plink
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/{test_wap_f3_exon,test_wap_f3_common_refchr,_panel_mac5_pop80_het,wap_f3_pheno}/
+    publish_stats: "/data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/{test_wap_f3_exon,test_wap_f3_common_refchr,wap_f3_pheno}/"
+    status: stopped_2026-11-05
+    note: >
+      Stopped the same afternoon. Exon --thin 0.005 left 644 sites on chr032
+      (175733 exon sites before thin). Superseded by 99run.
+
+  - folder: 99run_wap_f3_direct
+    summary: >
+      One plink2 pass per dataset from main_raw. Exon is not thinned. Common
+      keeps MAF>=0.01 and --thin 0.01895, seed 42, then WAP MAC>=1. Chain
+      continues with mean and BLUE GWAS.
+    nf_cmd_ref: "doc/progress/2026-11-05.md — NF replay: wap f3 exon unthinned"
+    screen: wapf3
+    entry_nf: workflow/Genetics/subworkflows/tmp/wap_f3_chain.sh
+    mod: test_wap_f3_exon,test_wap_f3_common_refchr
+    job: test_plink
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/{test_wap_f3_exon,test_wap_f3_common_refchr,_panel_mac5_pop80_het,wap_f3_pheno}/
+    publish_stats: "/data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/{test_wap_f3_exon,test_wap_f3_common_refchr,wap_f3_pheno,test_pheno_process}/"
+    status: completed_2026-11-06
+    note: >
+      Resumed 2026-11-05 with extract maxForks 8. Chain finished 2026-11-06
+      01:15. Mean-vs-BLUE comparison published under stats/null because
+      params.mod was null. The panel directory was removed 2026-12-02 after
+      the VCF rebuild. The next filter recomputes F into process/v1_filtered.
+      On 2026-12-02 those null directories were renamed to test_pheno_process
+      (stats: mean_blue plots; process: the stray null.extract.bed). Later
+      compare runs publish to stats/test_pheno_process.

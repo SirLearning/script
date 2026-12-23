@@ -37,7 +37,7 @@ workflow {
     def sample_qc = params.popdep_loo_sample_qc_tsv
         ?: "${params.home_dir}/00data/05taxaBamMap/popdep/tb.N500_gam_credible_deep.gam_credible_deep_top500.info.tsv"
     def manifest = params.popdep_loo_aneuploidy_manifest
-        ?: "${params.home_dir}/00data/popdep_bench/n500_aneuploidy_samechr_loo.manifest.tsv"
+        ?: "${params.home_dir}/05reliable.lib/10popdep_bench/n500_aneuploidy_samechr_loo.manifest.tsv"
     def aneu_root = params.popdep_loo_aneuploidy_compare_publish_root
         ?: "${params.output_dir}/${params.job}/process/_popdep_n500_loo_aneuploidy_samechr"
 

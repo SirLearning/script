@@ -9,7 +9,7 @@ This repository is the **Genetics Analysis Pipeline & Library** (`script`): Next
 | Agent host | What to load |
 |------------|--------------|
 | **Cursor** | Rules and skills under `.cursor/` are applied automatically when configured in the IDE. |
-| **Codex, Claude Code, or other agents** | At session start, read every file listed in **Rules** and any **Skills** relevant to the task. For `.mdc` rules, the markdown body below the YAML frontmatter is binding. |
+| **Codex, Claude Code, or other agents** | At session start, read the **Always** rules once; read path-specific rules and skills only when relevant and before touching matching paths. Reassess on scope change, and reload changed portions only. For `.mdc` rules, the markdown body below the YAML frontmatter is binding. |
 
 When instructions conflict, prefer the **most specific** rule for the path or task (e.g. Nextflow edits → `workstation-nextflow.mdc`; Python under `src/python/` → `workstation-python.mdc`). Global guardrails always apply via `workstation-core.mdc`.
 
@@ -17,7 +17,7 @@ When instructions conflict, prefer the **most specific** rule for the path or ta
 
 | File | Scope |
 |------|--------|
-| [`.cursor/rules/workstation-core.mdc`](.cursor/rules/workstation-core.mdc) | **Always** — role, edit guardrails, repo map, vmap4 run policy, plotting conventions |
+| [`.cursor/rules/workstation-core.mdc`](.cursor/rules/workstation-core.mdc) | **Always** — GPT coordination, CodeBuddy Web scheduling on lulab243 (`http://127.0.0.1:3082`) by default, DSH execution on explicit request with GPT-owned decisions and approvals, opt-in `codex_run` native subagent execution, mode-specific independent read-only review, role, edit guardrails, repo map, vmap4 run policy, plotting conventions |
 | [`.cursor/rules/progress-logging.mdc`](.cursor/rules/progress-logging.mdc) | **Always** — daily progress log, NF replay blocks, write triggers |
 | [`.cursor/rules/workstation-nextflow.mdc`](.cursor/rules/workstation-nextflow.mdc) | `workflow/**/*.nf`, `workflow/Genetics/docs/**` |
 | [`.cursor/rules/workstation-python.mdc`](.cursor/rules/workstation-python.mdc) | `src/python/**/*.py` |
@@ -91,7 +91,7 @@ Add new skills under `.cursor/skills/` and link them here—keep `AGENTS.md` as 
 
 - Follow **workstation-core** for language (English in versioned text), minimal diffs, and operational guardrails.
 - **Repo vs run vs publish:** edit code under `/data/home/tusr1/git/script` only (no `work/`, `.nextflow*`, `pipeline_info/`). Run Nextflow from `/data/home/tusr1/01projects/vmap4/<module>/<NNrun_*>/` — **prefer `10stats.genome/`** for new stats work; **never** default to overcrowded `08stats.genome/`. When a module's highest `NNrun_*` reaches **99**, create successor module **`NN+2<name>/`** (e.g. `12stats.genome`) per **workstation-core** guardrail 9. Published artefacts live under `/data1/dazheng_tusr1/vmap4.VCF.v1/…`.
-- **Pipeline layout:** `modules/local/` (process libs); `subworkflows/local/{entry,plink,wheat,upstream,partial}/`; partial reruns via `partial_router.nf --partial_task`; ops FTP under `subworkflows/tmp/ops/`. No `workflow/Genetics/tmp/` or repo `resources/`.
+- **Pipeline layout:** `modules/local/` (process libs); `subworkflows/local/{entry,plink,ref_study,upstream,partial}/`; partial reruns via `partial_router.nf --partial_task`; ops FTP under `subworkflows/tmp/ops/`. No `workflow/Genetics/tmp/` or repo `resources/`.
 - **Conda:** `run` for Nextflow; `stats` for Python stats / pytest; `anno` for VEP / SnpEff; immutable inputs under `/data1/dazheng_tusr1/vmap4.VCF.v1`.
 - Do not `git commit` unless the user explicitly asks.
 - **Never run destructive shell** (`rm`, `find -delete`, publish-tree cleanup, etc.) without the user's explicit same-message approval; see **workstation-core** guardrail 5.

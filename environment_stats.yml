@@ -52,6 +52,8 @@ dependencies:
   # pip packages
   - pip
   - pip:
+      - six    # required by ete3 3.1.3
+      - ete3   # Tree.robinson_foulds for unrooted tree distances
       - hail   # Conda environment pip fine-grained installation
       - cookiecutter
       - upsetplot

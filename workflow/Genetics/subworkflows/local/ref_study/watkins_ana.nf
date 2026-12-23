@@ -1,7 +1,8 @@
 nextflow.enable.dsl=2
 
 /*
- * Wheat integrated study design: compose processor (PLINK2/awk), GWAS, and stats plot modules.
+ * Watkins reference study: compose processor (PLINK2/awk), GWAS, and stats plot modules
+ * the same way other analysis subworkflows do.
  * Invoked from main.nf via RUN_WHEAT_INTEGRATED or partial_router.nf (--partial_task wheat_from_plink).
  */
 
@@ -164,7 +165,8 @@ workflow RUN_WHEAT_INTEGRATED {
         }
         report_hapmap_table(file(params.wheat_hapmap_input), prefix)
     } else if (params.mod == 'wheat_gwas') {
-        if (!params.wheat_gwas_phenotype) {
+        def gcta_grm = params.wheat_gwas_tool == 'gcta' && !params.wheat_gwas_association
+        if (!params.wheat_gwas_phenotype && !gcta_grm) {
             error "wheat_gwas requires params.wheat_gwas_phenotype."
         }
         if (params.wheat_gwas_association) {
@@ -173,8 +175,7 @@ workflow RUN_WHEAT_INTEGRATED {
             def ch_p = channel.from(listMergedSubgenomeTestPfileTuples(
                 params.process_dir ?: "${params.output_dir}/${params.job}/process/${params.wheat_plink_source_mod}"
             ))
-            def gcta = gcta_gwas(ch_p, file(params.wheat_gwas_phenotype), params.wheat_gwas_trait)
-            plot_gwas_association(gcta.glm, gcta.source, prefix)
+            gcta_gwas(ch_p)
         } else if (params.wheat_plink_source_mod) {
             def proc_dir = params.process_dir ?: "${params.output_dir}/${params.job}/process/${params.wheat_plink_source_mod}"
             def ch_p = channel.from(listMergedSubgenomeTestPfileTuples(proc_dir))

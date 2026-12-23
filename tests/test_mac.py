@@ -38,6 +38,22 @@ def test_compute_mac_table_het_site():
     assert out.loc[0, "Ref_Count"] == 18
     assert out.loc[0, "MAC"] == 2
     assert out.loc[0, "Het_Fraction"] == pytest.approx(1.0)
+    assert out.loc[0, "Carrier_Het_Prob"] == pytest.approx(1.0)
+
+
+def test_compute_mac_table_carrier_het_prob_counts_samples():
+    df = pd.DataFrame([_sample_gcount_row(HET_REF_ALT_CTS=4, TWO_ALT_GENO_CTS=3, HOM_REF_CT=20)])
+    out = _compute_mac_table(df)
+    assert out.loc[0, "MAC"] == 10
+    assert out.loc[0, "Het_Fraction"] == pytest.approx(0.4)
+    assert out.loc[0, "Carrier_Het_Prob"] == pytest.approx(4 / 7)
+
+
+def test_compute_mac_table_carrier_het_prob_when_ref_is_minor():
+    df = pd.DataFrame([_sample_gcount_row(HET_REF_ALT_CTS=2, TWO_ALT_GENO_CTS=20, HOM_REF_CT=1)])
+    out = _compute_mac_table(df)
+    assert out.loc[0, "MAC"] == 4
+    assert out.loc[0, "Carrier_Het_Prob"] == pytest.approx(2 / 3)
 
 
 def test_compute_mac_table_mac1_singleton():

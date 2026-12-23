@@ -1,0 +1,176 @@
+area_coarse	area_coarse_code	country	note
+West Asia	WA	Iran	
+West Asia	WA	Iraq	
+West Asia	WA	Israel	
+West Asia	WA	Jordan	
+West Asia	WA	Kuwait	
+West Asia	WA	Lebanon	
+West Asia	WA	Northern Cyprus	unrecognised state on Cyprus; follows Cyprus into West Asia here
+West Asia	WA	Oman	
+West Asia	WA	Palestine	
+West Asia	WA	Qatar	
+West Asia	WA	Saudi Arabia	
+West Asia	WA	Syria	
+West Asia	WA	Turkey	
+West Asia	WA	United Arab Emirates	
+West Asia	WA	Yemen	
+South & Central Asia	SCA	Afghanistan	
+South & Central Asia	SCA	Armenia	kept in SCA as in the cohort table (Caucasus)
+South & Central Asia	SCA	Azerbaijan	kept in SCA as in the cohort table (Caucasus)
+South & Central Asia	SCA	Bangladesh	
+South & Central Asia	SCA	Bhutan	
+South & Central Asia	SCA	Georgia	kept in SCA as in the cohort table (Caucasus)
+South & Central Asia	SCA	India	
+South & Central Asia	SCA	Kazakhstan	
+South & Central Asia	SCA	Kyrgyzstan	
+South & Central Asia	SCA	Nepal	
+South & Central Asia	SCA	Pakistan	
+South & Central Asia	SCA	Sri Lanka	
+South & Central Asia	SCA	Tajikistan	
+South & Central Asia	SCA	Turkmenistan	
+South & Central Asia	SCA	Uzbekistan	
+East Asia	EA	Brunei	South-East Asia folded into EA; the six-region scheme has no SE Asia tier
+East Asia	EA	Cambodia	South-East Asia folded into EA; the six-region scheme has no SE Asia tier
+East Asia	EA	China	
+East Asia	EA	East Timor	South-East Asia folded into EA; the six-region scheme has no SE Asia tier
+East Asia	EA	Indonesia	South-East Asia folded into EA; the six-region scheme has no SE Asia tier
+East Asia	EA	Japan	
+East Asia	EA	Laos	South-East Asia folded into EA; the six-region scheme has no SE Asia tier
+East Asia	EA	Malaysia	South-East Asia folded into EA; the six-region scheme has no SE Asia tier
+East Asia	EA	Mongolia	
+East Asia	EA	Myanmar	South-East Asia folded into EA; the six-region scheme has no SE Asia tier
+East Asia	EA	North Korea	
+East Asia	EA	Philippines	South-East Asia folded into EA; the six-region scheme has no SE Asia tier
+East Asia	EA	South Korea	
+East Asia	EA	Taiwan	
+East Asia	EA	Thailand	South-East Asia folded into EA; the six-region scheme has no SE Asia tier
+East Asia	EA	Vietnam	South-East Asia folded into EA; the six-region scheme has no SE Asia tier
+Europe	EU	Albania	
+Europe	EU	Austria	
+Europe	EU	Belarus	
+Europe	EU	Belgium	
+Europe	EU	Bosnia and Herzegovina	
+Europe	EU	Bulgaria	
+Europe	EU	Croatia	
+Europe	EU	Cyprus	kept in EU as in the cohort table, though the UN geoscheme says Western Asia
+Europe	EU	Czechia	
+Europe	EU	Denmark	
+Europe	EU	Estonia	
+Europe	EU	Finland	
+Europe	EU	France	
+Europe	EU	Germany	
+Europe	EU	Greece	
+Europe	EU	Hungary	
+Europe	EU	Iceland	
+Europe	EU	Ireland	
+Europe	EU	Italy	
+Europe	EU	Kosovo	
+Europe	EU	Latvia	
+Europe	EU	Lithuania	
+Europe	EU	Luxembourg	
+Europe	EU	Moldova	
+Europe	EU	Montenegro	
+Europe	EU	Netherlands	
+Europe	EU	North Macedonia	
+Europe	EU	Norway	
+Europe	EU	Poland	
+Europe	EU	Portugal	
+Europe	EU	Republic of Serbia	
+Europe	EU	Romania	
+Europe	EU	Russia	kept in EU as in the cohort table; the wheat belt is in European Russia
+Europe	EU	Slovakia	
+Europe	EU	Slovenia	
+Europe	EU	Spain	
+Europe	EU	Sweden	
+Europe	EU	Switzerland	
+Europe	EU	Ukraine	
+Europe	EU	United Kingdom	
+Africa	AF	Algeria	
+Africa	AF	Angola	
+Africa	AF	Benin	
+Africa	AF	Botswana	
+Africa	AF	Burkina Faso	
+Africa	AF	Burundi	
+Africa	AF	Cameroon	
+Africa	AF	Central African Republic	
+Africa	AF	Chad	
+Africa	AF	Democratic Republic of the Congo	
+Africa	AF	Djibouti	
+Africa	AF	Egypt	
+Africa	AF	Equatorial Guinea	
+Africa	AF	Eritrea	
+Africa	AF	Ethiopia	
+Africa	AF	Gabon	
+Africa	AF	Gambia	
+Africa	AF	Ghana	
+Africa	AF	Guinea	
+Africa	AF	Guinea-Bissau	
+Africa	AF	Ivory Coast	
+Africa	AF	Kenya	
+Africa	AF	Lesotho	
+Africa	AF	Liberia	
+Africa	AF	Libya	
+Africa	AF	Madagascar	
+Africa	AF	Malawi	
+Africa	AF	Mali	
+Africa	AF	Mauritania	
+Africa	AF	Morocco	
+Africa	AF	Mozambique	
+Africa	AF	Namibia	
+Africa	AF	Niger	
+Africa	AF	Nigeria	
+Africa	AF	Republic of the Congo	
+Africa	AF	Rwanda	
+Africa	AF	Senegal	
+Africa	AF	Sierra Leone	
+Africa	AF	Somalia	
+Africa	AF	Somaliland	
+Africa	AF	South Africa	
+Africa	AF	South Sudan	
+Africa	AF	Sudan	
+Africa	AF	Togo	
+Africa	AF	Tunisia	
+Africa	AF	Uganda	
+Africa	AF	United Republic of Tanzania	
+Africa	AF	Western Sahara	
+Africa	AF	Zambia	
+Africa	AF	Zimbabwe	
+Africa	AF	eSwatini	
+Americas	AM	Argentina	
+Americas	AM	Belize	
+Americas	AM	Bolivia	
+Americas	AM	Brazil	
+Americas	AM	Canada	
+Americas	AM	Chile	
+Americas	AM	Colombia	
+Americas	AM	Costa Rica	
+Americas	AM	Cuba	
+Americas	AM	Dominican Republic	
+Americas	AM	Ecuador	
+Americas	AM	El Salvador	
+Americas	AM	Falkland Islands	
+Americas	AM	Greenland	
+Americas	AM	Guatemala	
+Americas	AM	Guyana	
+Americas	AM	Haiti	
+Americas	AM	Honduras	
+Americas	AM	Jamaica	
+Americas	AM	Mexico	
+Americas	AM	Nicaragua	
+Americas	AM	Panama	
+Americas	AM	Paraguay	
+Americas	AM	Peru	
+Americas	AM	Puerto Rico	
+Americas	AM	Suriname	
+Americas	AM	The Bahamas	
+Americas	AM	Trinidad and Tobago	
+Americas	AM	United States of America	
+Americas	AM	Uruguay	
+Americas	AM	Venezuela	
+Oceania	OC	Australia	
+Oceania	OC	Fiji	
+Oceania	OC	New Caledonia	
+Oceania	OC	New Zealand	
+Oceania	OC	Papua New Guinea	
+Oceania	OC	Solomon Islands	
+Oceania	OC	Vanuatu	

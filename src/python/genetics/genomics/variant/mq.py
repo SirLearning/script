@@ -23,8 +23,23 @@ from infra.utils.graph import (
 )
 from infra.utils.io import load_df_from_space_sep_no_header, load_df_from_tsv, save_df_to_tsv
 
-# Frozen vmap4 test_plink site-MQ reference (partial abstract_mq_50_bams one-off build).
-DEFAULT_MQ_DIR = "/data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/abstract_mq_50_bams"
+# Frozen vmap4 test_plink site-MQ reference (50-BAM mpileup, files at the directory root).
+DEFAULT_MQ_DIR = "/data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_pileup_mq"
+
+
+def site_mq_store_dir(mq_dir=None) -> Path:
+    """Directory that holds ``chrNNN.site_mq.*``.
+
+    ``v1_pileup_mq`` keeps the files at the directory root. Older trees use
+    ``reference/``.
+    """
+    root = Path(mq_dir or DEFAULT_MQ_DIR)
+    if any(root.glob("chr*.site_mq.ref.*")):
+        return root
+    nested = root / "reference"
+    if nested.is_dir() and any(nested.glob("chr*.site_mq.ref.*")):
+        return nested
+    return root
 
 # Process-step variant MQ table: {subgenome}.mq.info.tsv (PLINK-style #CHROM header).
 VARIANT_MQ_INFO_SUFFIX = ".mq.info.tsv"
@@ -37,7 +52,7 @@ def variant_mq_info_filename(subgenome_id: str) -> str:
 
 def site_mq_ref_path(chr_id, mq_dir=None):
     """Path to padded reference grid (*.site_mq.ref.txt.gz preferred)."""
-    root = Path(mq_dir or DEFAULT_MQ_DIR) / "reference"
+    root = site_mq_store_dir(mq_dir)
     gz = root / f"{chr_id}.site_mq.ref.txt.gz"
     if gz.exists():
         return gz
@@ -46,7 +61,7 @@ def site_mq_ref_path(chr_id, mq_dir=None):
 
 def site_mq_ref_bgz_path(chr_id, mq_dir=None):
     """BGZF copy of site_mq.ref for tabix random access (built once from *.txt.gz)."""
-    return Path(mq_dir or DEFAULT_MQ_DIR) / "reference" / f"{chr_id}.site_mq.ref.txt.bgz"
+    return site_mq_store_dir(mq_dir) / f"{chr_id}.site_mq.ref.txt.bgz"
 
 
 def site_mq_ref_tbi_path(chr_id, mq_dir=None):
@@ -56,7 +71,7 @@ def site_mq_ref_tbi_path(chr_id, mq_dir=None):
 
 def site_mq_calls_path(chr_id, mq_dir=None):
     """Path to mpileup calls table (*.site_mq.calls.tsv.gz)."""
-    return Path(mq_dir or DEFAULT_MQ_DIR) / "reference" / f"{chr_id}.site_mq.calls.tsv.gz"
+    return site_mq_store_dir(mq_dir) / f"{chr_id}.site_mq.calls.tsv.gz"
 
 
 def load_mq_data(filepath, keep_missing=False):

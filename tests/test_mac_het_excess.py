@@ -224,3 +224,202 @@ def test_popdep_het_filter_scatter_colors_pass_and_fail(tmp_path: Path):
         / "A.variant.popdep.het_filter.scatter_RelativeDepth_CV_vs_RelativeDepth_Mean.log.png"
     ).exists()
     assert not list(tmp_path.glob("*.pgen"))
+
+
+def test_carrier_het_cutoff_matches_het_among_carriers():
+    from genetics.genomics.variant.mac_het_excess import carrier_het_cutoff_heatmap_coords
+
+    h_cut = max_allowed_het(4, 0.9, 1e-6, n_diploid=100)
+    xs, ys = carrier_het_cutoff_heatmap_coords(
+        4, 0.9, alpha=1e-6, n_diploid=100, het_bin_width=0.05
+    )
+    prob = (2.0 * h_cut) / (4 + h_cut)
+    assert xs[-2] == 4.0
+    assert xs[-1] == 5.0
+    assert ys[-1] == pytest.approx((1.0 - prob) / 0.05)
+    _xs, fine = carrier_het_cutoff_heatmap_coords(
+        4, 0.9, alpha=1e-6, n_diploid=100, het_bin_width=0.01
+    )
+    assert fine[-1] == pytest.approx((1.0 - prob) / 0.01)
+
+
+def test_carrier_het_heatmap_writes_window(tmp_path: Path):
+    from genetics.genomics.variant.mac_het_excess import ana_mac_carrier_het_heatmap
+
+    rows = [
+        "CHROM\tID\tREF\tALT\tHOM_REF_CT\tHET_REF_ALT_CTS\tTWO_ALT_GENO_CTS\tHAP_REF_CT\tHAP_ALT_CTS\tMISSING_CT"
+    ]
+    for i in range(12):
+        rows.append(f"1\t1-{i}\tA\tG\t100\t2\t1\t0\t0\t0")
+    gcount = tmp_path / "A.info.gcount"
+    gcount.write_text("\n".join(rows) + "\n")
+    het = tmp_path / "A.info.het"
+    het.write_text("#FID\tIID\tO_HOM\tE_HOM\tO_HET\tE_HET\tOBS_CT\tF\n0\ts1\t10\t8\t1\t4\t11\t0.95\n")
+    prefix = str(tmp_path / "A.variant.mac")
+    ana_mac_carrier_het_heatmap(
+        str(gcount), prefix, het_path=str(het), alpha=1e-6, mac_maxes=(100,)
+    )
+    assert (tmp_path / "A.variant.mac.heatmap_mac_carrier_het.0_100.png").exists()
+    th = pd.read_csv(f"{prefix}.carrier_het.th.tsv", sep="\t")
+    assert float(th.loc[0, "F_panel"]) == pytest.approx(0.95)
+
+
+def test_carrier_het_heatmap_uses_fixed_f_and_several_alphas(tmp_path: Path):
+    from genetics.genomics.variant.mac_het_excess import ana_mac_carrier_het_heatmap
+
+    rows = [
+        "CHROM\tID\tREF\tALT\tHOM_REF_CT\tHET_REF_ALT_CTS\tTWO_ALT_GENO_CTS\tHAP_REF_CT\tHAP_ALT_CTS\tMISSING_CT"
+    ]
+    for i in range(8):
+        rows.append(f"1\t1-{i}\tA\tG\t80\t4\t2\t0\t0\t0")
+    gcount = tmp_path / "A.info.gcount"
+    gcount.write_text("\n".join(rows) + "\n")
+    prefix = str(tmp_path / "A.variant.mac")
+    ana_mac_carrier_het_heatmap(
+        str(gcount),
+        prefix,
+        f_panel=0.9,
+        alphas=(1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 0.1),
+        mac_maxes=(100,),
+        het_bin_width=0.01,
+    )
+    th = pd.read_csv(f"{prefix}.carrier_het.th.tsv", sep="\t")
+    assert float(th.loc[0, "F_panel"]) == pytest.approx(0.9)
+    assert th.loc[0, "F_source"] == "supplied"
+    assert th.loc[0, "p_threshold"] == "1e-06,1e-05,1e-04,1e-03,1e-02,0.1"
+
+
+def test_mac_h_count_heatmap_writes_window(tmp_path: Path):
+    from genetics.genomics.variant.mac_het_excess import ana_mac_h_count_heatmap
+
+    rows = [
+        "CHROM\tID\tREF\tALT\tHOM_REF_CT\tHET_REF_ALT_CTS\tTWO_ALT_GENO_CTS\tHAP_REF_CT\tHAP_ALT_CTS\tMISSING_CT"
+    ]
+    for i in range(8):
+        rows.append(f"1\t1-{i}\tA\tG\t80\t4\t2\t0\t0\t0")
+    gcount = tmp_path / "A.info.gcount"
+    gcount.write_text("\n".join(rows) + "\n")
+    prefix = str(tmp_path / "A.variant.mac")
+    ana_mac_h_count_heatmap(
+        str(gcount),
+        prefix,
+        f_panel=0.9,
+        alphas=(0.1, 1e-6, 1e-12),
+        mac_maxes=(100,),
+    )
+    assert (tmp_path / "A.variant.mac.heatmap_mac_h.0_100.png").exists()
+    th = pd.read_csv(f"{prefix}.mac_h.th.tsv", sep="\t")
+    assert float(th.loc[0, "F_panel"]) == pytest.approx(0.9)
+    assert th.loc[0, "p_threshold"] == "0.1,1e-06,1e-12"
+
+
+def test_max_allowed_het_bisect_matches_scan():
+    from genetics.genomics.variant.mac_het_excess import _max_allowed_het_bisect
+
+    for mac in (1, 8, 40, 100):
+        scanned = max_allowed_het(mac, 0.9, 1e-6, n_diploid=200)
+        assert _max_allowed_het_bisect(mac, 0.9, 1e-6, 200) == scanned
+
+
+def test_maf_het_freq_heatmap_writes_window(tmp_path: Path):
+    from genetics.genomics.variant.mac_het_excess import ana_maf_het_freq_heatmap
+
+    rows = [
+        "CHROM\tID\tREF\tALT\tHOM_REF_CT\tHET_REF_ALT_CTS\tTWO_ALT_GENO_CTS\tHAP_REF_CT\tHAP_ALT_CTS\tMISSING_CT"
+    ]
+    for i in range(12):
+        rows.append(f"1\t1-{i}\tA\tG\t80\t4\t2\t0\t0\t0")
+    gcount = tmp_path / "A.info.gcount"
+    gcount.write_text("\n".join(rows) + "\n")
+    prefix = str(tmp_path / "A.variant.mac")
+    ana_maf_het_freq_heatmap(
+        str(gcount),
+        prefix,
+        f_panel=0.9,
+        alphas=(0.1, 1e-6),
+        maf_maxes=(0.5,),
+        n_bins=20,
+    )
+    assert (tmp_path / "A.variant.mac.heatmap_maf_het.0_0.5.png").exists()
+    th = pd.read_csv(f"{prefix}.maf_het.th.tsv", sep="\t")
+    assert float(th.loc[0, "F_panel"]) == pytest.approx(0.9)
+    assert th.loc[0, "p_threshold"] == "0.1,1e-06"
+    assert float(th.loc[0, "allele_number"]) == pytest.approx(172.0)
+    assert th.loc[0, "line_maf"] == "MAC/AN"
+
+
+def test_maf_line_x_uses_mac_over_allele_number():
+    from genetics.genomics.variant.mac_het_excess import _het_freq_cutoff_heatmap_coords
+
+    allele_number = 180.0
+    n_bins = 10
+    maf_max = 0.5
+    xs, _ys = _het_freq_cutoff_heatmap_coords(
+        maf_max, 1.0, n_bins, 0.9, 0.1, n_called=100.0, allele_number=allele_number,
+    )
+    dx = maf_max / n_bins
+    assert xs[0] == pytest.approx((1.0 / allele_number) / dx)
+    assert xs[1] == pytest.approx((2.0 / allele_number) / dx)
+
+
+def test_several_f_lines_share_one_alpha(tmp_path: Path):
+    from genetics.genomics.variant.mac_het_excess import ana_mac_h_count_heatmap
+
+    rows = [
+        "CHROM\tID\tREF\tALT\tHOM_REF_CT\tHET_REF_ALT_CTS\tTWO_ALT_GENO_CTS\tHAP_REF_CT\tHAP_ALT_CTS\tMISSING_CT"
+    ]
+    for i in range(12):
+        rows.append(f"1\t1-{i}\tA\tG\t80\t4\t2\t0\t0\t0")
+    gcount = tmp_path / "A.info.gcount"
+    gcount.write_text("\n".join(rows) + "\n")
+    prefix = str(tmp_path / "A.variant.mac")
+    ana_mac_h_count_heatmap(
+        str(gcount),
+        prefix,
+        f_panels=(0.2, 0.4, 0.6, 0.8, 0.9),
+        alpha=1e-6,
+        mac_maxes=(100,),
+    )
+    assert (tmp_path / "A.variant.mac.heatmap_mac_h.0_100.png").exists()
+    th = pd.read_csv(f"{prefix}.mac_h.th.tsv", sep="\t")
+    assert th.loc[0, "F_panel"] == "0.2,0.4,0.6,0.8,0.9"
+    assert float(th.loc[0, "p_threshold"]) == pytest.approx(1e-6)
+
+
+def test_maf_het_heatmap_marks_sites_on_the_same_panel(tmp_path: Path):
+    from genetics.genomics.variant.mac_het_excess import plot_maf_het_heatmap_marked
+
+    rng = np.random.default_rng(0)
+    n = 400
+    sites = pd.DataFrame(
+        {
+            "MAF": rng.uniform(0.001, 0.009, n),
+            "Het_Freq": rng.uniform(0.0, 0.018, n),
+        }
+    )
+    marked = np.zeros(n, dtype=bool)
+    marked[:12] = True
+    out = tmp_path / "chr002.maf_het.png"
+    plot_maf_het_heatmap_marked(
+        sites,
+        str(out),
+        maf_max=0.01,
+        marked=marked,
+        marked_label="ParaMask multicopy",
+    )
+    assert out.exists() and out.stat().st_size > 0
+
+
+def test_maf_het_heatmap_rejects_misaligned_mask(tmp_path: Path):
+    from genetics.genomics.variant.mac_het_excess import plot_maf_het_heatmap_marked
+
+    sites = pd.DataFrame(
+        {"MAF": [0.001] * 20, "Het_Freq": [0.001] * 20}
+    )
+    with pytest.raises(Exception, match="marked must align"):
+        plot_maf_het_heatmap_marked(
+            sites,
+            str(tmp_path / "x.png"),
+            maf_max=0.01,
+            marked=np.zeros(3, dtype=bool),
+        )

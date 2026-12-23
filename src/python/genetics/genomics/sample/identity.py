@@ -9,6 +9,7 @@ and counts a site when both samples are homozygous.
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Sequence
 from itertools import combinations
 from pathlib import Path
 
@@ -31,6 +32,8 @@ from infra.utils.graph import (
     plot_faceted_histograms,
     plot_grouped_density_lines,
     plot_scatter_density,
+    plot_categorical_bar_chart,
+    plot_scatter_two_categories,
     plot_slope_chart,
 )
 from infra.utils.io import load_df_from_tsv, save_df_to_tsv, save_thresholds
@@ -1887,3 +1890,263 @@ def ana_hom_ibs_one_vs_plink(
     )
     return pairs
 
+
+
+# ---------------------------------------------------------------------------
+# KING IBS0 against a random-pair baseline
+#
+# hom-SNP IBS drops when two samples differ, but it drops for two very
+# different reasons: they are unrelated germplasms, or they are siblings from
+# the same cross. IBS0 separates those cases. IBS0 is the proportion of sites
+# where one sample is hom-ref and the other hom-alt, which cannot happen for the
+# same individual and is ~0 for parent-offspring. Expressed as a fraction of the
+# unrelated baseline, IBS0 ~0.02 is the sequencing-error floor (one genotype),
+# ~0.5 is first-degree / full-sib level, and >=0.8 is unrelated.
+# ---------------------------------------------------------------------------
+
+RELATEDNESS_CLASS_ORDER = ("same genotype", "first-degree", "distant")
+RELATEDNESS_SAME_MAX = 0.10
+RELATEDNESS_FIRST_DEGREE_MAX = 0.75
+RELATEDNESS_COLORS = {
+    "same genotype": "#2a78d6",
+    "first-degree": "#1baf7a",
+    "distant": "#c44e52",
+    "unrelated baseline": "#9a9a9a",
+}
+
+
+def load_king_tables(paths: dict[str, str | Path]) -> pd.DataFrame:
+    """Read ``plink2 --make-king-table`` output for several subgenomes.
+
+    Returns a long frame with one row per (pair, subgenome) carrying ``IBS0``,
+    ``HETHET`` and ``KINSHIP``. Duplicate pairs (plink2 writes one triangle) are
+    normalised so ``Sample1 <= Sample2``.
+    """
+    frames = []
+    for subgenome, path in paths.items():
+        frame = pd.read_csv(Path(path), sep="\t")
+        if frame.empty:
+            continue
+        frame = frame.rename(
+            columns={"#FID1": "FID1", "#IID1": "IID1", "IID2": "IID2"}
+        )
+        required = {"IID1", "IID2", "IBS0", "HETHET", "KINSHIP"}
+        missing = required.difference(frame.columns)
+        if missing:
+            raise ValueError(f"{path} is missing columns: {sorted(missing)}")
+        out = pd.DataFrame(
+            {
+                "subgenome": str(subgenome),
+                "Sample1": frame["IID1"].astype(str),
+                "Sample2": frame["IID2"].astype(str),
+                "IBS0": pd.to_numeric(frame["IBS0"], errors="coerce"),
+                "HETHET": pd.to_numeric(frame["HETHET"], errors="coerce"),
+                "KINSHIP": pd.to_numeric(frame["KINSHIP"], errors="coerce"),
+                "NSNP": pd.to_numeric(frame.get("NSNP"), errors="coerce"),
+            }
+        )
+        swap = out["Sample1"] > out["Sample2"]
+        out.loc[swap, ["Sample1", "Sample2"]] = out.loc[
+            swap, ["Sample2", "Sample1"]
+        ].to_numpy()
+        frames.append(out)
+    if not frames:
+        raise ValueError("No usable KING table was found")
+    return pd.concat(frames, ignore_index=True)
+
+
+def random_ibs0_baseline(
+    kin: pd.DataFrame,
+    cohort_ids: set[str],
+) -> pd.DataFrame:
+    """Median IBS0 of pairs with neither endpoint in the cohort, per subgenome."""
+    rows = []
+    for subgenome, sub in kin.groupby("subgenome"):
+        unrelated = sub.loc[
+            ~sub["Sample1"].isin(cohort_ids) & ~sub["Sample2"].isin(cohort_ids)
+        ]
+        values = pd.to_numeric(unrelated["IBS0"], errors="coerce").dropna()
+        if values.empty:
+            continue
+        rows.append(
+            {
+                "subgenome": subgenome,
+                "n_pairs": int(values.size),
+                "median_IBS0": float(values.median()),
+                "p05_IBS0": float(values.quantile(0.05)),
+                "p95_IBS0": float(values.quantile(0.95)),
+            }
+        )
+    if not rows:
+        raise ValueError("No unrelated pair in the KING tables; pass a random set")
+    return pd.DataFrame(rows)
+
+
+def classify_relatedness(
+    kin: pd.DataFrame,
+    baseline: pd.DataFrame,
+    cohort_ids: set[str],
+) -> pd.DataFrame:
+    """Attach the cohort's IBS0 ratio to the unrelated baseline and a class.
+
+    Only pairs with both endpoints in the cohort are scored; the random pairs
+    stay in the frame as the baseline group.
+    """
+    reference = dict(zip(baseline["subgenome"], baseline["median_IBS0"]))
+    out = kin.copy()
+    out["random_IBS0"] = out["subgenome"].map(reference)
+    out["ibs0_ratio"] = out["IBS0"] / out["random_IBS0"]
+    out["in_cohort"] = out["Sample1"].isin(cohort_ids) & out["Sample2"].isin(cohort_ids)
+    out["relatedness_class"] = np.where(
+        out["ibs0_ratio"] <= RELATEDNESS_SAME_MAX,
+        "same genotype",
+        np.where(
+            out["ibs0_ratio"] <= RELATEDNESS_FIRST_DEGREE_MAX,
+            "first-degree",
+            "distant",
+        ),
+    )
+    out.loc[~out["in_cohort"], "relatedness_class"] = "unrelated baseline"
+    return out
+
+
+def relatedness_class_summary(
+    scored: pd.DataFrame,
+    cohort_ids: set[str],
+) -> pd.DataFrame:
+    """One row per (subgenome, class) with pair counts and median statistics."""
+    cohort = scored.loc[scored["in_cohort"]]
+    rows = []
+    for (subgenome, group), sub in cohort.groupby(["subgenome", "relatedness_class"]):
+        rows.append(
+            {
+                "subgenome": subgenome,
+                "relatedness_class": group,
+                "n_pairs": int(len(sub)),
+                "median_IBS0": float(sub["IBS0"].median()),
+                "median_ibs0_ratio": float(sub["ibs0_ratio"].median()),
+                "median_HETHET": float(sub["HETHET"].median()),
+                "median_KINSHIP": float(sub["KINSHIP"].median()),
+            }
+        )
+    return pd.DataFrame(rows).sort_values(["subgenome", "relatedness_class"])
+
+
+def plot_relatedness_vs_ibs(
+    scored: pd.DataFrame,
+    pairs_table: pd.DataFrame,
+    output_prefix: str | Path,
+    *,
+    subgenomes: Sequence[str] = ("A", "B", "D"),
+    ibs_column: str = "hom_ibs_{sg}",
+    figure_size: tuple[float, float] = (8.5, 7.0),
+    xlim: tuple[float, float] | None = None,
+) -> list[str]:
+    """Scatter IBS0 (kinship) against hom-SNP IBS for one subgenome at a time.
+
+    The two axes answer different questions: hom-SNP IBS says whether the pair
+    looks alike, IBS0 says whether the difference could come from segregation
+    within one cross. Points near IBS0 = 0 on low-IBS are not relatives at all.
+    """
+    written: list[str] = []
+    table = pairs_table.copy()
+    table["Sample1"] = table["sample1"].astype(str)
+    table["Sample2"] = table["sample2"].astype(str)
+    for subgenome in subgenomes:
+        column = ibs_column.format(sg=subgenome)
+        if column not in table.columns:
+            continue
+        sub = scored.loc[scored["subgenome"] == subgenome].copy()
+        if sub.empty:
+            continue
+        merged = sub.merge(
+            table[["Sample1", "Sample2", column]].rename(columns={column: "hom_ibs"}),
+            on=["Sample1", "Sample2"],
+            how="inner",
+        )
+        if merged.empty:
+            continue
+        frame = merged.loc[
+            merged["in_cohort"] & merged["hom_ibs"].notna()
+        ].rename(columns={"relatedness_class": "category"})
+        if frame.empty:
+            continue
+        plot_scatter_two_categories(
+            frame,
+            x_col="IBS0",
+            y_col="hom_ibs",
+            category_col="category",
+            category_labels={
+                "same genotype": "same genotype (IBS0 ~ error floor)",
+                "first-degree": "first-degree (IBS0 ~ half of unrelated)",
+                "distant": "distant (IBS0 ~ unrelated)",
+            },
+            category_colors={
+                "same genotype": RELATEDNESS_COLORS["same genotype"],
+                "first-degree": RELATEDNESS_COLORS["first-degree"],
+                "distant": RELATEDNESS_COLORS["distant"],
+            },
+            title=(
+                f"Hom-SNP IBS vs IBS0, {subgenome} subgenome\n"
+                "low IBS with near-zero IBS0 = clonal; high IBS0 = different genotype"
+            ),
+            xlabel=f"IBS0 ({subgenome} subgenome)",
+            ylabel=f"hom-SNP IBS ({subgenome} subgenome)",
+            filename=f"{output_prefix}.ibs_vs_ibs0.{subgenome}.png",
+            alpha=0.85,
+            s=55,
+            figure_size=figure_size,
+            xlim=xlim,
+            legend_below=True,
+        )
+        written.append(f"{output_prefix}.ibs_vs_ibs0.{subgenome}.png")
+    return written
+
+
+def plot_ibs0_ratio_by_class(
+    summary: pd.DataFrame,
+    output_prefix: str | Path,
+    *,
+    figure_size: tuple[float, float] = (10.0, 5.0),
+) -> str | None:
+    """Bar chart of median IBS0 as a fraction of the unrelated baseline."""
+    if summary.empty:
+        return None
+    subgenomes = list(dict.fromkeys(summary["subgenome"]))
+    classes = [
+        c for c in RELATEDNESS_CLASS_ORDER if c in set(summary["relatedness_class"])
+    ]
+    if not classes:
+        return None
+    categories: list[str] = []
+    values: list[float] = []
+    colors: list[str] = []
+    for group in classes:
+        for subgenome in subgenomes:
+            hit = summary.loc[
+                (summary["relatedness_class"] == group)
+                & (summary["subgenome"] == subgenome)
+            ]
+            if hit.empty:
+                continue
+            categories.append(f"{group}\n{subgenome}")
+            values.append(float(hit["median_ibs0_ratio"].iloc[0]))
+            colors.append(RELATEDNESS_COLORS.get(group, "steelblue"))
+    if not categories:
+        return None
+    plot_categorical_bar_chart(
+        categories,
+        values,
+        title=(
+            "Median IBS0 as a fraction of the unrelated baseline\n"
+            "1.0 = as different as two random accessions; 0 = same individual"
+        ),
+        ylabel="IBS0 / unrelated median",
+        filename=str(output_prefix),
+        colors=colors,
+        ylim=(0.0, max(values) * 1.15 if values else 1.0),
+        value_formatter=lambda v: f"{v:.2f}",
+        figure_size=figure_size,
+        rotate_xlabels=0,
+    )
+    return str(output_prefix)

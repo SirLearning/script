@@ -38,9 +38,19 @@ VARIANT_ID_CANDIDATES = ("ID", "Uploaded_variation", "SNP", "Variant")
 FREQ_ANY = "any"
 FREQ_RARE_WGS = "rare_wgs"
 FREQ_RARE_WAP = "rare_wap"
+FREQ_RARE_WAP_LE = "rare_wap_le"
 FREQ_RARE_BOTH = "rare_both"
 FREQ_COMMON_WAP = "common_wap"
-FREQUENCY_CLASSES = (FREQ_ANY, FREQ_RARE_WGS, FREQ_RARE_WAP, FREQ_RARE_BOTH, FREQ_COMMON_WAP)
+FREQUENCY_CLASSES = (
+    FREQ_ANY,
+    FREQ_RARE_WGS,
+    FREQ_RARE_WAP,
+    FREQ_RARE_WAP_LE,
+    FREQ_RARE_BOTH,
+    FREQ_COMMON_WAP,
+)
+# Inclusive rare cut used by the rebuilt WAP exon burden. The dual_af flags stay strict `<`.
+RARE_WAP_LE_MAX = 0.01
 
 DEFAULT_COMMON_MIN = 0.05
 SET_COLUMN_PREFIX = "set_"
@@ -85,6 +95,10 @@ DEFAULT_SET_SPECS: tuple[VariantSetSpec, ...] = (
     VariantSetSpec("mis_consensus_rare_wgs", (MASK_MIS_CONSENSUS,), FREQ_RARE_WGS),
     VariantSetSpec("mis_severe_rare_wgs", MIS_SEVERE_MASKS, FREQ_RARE_WGS),
     VariantSetSpec("protein_altering_rare_both", PROTEIN_ALTERING_MASKS, FREQ_RARE_BOTH),
+    VariantSetSpec("plof_any", (MASK_PLOF_HIGH,), FREQ_ANY),
+    VariantSetSpec("protein_altering_any", PROTEIN_ALTERING_MASKS, FREQ_ANY),
+    VariantSetSpec("plof_rare_wap_le", (MASK_PLOF_HIGH,), FREQ_RARE_WAP_LE),
+    VariantSetSpec("protein_altering_rare_wap_le", PROTEIN_ALTERING_MASKS, FREQ_RARE_WAP_LE),
 )
 
 # Activated only when a site_anno (and, for the last one, gene_expr) table is joined.
@@ -185,6 +199,10 @@ def frequency_mask(
         return pd.Series(True, index=merged.index)
     if frequency == FREQ_COMMON_WAP:
         return pd.to_numeric(merged["MAF_wap"], errors="coerce").ge(common_min).fillna(False)
+    if frequency == FREQ_RARE_WAP_LE:
+        if "MAF_wap" not in merged.columns:
+            raise ValueError("dual_af table missing MAF_wap column")
+        return pd.to_numeric(merged["MAF_wap"], errors="coerce").le(RARE_WAP_LE_MAX).fillna(False)
     if frequency in {FREQ_RARE_WGS, FREQ_RARE_WAP, FREQ_RARE_BOTH}:
         if frequency not in merged.columns:
             raise ValueError(f"dual_af table missing {frequency} column")

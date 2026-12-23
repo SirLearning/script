@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wheat v4 · Sample evidence</title>
+<style>
+*{box-sizing:border-box}body{font:14px system-ui;background:#f3f6f8;color:#142f42;margin:0}
+header{background:#123343;color:white;padding:16px 3vw}h1{font-size:20px;margin:0 0 12px}
+input,select,button{padding:8px;border:1px solid #aec1c8;border-radius:5px;background:white;color:#183545}
+input{width:min(330px,90vw)}button{cursor:pointer}main{padding:12px 3vw 36px}p{line-height:1.5}
+article{background:white;margin:12px 0;padding:15px;border:1px solid #d3dee5;border-radius:7px;overflow:auto}
+th,td{padding:7px 9px;text-align:left;border-bottom:1px solid #e4eef2;min-width:115px}
+th{background:#f0f5f8}table{border-collapse:collapse;width:100%}h2{font-size:18px;margin:0 0 8px}
+small{display:block;color:#486576;margin-top:4px}b{color:#096353}summary{cursor:pointer;font-weight:600}a{color:#16618d}
+</style>
+<header><h1>Wheat v4 · Population structure and tree evidence · SOURCE_NAME</h1>
+<select id="subset"><option value="priority">Review · also supported by trees</option><option value="unknown">Unsure · also supported by trees</option><option value="boundary">Ploidy boundary</option><option value="any">All samples</option></select>
+<input type="search" id="query" placeholder="Sample ID, germplasm, class or study" aria-label="Search">
+<button id="prev">Previous</button> <button id="next">Next</button></header>
+<main>
+<details><summary>Class separation on the tree</summary><p>F1 compares the best single edge with the entire class. Each cell gives F1, shared tips / class size, then the size of that side. Click a class to filter records.</p><div id="classes"></div></details>
+<p id="status"></p><div id="cards"></div>
+<p>Neighbour shares use 15 other germplasms and split distance ties. PCA and ADMIXTURE share markers. External checks omit the focal primary study. K10 group numbers are local to each subgenome. A hint is a genetic resemblance, not a change in taxonomy or a claim about ancestry direction.</p>
+<a href="../../31run_v4_tree_delivery/trees.html">Tree viewer</a> · <a href="evidence.tsv">Full evidence</a> · <a href="classes.tsv">Class statistics</a> · <a href="boundary.tsv">Boundary records</a>
+</main>
+<script type="application/json" id="data">PAYLOAD_JSON</script>
+<script>
+const $=id=>document.getElementById(id),data=JSON.parse($("data").textContent);
+const esc=x=>String(x??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+const pct=x=>(Number(x)*100).toFixed(0)+"%";
+const byId=new Map(),classes=new Map();
+if(data.review){
+ $("subset").insertAdjacentHTML("afterbegin",'<option value="review">PCA and Q · review</option><option value="hints">PCA and Q · unsure</option>');
+ $("subset").value="review";
+}
+for(const cells of data.rows){
+ const r=Object.fromEntries(data.fields.map((key,i)=>[key,cells[i]]));
+ if(!byId.has(r.sample))byId.set(r.sample,[]);
+ byId.get(r.sample).push(r);
+}
+for(const r of data.classes){
+ if(!classes.has(r.label))classes.set(r.label,{});
+ classes.get(r.label)[r.subgenome]=r;
+}
+const table=(heads,rows)=>"<table><tr>"+heads.map(h=>"<th>"+h+"</th>").join("")+"</tr>"+rows.map(row=>"<tr>"+row.map(x=>"<td>"+x+"</td>").join("")+"</tr>").join("")+"</table>";
+$("classes").innerHTML=table(["Class","A","B","D"],[...classes].map(([label,g])=>["<button>"+esc(label)+"</button>",...["A","B","D"].map(s=>g[s]?Number(g[s].f1).toFixed(3)+" · "+g[s].shared+"/"+g[s].n+" in "+g[s].side_n:"—")]));
+let page=0,exact="";
+const vote=(r,k)=>esc(r[k+"_top"])+"<small>"+pct(r[k+"_share"])+"</small>";
+function card(rows){
+ const a=rows[0];
+ const main=rows.map(r=>[r.subgenome+" · "+esc(r.K10)+"<small>max Q "+pct(r.max_q)+" · N "+r.N_pct+"%</small>",
+ vote(r,"pc10"),vote(r,"q10"),vote(r,"tree"),esc(r.external_pc)+" "+pct(r.external_pc_share)+"<small>"+esc(r.external_q)+" "+pct(r.external_q_share)+"</small>",
+ "<b>"+esc(r.status)+"</b><small>"+esc(r.boundary_evidence)+"</small>"]);
+ const near=rows.map(r=>[r.subgenome,esc(r.pc10_nearest5),esc(r.q10_nearest5),esc(r.tree_nearest5),esc(r.pc20_top),esc(r.q5_top)]);
+ return "<article><h2>"+esc(a.sample)+" · "+esc(a.label)+"</h2>"+[a.germplasm_name,a.country_name,a.study,a.ploidy_classified].filter(Boolean).map(esc).join(" · ")+"<p>"+
+ table(["Genome","PCA 10","ADMIXTURE K10","Tree","External PCA / Q","Review"],main)+"</p><details><summary>Closest samples and sensitivity</summary>"+
+ table(["Genome","PCA IDs","Q IDs","Tree IDs","PCA 20","Q K5"],near)+"</details></article>";
+}
+function render(){
+ const mode=$("subset").value,q=$("query").value.toLowerCase();
+ const matched=[...byId.values()].filter(rows=>{
+ const r=rows[0];
+ if(exact&&r.label!==exact)return false;
+ if((mode==="review"||mode==="hints")&&!data[mode].includes(r.sample))return false;
+ if(mode==="priority"&&!data.priority.includes(r.sample))return false;
+ if(mode==="unknown"&&!data.unknown.includes(r.sample))return false;
+ if(mode==="boundary"&&!rows.some(x=>x.boundary==="True"))return false;
+ return [r.sample,r.germplasm_name,r.study,r.label].some(x=>x.toLowerCase().includes(q));
+ });
+ const pages=Math.max(1,Math.ceil(matched.length/10));
+ page=Math.max(0,Math.min(pages-1,page));
+ $("status").textContent=(exact?exact+" · ":"")+matched.length+" samples · Page "+(page+1)+" of "+pages;
+ $("cards").innerHTML=matched.slice(10*page,10*page+10).map(card).join("");
+}
+$("classes").onclick=e=>{if(e.target.tagName==="BUTTON"){exact=e.target.textContent;$("subset").value="any";$("query").value="";page=0;render()}};
+$("query").oninput=()=>{exact="";page=0;$("subset").value="any";render()};
+$("subset").onchange=()=>{exact="";page=0;$("query").value="";render()};
+$("next").onclick=()=>{page++;render()};$("prev").onclick=()=>{page--;render()};render();
+</script></html>

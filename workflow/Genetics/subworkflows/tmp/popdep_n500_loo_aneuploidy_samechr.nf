@@ -48,7 +48,7 @@ workflow {
     def summary_prefix = params.popdep_loo_summary_prefix
         ?: "n500_aneuploidy_samechr_chr${chr_val}_${params.popdep_loo_bench_max_bp}_loo"
     def target_taxa_file = params.popdep_loo_target_taxa_file
-        ?: "${params.home_dir}/00data/popdep_bench/n500_aneuploidy_samechr_chr${chr_val}.taxa.txt"
+        ?: "${params.home_dir}/05reliable.lib/10popdep_bench/n500_aneuploidy_samechr_chr${chr_val}.taxa.txt"
 
     params.popdep_loo_publish_root = publish_root
     params.popdep_loo_summary_prefix = summary_prefix
@@ -64,7 +64,7 @@ workflow {
     }
 
     def grid_id = String.format('chr%03d', chr_val)
-    def stub_vcf = file("${params.home_dir}/00data/popdep_bench/stub.vcf.gz")
+    def stub_vcf = file("${params.home_dir}/05reliable.lib/10popdep_bench/stub.vcf.gz")
 
     log.info "popdep_n500_loo_aneuploidy_samechr: chr=${chr_val} publish_root=${publish_root}"
     log.info "popdep_n500_loo_aneuploidy_samechr: target_taxa_file=${target_taxa_file}"

@@ -28,6 +28,10 @@ def _compute_mac_table(df: pd.DataFrame) -> pd.DataFrame:
 
     ``Het_Fraction`` = ``HET_REF_ALT_CTS / MAC`` when MAC > 0: among minor-allele copies,
     the fraction carried in heterozygous genotypes (MAC=1 implies 1.0 when segregating).
+
+    ``Carrier_Het_Prob`` = ``HET / (HET + hom_minor + hap_minor)``: among samples that
+    carry the minor allele, the fraction that are heterozygous. With no haploid
+    calls this is ``2 H / (MAC + H)``.
     """
     required = [
         "HET_REF_ALT_CTS",
@@ -56,6 +60,15 @@ def _compute_mac_table(df: pd.DataFrame) -> pd.DataFrame:
     out["Het_Fraction"] = np.nan
     mask_mac = out["MAC"] > 0
     out.loc[mask_mac, "Het_Fraction"] = out.loc[mask_mac, "HET_REF_ALT_CTS"] / out.loc[mask_mac, "MAC"]
+    minor_is_alt = out["Alt_Count"] <= out["Ref_Count"]
+    hom_minor = np.where(minor_is_alt, out["TWO_ALT_GENO_CTS"], out["HOM_REF_CT"])
+    hap_minor = np.where(minor_is_alt, out["HAP_ALT_CTS"], out["HAP_REF_CT"])
+    carriers = out["HET_REF_ALT_CTS"].to_numpy(dtype=float) + hom_minor + hap_minor
+    out["Carrier_Het_Prob"] = np.where(
+        carriers > 0,
+        out["HET_REF_ALT_CTS"].to_numpy(dtype=float) / carriers,
+        np.nan,
+    )
     return out
 
 
@@ -204,15 +217,24 @@ def _plot_mac_hetfrac_heatmap(
     x_tick_step: int = 5,
     title: str | None = None,
     stem: str = "heatmap_mac_hetfrac.0_100",
+    y_col: str = "Het_Fraction",
+    ylabel: str | None = None,
+    cmap: str | object = "viridis",
+    gamma: float | None = None,
+    vmax: float | None = None,
+    overlays: list | None = None,
+    vlines: list | None = None,
 ) -> None:
     """
-    Heatmap: x = MAC (0..mac_max), y = Het_Fraction bins among minor-allele genotypes;
-    cell value = fraction of sites at that MAC with Het_Fraction in the bin.
+    Heatmap: x = MAC (0..mac_max), y = bins of ``y_col`` (default ``Het_Fraction``);
+    cell value = fraction of sites at that MAC with the y value in the bin.
     """
     out_file = f"{output_prefix}.{stem}.png"
-    df_sub = df[(df["MAC"] >= 1) & (df["MAC"] <= mac_max)].dropna(subset=["Het_Fraction"])
+    if y_col not in df.columns:
+        fail(f"MAC heatmap needs column {y_col}")
+    df_sub = df[(df["MAC"] >= 1) & (df["MAC"] <= mac_max)].dropna(subset=[y_col])
     if len(df_sub) < 10:
-        print("[Warning] Too few rows for MAC vs Het_Fraction heatmap; writing placeholder plot.")
+        print(f"[Warning] Too few rows for MAC vs {y_col} heatmap; writing placeholder plot.")
         _save_mac_plot_placeholder(out_file, f"No variants with MAC 1-{mac_max} for heatmap")
         return
 
@@ -220,7 +242,7 @@ def _plot_mac_hetfrac_heatmap(
     n_y_bins = len(y_bins) - 1
     n_x = mac_max + 1
     mac_i = np.clip(np.round(pd.to_numeric(df_sub["MAC"], errors="coerce").to_numpy()), 0, mac_max).astype(int)
-    het = pd.to_numeric(df_sub["Het_Fraction"], errors="coerce").to_numpy()
+    het = np.clip(pd.to_numeric(df_sub[y_col], errors="coerce").to_numpy(dtype=float), 0.0, 1.0)
     edges_x = np.arange(n_x + 1) - 0.5
     counts, _, _ = np.histogram2d(mac_i, het, bins=[edges_x, y_bins])
     denom = counts.sum(axis=1, keepdims=True)
@@ -237,9 +259,14 @@ def _plot_mac_hetfrac_heatmap(
         or f"Observed heterozygosity (minor-allele het fraction) per MAC (0-{mac_max})",
         filename=out_file,
         xlabel="Minor allele count (MAC)",
-        ylabel="Het fraction among minor-allele copies",
+        ylabel=ylabel or "Het fraction among minor-allele copies",
         cbar_label="Fraction of sites",
         x_tick_step=x_tick_step,
+        cmap=cmap,
+        gamma=gamma,
+        vmax=vmax,
+        overlays=overlays,
+        vlines=vlines,
     )
 
 

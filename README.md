@@ -3,6 +3,8 @@
 Nextflow workflows, Python/R/Java libraries, and engineering docs for large-scale crop genetics (VMap4 / wheat variation library).
 
 **Canonical operator guide:** [`workflow/Genetics/docs/GENETICS_WORKFLOW.md`](workflow/Genetics/docs/GENETICS_WORKFLOW.md)  
+**[Wheat Atlas](doc/wheat_atlas.md)** links v4 FastTree trees, ADMIXTURE, sample annotations and geographic ancestry pies in an offline viewer.
+
 **Progress:** [`doc/PROGRESS_README.md`](doc/PROGRESS_README.md) · **Agent rules:** [`AGENTS.md`](AGENTS.md)
 
 ---
@@ -44,6 +46,7 @@ Environments are created **once from the repo-root YAML files** (no extra depend
 | `stats` | `environment_stats.yml` | Python 3.12, PLINK/PLINK2, bcftools, Hail (conda + pip), stats stack |
 | `anno` | `environment_anno.yml` | Ensembl VEP and SnpEff (Java 21); keep out of `stats` |
 | `stats_r` | `environment_stats_r.yml` | R plotting / BioConductor |
+| `het` | `environment_het.yml` | ParaMask: Java 8 and R (VGAM, ggplot2, patchwork, data.table) |
 | `tiger` | `environment_tiger.yml` | Alignment / variant calling |
 | `dbone` | `environment_dbone.yml` | DBone / basic ops |
 

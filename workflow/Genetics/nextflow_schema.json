@@ -57,6 +57,11 @@
       "description": "Random seed for sklearn TSNE reproducibility."
     },
     "wheat_gcta_bin": { "type": "string", "default": "gcta64" },
+    "wheat_gcta_n_pcs": {
+      "type": "integer",
+      "default": 3,
+      "description": "GCTA --pca count after --make-grm. Default 3 matches the WEGA GRM PCA run."
+    },
     "wheat_gwas_tool": { "type": "string", "default": "plink2", "enum": ["plink2", "gcta"] },
     "wheat_afreq_input": { "type": ["string", "null"] },
     "wheat_vmiss_input": { "type": ["string", "null"] },
@@ -77,7 +82,7 @@
     },
     "partial_task": {
       "type": ["string", "null"],
-      "description": "Partial rerun selector for subworkflows/local/entry/partial_router.nf: assess_plink, assess_vcf, ld_redraw, ld_rare_common, mac_stats, mac_het_excess, mac_dist_redraw, chr_counts, chr_compare, rebuild_lib_stats, wheat_from_plink, sample_manifest, cohort_freq, annotate_vep, variant_sets, assoc_wap, phenotype_wap."
+      "description": "Partial rerun selector for subworkflows/local/entry/partial_router.nf: assess_plink, assess_vcf, ld_redraw, ld_rare_common, mac_stats, mac_het_excess, mac_dist_redraw, chr_counts, chr_compare, rebuild_lib_stats, wheat_from_plink, sample_manifest, cohort_freq, annotate_vep, variant_sets, assoc_wap, phenotype_wap, release_filter, release_indel_filter, test_v2_common, test_v2, test_v2_carrier_het, test_v2_drop_curves, test_v2_inbreeding."
     },
     "het_source_mod": {
       "type": ["string", "null"],
@@ -88,6 +93,21 @@
       "type": "string",
       "default": "0.90,0.95,0.98,0.99",
       "description": "Comma-separated inbreeding coefficients swept in addition to the data-estimated F_panel."
+    },
+    "mac_het_drop_f_grid": {
+      "type": "string",
+      "default": "0,0.99,0.01",
+      "description": "Inbreeding coefficients for the drop-share curve, as start,stop,step (partial_task test_v2_drop_curves)."
+    },
+    "mac_het_drop_p_neglog10": {
+      "type": "string",
+      "default": "1,12,0.1",
+      "description": "-log10(P_excess) grid for the drop-share curve at a fixed F, as start,stop,step."
+    },
+    "mac_het_drop_f_panel": {
+      "type": "number",
+      "default": 0.95,
+      "description": "Fixed F for the drop-share curve versus P threshold."
     },
     "mac_het_p_thresholds": {
       "type": "string",
@@ -366,6 +386,10 @@
       "type": ["string", "null"],
       "description": "Directory of *.taxaBamMap.txt files. Default {home_dir}/00data/05taxaBamMap."
     },
+    "sample_ploidy_plots": {
+      "type": "boolean",
+      "description": "Also draw ploidy-coloured (AA/SS/DD/AABB/AABBDD) PCA, IBS-MDS and ref-IBS plots instead of Group colours. Defaults to on for test_common_inter and test_common_only."
+    },
     "dual_af_rare_max": {
       "type": "number",
       "default": 0.01,
@@ -578,6 +602,21 @@
       "type": ["string", "null"],
       "description": "variant_sets *.extract list restricting the GLM."
     },
+    "assoc_wap_glm": {
+      "type": "boolean",
+      "default": true,
+      "description": "Run plink2 --glm in assoc_wap. Set false when only adding GCTA."
+    },
+    "assoc_wap_gcta": {
+      "type": "boolean",
+      "default": false,
+      "description": "Run gcta64 --fastGWA-mlm on the same keep, trait, and PCs as the GLM."
+    },
+    "assoc_wap_gcta_sparse_cutoff": {
+      "type": "number",
+      "default": 0.05,
+      "description": "GCTA --sparse-cutoff for the fastGWA-mlm GRM."
+    },
     "assoc_wap_burden": {
       "type": "boolean",
       "default": false,
@@ -674,8 +713,76 @@
       "default": 200,
       "description": "Closest sample pairs to write."
     },
-    "beagle_jar": { "type": ["string", "null"], "description": "Beagle 5.x jar. Default {home_dir}/00data/software/beagle/beagle.22Jul22.46e.jar." },
-    "singer_bin_dir": { "type": ["string", "null"], "description": "Folder with singer_master and the singer binary. Default {home_dir}/00data/software/singer-0.1.9-linux." },
+    "beagle_jar": { "type": ["string", "null"], "description": "Beagle 5.x jar. Default {user_dir}/software/beagle/beagle.22Jul22.46e.jar. Prefer conda beagle in env popstruct when available." },
+    "singer_bin_dir": { "type": ["string", "null"], "description": "Folder with singer_master and the singer binary. Default {user_dir}/software/singer-0.1.9-linux (not on conda)." },
+
+    "release_filter_source_mod": { "type": "string", "default": "main_v1", "description": "Merged-sample per-chromosome pfile mod read by partial_task release_filter." },
+    "release_filter_source_dir": { "type": ["string", "null"], "description": "Override for the source pfile folder. Default {output_dir}/{job}/process/{release_filter_source_mod}." },
+    "release_filter_merge_map_dir": { "type": ["string", "null"], "description": "Folder with final.{A,B,D,ALL}.taxaMergeMap.txt and final.*.taxaBamMap.txt. Default {home_dir}/00data/05taxaBamMap." },
+    "release_filter_taxonomy": { "type": "string", "description": "D token taxonomy table (d_token, dd_lineage); D_ sources stay only with an L2* lineage." },
+    "release_filter_min_depth": { "type": "number", "default": 1.0, "description": "Minimum merged coverage (taxaBamMap Coverage-Of-All-Bams)." },
+    "release_filter_het_filter": { "type": "boolean", "default": false, "description": "Add the excess-het step (F from release_filter_f_panel_chr, alpha release_filter_het_alpha). Off for v1_filtered." },
+    "release_filter_exclude": { "type": "string", "default": "CS_mp_2018_8X", "description": "Comma-separated source taxa whose merged column is dropped." },
+    "release_filter_min_mac": { "type": "integer", "default": 5, "description": "Minimum minor allele count on the kept samples." },
+    "release_filter_het_alpha": { "type": "number", "default": 1e-6, "description": "Sites with excess-het P <= alpha are dropped." },
+    "release_filter_f_panel_chr": { "type": "string", "default": "A:2,B:4,D:6,Others:0", "description": "Chromosome per sub-genome for the median plink2 --het F on the kept samples." },
+    "release_filter_chromosomes": { "type": ["string", "null"], "description": "Comma-separated chromosome numbers to filter; null means chr000-chr044." },
+    "release_filter_make_bed": { "type": "boolean", "default": true, "description": "Also write chrNNN.plink.{bed,bim,fam}." },
+    "release_filter_publish_mode": { "type": "string", "default": "move", "description": "publishDir mode of the filtered pfiles; move needs -work-dir on the publish filesystem." },
+    "release_filter_max_forks": { "type": "integer", "default": 6, "description": "Concurrent chromosome filter tasks." },
+    "release_indel_source_mod": { "type": "string", "default": "v1_filtered", "description": "Finished release mod whose pfiles release_indel_filter reads." },
+    "release_indel_source_dir": { "type": ["string", "null"], "description": "Override for the indel-filter source folder. Default {output_dir}/{job}/process/{release_indel_source_mod}." },
+    "release_indel_threads": { "type": "integer", "default": 8, "description": "plink2 threads per chromosome in release_indel_filter." },
+    "release_indel_max_forks": { "type": "integer", "default": 16, "description": "Concurrent chromosomes in release_indel_filter." },
+    "release_het_source_mod": { "type": "string", "default": "v2_filtered", "description": "Finished SNP release whose pfiles release_het_filter reads." },
+    "release_het_source_dir": { "type": ["string", "null"], "description": "Override for the excess-het source folder. Default {output_dir}/{job}/process/{release_het_source_mod}." },
+    "release_het_sample_dir": { "type": ["string", "null"], "description": "Sample-filter tables redrawn into the excess-het stats. Default process/v1_filtered/sample." },
+    "release_het_f": { "type": "number", "default": 0.6, "description": "Fixed inbreeding coefficient for the excess-het release filter." },
+    "release_het_alpha": { "type": "number", "default": 1e-6, "description": "Sites with excess-het P <= this value are dropped." },
+    "release_het_threads": { "type": "integer", "default": 8, "description": "plink2 threads per chromosome in release_het_filter." },
+    "release_het_max_forks": { "type": "integer", "default": 4, "description": "Concurrent chromosomes in release_het_filter." },
+    "release_refchr_source_mod": { "type": "string", "default": "v3_filtered", "description": "Per-arm release recoded onto linear chromosomes by release_refchr." },
+    "release_refchr_source_dir": { "type": ["string", "null"], "description": "Override for the release_refchr source folder. Default {output_dir}/{job}/process/{release_refchr_source_mod}." },
+    "release_refchr_threads": { "type": "integer", "default": 8, "description": "plink2 threads per linear chromosome in release_refchr." },
+    "release_refchr_max_forks": { "type": "integer", "default": 4, "description": "Concurrent linear chromosomes in release_refchr." },
+    "release_v4_source_mod": { "type": "string", "default": "v3_refchr", "description": "Linear whole-chromosome release that release_v4_filter prunes into v4_filtered." },
+    "release_v4_source_dir": { "type": ["string", "null"], "description": "Override for the release_v4_filter source folder. Default {output_dir}/{job}/process/{release_v4_source_mod}." },
+    "release_v4_max_missing": { "type": "number", "default": 0.5, "description": "release_v4_filter keeps sites with F_MISS strictly below this value (recomputed after ploidy-absent samples are removed)." },
+    "release_v4_min_mac": { "type": "integer", "default": 1, "description": "Minor allele-count floor of release_v4_filter; 1 keeps only polymorphic sites (MAC > 0) in the reduced panel." },
+    "release_v4_drop_ploidies": { "type": "string", "default": "AA", "description": "Comma-separated corrected ploidy groups removed from every sub-genome panel (default AA drops the 5 AABB->AA samples entirely). Empty string keeps them." },
+    "release_v4_threads": { "type": "integer", "default": 8, "description": "plink2 threads per chromosome in release_v4_filter." },
+    "release_v4_max_forks": { "type": "integer", "default": 4, "description": "Concurrent chromosomes in release_v4_filter." },
+    "release_v4_make_bed": { "type": "boolean", "default": false, "description": "Also write .bed/.bim/.fam next to the v4_filtered pfiles. Off by default because the bed copy is ~1.6 TB." },
+    "release_v4_ploidy_json": { "type": ["string", "null"], "description": "Layer-2 germplasm JSON supplying the corrected ploidy. Default {home_dir}/00data/07germplasm/anno_merged_layer2_germplasm.json." },
+    "release_v4_chromosomes": { "type": ["string", "null"], "description": "Comma-separated whole-chromosome names to filter (e.g. 'Mit,chrUn'). Default: every name present in the source." },
+    "test_v2_common_source_mod": { "type": "string", "default": "v2_filtered", "description": "Finished SNP release whose pfiles test_v2_common reads." },
+    "test_v2_common_source_dir": { "type": ["string", "null"], "description": "Override for the test_v2_common source folder. Default {output_dir}/{job}/process/{test_v2_common_source_mod}." },
+    "test_v2_common_maf": { "type": "number", "default": 0.05, "description": "plink2 --maf threshold for test_v2_common. Sites with MAF below this are dropped." },
+    "test_v2_common_target_n": { "type": "integer", "default": 2000000, "description": "Exact number of random MAF-filtered sites kept across chromosomes." },
+    "test_v2_common_threads": { "type": "integer", "default": 8, "description": "plink2 threads per chromosome in test_v2_common." },
+    "test_v2_common_max_forks": { "type": "integer", "default": 16, "description": "Concurrent chromosomes in test_v2_common." },
+    "maf_plot_ranges": { "type": ["string", "null"], "description": "Comma-separated linear MAF window upper bounds for variant_maf_stats. Null keeps the historical four panels." },
+    "carrier_het_mac_maxes": { "type": "string", "default": "100,200,500,1000", "description": "Comma-separated MAC window upper bounds for the carrier-het heatmap." },
+    "carrier_het_bin_width": { "type": "number", "default": 0.05, "description": "Y-axis bin width of the carrier-het heatmap. test_v2 uses 0.01." },
+    "carrier_het_f": { "type": ["number", "null"], "description": "Fixed inbreeding coefficient for the carrier-het excess lines. Null uses the median plink2 --het F." },
+    "carrier_het_fs": { "type": ["string", "null"], "description": "Comma-separated inbreeding coefficients. When set, one excess-het line is drawn per F at mac_het_retain_alpha." },
+    "carrier_het_alphas": { "type": ["string", "null"], "description": "Comma-separated excess-het P thresholds drawn on the carrier-het heatmap. Null draws mac_het_retain_alpha only." },
+    "test_v2_source_dir": { "type": ["string", "null"], "description": "Folder holding the 2e6-site {A,B,D,Others}_test.plink2 panel and its sample het and variant gcount. Default {output_dir}/{job}/process/test_v2_common." },
+    "inbreeding_min_obs": { "type": "integer", "default": 100, "description": "A chromosome enters the median F only when its median plink2 --het OBS_CT is at least this." },
+    "test_v2_draw_source_mod": { "type": "string", "default": "v2_filtered", "description": "SNP release test_v2 samples from, with no MAF filter." },
+    "test_v2_draw_source_dir": { "type": ["string", "null"], "description": "Override for the test_v2 source folder. Default {output_dir}/{job}/process/{test_v2_draw_source_mod}." },
+    "test_v2_target_n": { "type": "integer", "default": 2000000, "description": "Exact number of random sites kept across chromosomes for test_v2." },
+    "test_v2_threads": { "type": "integer", "default": 8, "description": "plink2 threads per chromosome in the test_v2 draw." },
+    "test_v2_max_forks": { "type": "integer", "default": 16, "description": "Concurrent chromosomes in the test_v2 draw." },
+    "test_v2_f_dir": { "type": ["string", "null"], "description": "Directory of {A,B,D,Others}.info.het used for the test_v2 excess-het line. Default process/test_v2_common/sample." },
+    "test_v3_source_mod": { "type": "string", "default": "v3_filtered", "description": "SNP release test_v3 samples from, with no MAF filter. Shares come from the published n_het column." },
+    "test_v3_source_dir": { "type": ["string", "null"], "description": "Override for the test_v3 source folder. Default {output_dir}/{job}/process/{test_v3_source_mod}." },
+    "test_v3_target_n": { "type": "integer", "default": 2000000, "description": "Exact number of random sites kept across chromosomes for test_v3." },
+    "test_v3_threads": { "type": "integer", "default": 8, "description": "plink2 threads per chromosome in the test_v3 draw." },
+    "test_v3_max_forks": { "type": "integer", "default": 8, "description": "Concurrent chromosomes in the test_v3 draw." },
+    "coverage_merged_tbm": { "type": ["string", "null"], "description": "Merged-sample taxaBamMap whose Coverage-Of-All-Bams column sums member BAM depths. Default {home_dir}/00data/05taxaBamMap/final.ALL.taxaBamMap.txt." },
+    "coverage_high_miss_thresholds": { "type": "string", "default": "0.5,0.8", "description": "Comma-separated sample F_MISS cutoffs summarised and listed in the coverage-vs-missing output." },
+    "coverage_study_json": { "type": ["string", "null"], "description": "Layer-2 germplasm JSON used to colour coverage-vs-missing samples by study. Default {home_dir}/00data/07germplasm/anno_merged_layer2_germplasm.json when present." },
 
     "c_reset": { "type": "string", "description": "ANSI reset (terminal log styling)." },
     "c_dim": { "type": "string", "description": "ANSI dim (terminal log styling)." },

@@ -14,8 +14,16 @@ home_data:
       role: Per-BAM mosdepth summaries (unfiltered {cohort}/ plus n500_mapq30/ for MAPQ>=30 N500)
     - id: "05taxaBamMap"
       role: Canonical {pop}.taxaBamMap.txt files
-    - id: popdep_bench
-      role: Truncated BAM extracts for PopDep benchmarks
+    - id: "13phenotype"
+      role: >
+        Phenotype tables (wap_*.pheno.tsv / *.plot.tsv) plus
+        anno_wap_layer2_germplasm.json, the 2,000-record germplasm export used as
+        the population-structure metadata source (status, country, taxonomy).
+    - id: "10meta_data"
+      role: >
+        Metadata staging. popstruct/ holds the optional flat TSV form of the
+        sample metadata export (src/resource/popstruct/wap_sample_db_meta.sql);
+        the default source is the JSON under 13phenotype.
     - id: "12cs_tmp"
       role: Staging for CS / RefSeq v1.0 expression downloads (Ramirez-Gonzalez 2018 expVIP)
     - id: "14wheat_omics"
@@ -25,19 +33,148 @@ publish_tree:
   root: /data1/dazheng_tusr1/vmap4.VCF.v1
   jobs:
     - id: test_plink
-      role: Primary test job (test_thin, test_wap, test_wap_refchr, test_wap_thin_refchr, test_wap_exon, test_hex_thin, test_common_thin, test_popdep mods)
+      role: Primary test job (test_thin, test_wap, test_wap_refchr, test_wap_thin_refchr, test_wap_exon, test_wap_f3_refchr, test_hex, test_hex_thin, test_hex_f3_refchr, test_hex_refchr, test_common_thin, test_popdep mods)
       layout:
         process: "{job}/process/{mod}/…"
+        site_mq: "{job}/process/v1_pileup_mq/chrNNN.site_mq.{ref,calls}.*  # 50-BAM mpileup MAPQ grids; former abstract_mq_50_bams/reference"
+        v1_mapq_1mb: "{job}/process/v1_mapq_1mb/<sample>.mapq_depth_bin.tsv  # frozen 1 Mb MAPQ histograms (8288). Analysis reads params.mapq_1mb_dir. D_0565-D_0601 are the new_D rescan; P0255 is the 2026-11-16 rescan. Scan archives under benchmark/stats stay out of this directory until copied in."
+        v1_mapq_1mb_plots: "{job}/stats/v1_mapq_1mb/plots/mapq_check/<sample>/*.png  # 13 panels for samples that already had a figure set (331). popdep_bench wins when both trees have the sample."
+        v1_mapq_1mb_normal_plots: "{job}/stats/v1_mapq_1mb/plots/normal_check/<sample>/*.png  # 13 panels for samples already cleared as clean; drawn from process/v1_mapq_1mb by subworkflows/tmp/mosdepth_aneuploidy_mapq_check_replot.nf with --mapq_plots_subdir normal_check --mapq_label_base benchmark/stats/aneuploidy_check"
+        main_v1: "{job}/process/main_v1/chrNNN.plink{,2}.*  # scan3 VCFs via main_v1_from_vcf.nf; chr035 is 37run_main_v1_chr035; publishDir mode move"
         process_ibs: "{job}/process/{mod}/ibs/{A,B,D}.ibs.mibs  # PLINK --distance ibs square"
         process_ibs_hom_snp: "{job}/process/{mod}/ibs_hom_snp/{A,B,D}.ibs_hom_snp.mibs  # SNPs + both-homozygous"
         stats: "{job}/stats/{mod}/{plots,info,thresholds,logs}/…"
+        popdep_cv_stats: "{job}/stats/v1_popdep/{plots,info,thresholds,logs}/all.site.popdep.cv_reliable.*  # n500 RelMean-CV keep 60/80 summary; former stats/_popdep_n500_cv_reliable"
+        v1_filtered: >-
+          {job}/process/v1_filtered/chrNNN.plink{,2}.* plus sample/{A,B,D,Others}.{keep,sample_filter.tsv}
+          and variant/chrNNN.f3_filter.counts.tsv
+          # full-site release set: main_v1 merged samples -> sample filter (CS_mp_2018_8X, depth < 1x,
+          # hexaploid incl. wj_ / VMap3 tetraploid / Strangulata L2* only) -> MAC >= 5, PopDep keep80 on
+          # the kept samples; no het step (release_filter_het_filter=false; het and missingness go to the
+          # later population-analysis filter); partial_task release_filter (partial_release_filter.nf).
+          # Step figures under {job}/stats/v1_filtered. Supersedes the earlier f3 panel-F use of this folder.
+        v2_filtered: >-
+          {job}/process/v2_filtered/chrNNN.plink{,2}.* and variant/chrNNN.f3_filter.counts.tsv
+          # v1_filtered with I/D indels removed (plink2 --snps-only just-acgt). Sample, MAC and
+          # PopDep steps are not repeated. Counts append n_snp; the step figure adds Indels removed
+          # after PopDep keep80. partial_task release_indel_filter. Stats under {job}/stats/v2_filtered.
+        v3_filtered: >-
+          {job}/process/v3_filtered/chrNNN.plink{,2}.* and variant/chrNNN.f3_filter.counts.tsv
+          # v2_filtered with excess-het sites removed at fixed F=0.6, P > 1e-6
+          # (MAC/(2N) binomial). Sample, MAC, PopDep and indel steps are not repeated.
+          # Counts append n_het. partial_task release_het_filter.
+          # Stats under {job}/stats/v3_filtered. Sample figures are redrawn from v1_filtered.
+        v3_refchr: >-
+          {job}/process/v3_refchr/{chr1A..chr7D,chrUn,Mit}.plink{,2}.*
+          # v3_filtered arms merged onto linear chromosomes (chr001+chr002 → chr1A,
+          # through chr7D; chr000 → chrUn; chr043 → Mit). Chl is absent because
+          # chr044 has no pfile. Variant IDs stay {arm}-{local pos}. partial_task
+          # release_refchr. Genotypes are unchanged.
+        v4_filtered: >-
+          {job}/process/v4_filtered/{chr1A..chr7D,chrUn,Mit}.plink2.* (+ .plink.* only with
+          release_v4_make_bed) and variant/chr*.v4_filter.counts.tsv,
+          sample/{A,B,D,Others}.v4_ploidy_absent.{remove.txt,info.tsv}
+          # v3_refchr minus samples whose operator-corrected ploidy is wrong for the
+          # panel: 13 AABBDD->AABB leave D, and --release_v4_drop_ploidies=AA drops
+          # the 5 AABB->AA samples from every panel (A, B and chrUn). Sites keep
+          # F_MISS < 0.5 (recomputed after the removal) and MAC >= 1, so a site that
+          # turns monomorphic is dropped. pgen only by default. partial_task
+          # release_v4_filter. Stats under {job}/stats/v4_filtered:
+          # v4_filtered.v4_filter.{by_chr,by_subgenome}.tsv, .by_subgenome.png,
+          # .removed_samples.tsv; by_chr/ by_subgenome carry n_sites_geno_pass and
+          # n_sites_monomorphic to separate the two site steps.
+        test_v2_common: >-
+          {job}/process/test_v2_common/{A,B,D,Others}_test.plink{,2}.* plus
+          chr/chrNNN.plink2.* and info/v2_common_thin.tsv
+          # 2e6 random sites with MAF >= 0.05 drawn from v2_filtered
+          # (plink2 --maf 0.05 --thin-count, seed 42). partial_task test_v2_common.
+          # Per-subgenome F in process/test_v2_common/sample. Inbreeding figures
+          # (pooled, per-chromosome median, LOCO) under {job}/stats/test_v2_common.
+          # partial_task test_v2_inbreeding.
+        test_v2: >-
+          {job}/process/test_v2/{A,B,D,Others}_test.plink2.* plus chr/chrNNN.plink2.*
+          and info/v2_thin.tsv
+          # 2e6 random sites from v2_filtered with no MAF filter
+          # (plink2 --thin-count, seed 42, shares from n_snp). partial_task test_v2.
+          # MAF windows and the carrier-het heatmap under {job}/stats/test_v2.
+        test_v3: >-
+          {job}/process/test_v3/{A,B,D,Others}_test.plink2.* plus chr/chrNNN.plink2.*
+          and info/v3_thin.tsv
+          # 2e6 random sites from v3_filtered with no MAF filter
+          # (plink2 --thin-count, seed 42, shares from n_het). partial_task test_v3.
+          # MAF windows and het heatmaps under {job}/stats/test_v3.
+          # Per-subgenome MAF-vs-F_MISS scatters are
+          # {A,B,D,Others}.variant.maf_miss.scatter{,.maf0.05}.png with matching
+          # .info.tsv / .th.tsv, plus binned views .maf_bin.{linear,log}.png and
+          # .maf_bin.{linear0.05,log}.info.tsv (variant_maf_miss_scatter process).
+          # Per-site missing-rate distribution is
+          # {A,B,D,Others}.variant.miss.{dist.png,dist.logy.png,dist.zoom0.2.png,
+          # ecdf.png} with .th.tsv (variant_missing_stats process). The
+          # ploidy-clean rerun is {A,B,D,Others}.variant.miss.ploidy_clean.
+          # {ecdf.png,dist.png,th.tsv,info.tsv,removed_samples.info.tsv}: the same
+          # distribution after removing samples whose corrected ploidy lacks the
+          # subgenome (AA from B, AABB from D), overlaid against all samples.
+          # Sample-level QC is {A,B,D,Others}.sample.covmiss.{info.tsv,th.tsv,
+          # by_study.info.tsv, high_miss.info.tsv, reg_vs_miss{,.logdepth}.png,
+          # reg_inv_miss.logdepth.png, by_study_detail.logdepth.png,
+          # ploidy_absent.logdepth.png};
+          # x = merged-sample coverage summed over member BAMs
+          # (final.ALL.taxaBamMap.txt Coverage-Of-All-Bams). Points are coloured by
+          # Study from 00data/07germplasm/anno_merged_layer2_germplasm.json; the info
+          # and high-miss tables also carry Study_detail, Population, Ploidy_group,
+          # Evolution_class and Subgenome_status (present / absent_by_ploidy from the
+          # corrected ploidy; the ploidy_absent panel shows those samples).
+          # The excess-het line uses process/test_v2_common/sample median F.
         assess: "{job}/assess/{mod}/…"
-        integrated: "{job}/integrated/{mod}/…"
+        wheat_stats: "{job}/stats/{plink_source_mod}/{wheat_task}/{info,plots}/  # former {job}/integrated/; removed 2026-12-02"
+        wheat_compute: "{job}/process/{mod}/compute/  # GLM, GRM, CNV calls"
+        pheno_compare: "{job}/stats/test_pheno_process/{info,plots}/mean_blue.*  # mean vs BLUE; former stats/null"
+        bam_qc_lineage: "{job}/stats/bam_qc_lineage/plots/bam_qc_lineage{,_coarse}.*.png  # D lineage stacked BAM QC; bam_qc_dist and bam_qc_dist_wg removed 2026-12-02"
+        ck_remap_ibs: "{job}/stats/ck_remap_ibs/plots/*hom_ibs.heatmap.png  # CK and Jimai22 heatmaps only; ck_remap_ibs_smoke and ck_remap_ibs_common_inter removed 2026-12-02"
+        ck_remap_ibs_three_way: "{job}/stats/ck_remap_ibs_three_way/plots/ck_remap.three_way.*.png  # random / combine / CK distributions"
+        library_saturation: >-
+          {job}/stats/<library_mod>/{plots,info,logs}/<label>.saturation.{png,tsv}
+          # N-sample polymorphism curves, published by subworkflows/tmp/wap_site_saturation.nf;
+          # current sets test_wap_f3_refchr (2,012 WAP, 3,954,676 sites), test_hex_f3_refchr
+          # (7,138 hexaploid, 4,799,038), test_wap_refchr (4,989,183) and test_hex_refchr (4,826,776)
+          # -- the two non-f3 sets are main_raw + keep + --mac 1 + thin, with no panel filter
+        library_comparison: >-
+          {job}/stats/site_saturation_compare/{plots,info,logs}/<stem>.{png,tsv}
+          # MAC >= 1 share of two library sets on one axis, published by
+          # subworkflows/tmp/site_saturation_compare.nf; current stems
+          # wap_library_mac1_f3_vs_nof3 and hex_library_mac1_f3_vs_nof3.
+          # stats/saturation_uncertainty was removed 2026-12-02.
+        combine_gate: >-
+          {job}/stats/{mod}/{plots,info}/all.sample.combine_gate.*
+          # per-mod window low, genome bar, and three-gate figures from
+          # subworkflows/tmp/combine_gate_design.nf, including
+          # info/*.genome_bar_sweep.by_ploidy.tsv and plots/*.bar_by_ploidy.{dup,fail}.png.
+          # stats/combine_gate_design (cross-test-set AUC) was removed 2026-12-02.
+        sample_manifest_keep: "{job}/process/sample_manifest/{assoc,wgs_core}.keep  # stats/sample_manifest QC plots removed 2026-12-02"
     - id: main_raw
       role: Production-scale variant/process outputs
       notable:
-        - process/main_raw/variant/chrNNN.popdep.txt.bgz
-        - process/main_raw/checkpoint/popdep_crosschr
+        - process/v1_popdep/site/chrNNN.popdep.txt.bgz
+        - process/v1_popdep/keep{60,80}/
+        - process/v1_popdep/checkpoint.bin
+        - stats/v1_popdep/
+    - id: popstruct
+      role: WAP population-structure track (cohort metadata, PCA, ancestry, tree, diversity, Fst)
+      layout:
+        stats: "{job}/stats/{mod}/{plots,info,thresholds,logs}/…"
+        cohort_meta: "{job}/stats/popstruct_wap/info/wap.sample.popstruct.{meta,cohort_flow,duplicates}.tsv"
+    - id: benchmark
+      role: Benchmark and reference-BAM comparators (mosdepth depth, aneuploidy, subgenome)
+      layout:
+        stats: "{job}/stats/{mod}/{plots,info,thresholds,logs}/…"
+        depth_dist: "{job}/stats/popdep_bench/plots/<stem>/{,by_chromosome/}*.png  # per-BAM mean depth + depth density, published by subworkflows/tmp/mosdepth_bam_depth_dist.nf"
+        depth_dist_info: "{job}/stats/popdep_bench/info/<stem>{,.genome_depth_density}.tsv"
+        site_depth: "{job}/stats/popdep_bench/plots/bam_site_depth/<sample>.{site_depth,window_mean_depth}.dist.png  # samtools-sampled per-site depth, published by subworkflows/tmp/bam_site_depth_dist.nf"
+        site_depth_info: "{job}/stats/popdep_bench/info/<sample>.{site_depth.hist,site_depth.summary,window_mean_depth.info}.tsv"
+        bam_quality: "{job}/stats/popdep_bench/plots/bam_quality_screen/<stem>.{coverage_ratio,tail_ratio,organelle}_vs_depth.png  # mosdepth-only BAM defect screen, published by subworkflows/tmp/mosdepth_bam_qc_screen.nf"
+        bam_quality_info: "{job}/stats/popdep_bench/info/<stem>.{all_samples,flagged,flagged_only,flag_summary}.tsv"
+        mapq_check: "{job}/stats/popdep_bench/plots/mapq_check/<sample>/  # 13 aneuploidy_check-style panels, published by subworkflows/tmp/mapq_check_selected.nf"
+        mapq_check_info: "{job}/stats/popdep_bench/info/mapq_check/<sample>.{mapq_depth_bin,mapq_qc}.tsv  # scan archive and selected rescans; analysis reads process/v1_mapq_1mb"
 
 test_inputs:
   path: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process

@@ -1,5 +1,27 @@
 nextflow.enable.dsl=2
 
+// Extra PCA / IBS-MDS / ref-IBS plots coloured by genome formula (AA, SS, DD, AABB,
+// AABBDD) instead of the sample Group: ABD, HZNU, Nature and WAP share one colour.
+// Default on for the common-site test mods; override with --sample_ploidy_plots.
+def samplePloidyPlots() {
+    if (params.sample_ploidy_plots != null) {
+        return params.sample_ploidy_plots.toString().toLowerCase() in ['true', '1', 'yes']
+    }
+    return params.mod in ['test_common_inter', 'test_common_only']
+}
+
+// Optional DD-lineage colouring for the ref-IBS scatter. Set
+// --sample_lineage_file to the curation_d_token_taxonomy.tsv to emit
+// *.reg_vs_miss.lineage.png (only the subgenome with DD samples reacts).
+def sampleLineageFile() {
+    return params.sample_lineage_file ? "'${params.sample_lineage_file}'" : 'None'
+}
+
+// Nextflow hashes only this process's own script, not the imported Python, so a
+// change confined to the library would reuse the cached work dir. Bump
+// --ref_ibs_run_tag when re-rendering from modified Python.
+params.ref_ibs_run_tag = params.ref_ibs_run_tag ?: '1'
+
 process sample_missing_stats {
     tag "compute missing rate threshold: ${chr}"
     publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/info", mode: 'copy', pattern: "*.info.tsv"
@@ -29,6 +51,55 @@ process sample_missing_stats {
 
     print(f"Processing sample missing rate for ${chr}...")
     ana_sample_missing("${smiss}", "${id}.sample.miss")
+    """
+}
+
+process sample_coverage_missing_scatter {
+    tag "coverage vs missing: ${chr}"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/info", mode: 'copy', pattern: "*.info.tsv"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/thresholds", mode: 'copy', pattern: "*.th.tsv"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/plots", mode: 'copy', pattern: "*.png"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/logs", mode: 'copy', pattern: "*.log"
+    conda "${params.user_dir}/miniconda3/envs/stats"
+    label 'cpus_8'
+
+    input:
+    path group_file
+    tuple val(id), val(chr), path(tbm), path(smiss)
+    val thresholds
+    val study_json
+
+    output:
+    tuple val(id), val(chr), path("*.info.tsv"), emit: info
+    tuple val(id), val(chr), path("*.th.tsv"), emit: th
+    tuple val(id), val(chr), path("*.png"), emit: plots
+    tuple val(id), val(chr), path("*.log"), emit: logs
+
+    script:
+    """
+    #!/usr/bin/env python
+    # Merged-sample coverage (sum of member BAM depths) vs sample missing rate.
+    # Coloured by study when the layer-2 germplasm JSON is present, else by Group.
+    import sys
+    sys.stdout = open("${chr}.covmiss.log", "w")
+    sys.stderr = sys.stdout
+
+    from genetics.genomics.sample.cov import coverage_vs_missing_scatter
+
+    raw_thresholds = "${thresholds ?: '0.5,0.8'}"
+    cutoffs = tuple(float(part) for part in raw_thresholds.split(",") if part.strip())
+    # Empty when no layer-2 germplasm annotation is available; colour stays on Group.
+    study_json = "${study_json ?: ''}" or None
+    print(f"Processing coverage vs missing for ${chr} (study_json={study_json})...")
+    coverage_vs_missing_scatter(
+        "${tbm}",
+        "${smiss}",
+        "${id}.sample.covmiss",
+        group_file="${group_file}",
+        high_miss_thresholds=cutoffs,
+        study_json=study_json,
+        subgenome="${id}",
+    )
     """
 }
 
@@ -386,8 +457,9 @@ process sample_ref_ibs_stats {
     script:
     """
     #!/usr/bin/env python
+    # run tag: ${params.ref_ibs_run_tag}
     import sys
-    
+
     sys.stdout = open("${chr}.ref_ibs_ana.log", "w")
     sys.stderr = sys.stdout
 
@@ -400,6 +472,8 @@ process sample_ref_ibs_stats {
         missing_file="${smiss}",
         group_file="${group_file}",
         output_prefix="${id}.sample.ref_ibs",
+        ploidy_group_plots=${samplePloidyPlots() ? 'True' : 'False'},
+        lineage_file=${sampleLineageFile()},
     )
     """
 }
@@ -607,6 +681,7 @@ process sample_plink1_pca_plot {
         group_file="${group_file}",
         plot_tsne=False,
         pca_title="Population Structure PCA (PLINK2 approx)",
+        ploidy_group_plots=${samplePloidyPlots() ? 'True' : 'False'},
     )
     """
 }
@@ -647,6 +722,7 @@ process sample_plink1_pca_ld_plot {
         group_file="${group_file}",
         plot_tsne=False,
         pca_title="Population Structure PCA (PLINK2 approx, LD-pruned)",
+        ploidy_group_plots=${samplePloidyPlots() ? 'True' : 'False'},
     )
     """
 }
@@ -736,6 +812,7 @@ process sample_ibs_mds_plot {
         tsne_max_iter=${params.wheat_tsne_max_iter},
         tsne_random_state=${params.wheat_tsne_random_state},
         tsne_n_jobs=${task.cpus},
+        ploidy_group_plots=${samplePloidyPlots() ? 'True' : 'False'},
     )
     """
 }

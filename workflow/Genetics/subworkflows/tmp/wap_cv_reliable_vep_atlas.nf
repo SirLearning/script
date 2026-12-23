@@ -14,7 +14,7 @@
  *     -c .../nextflow.config \
  *     --output_dir /data1/dazheng_tusr1/vmap4.VCF.v1 \
  *     --job test_plink --mod test_wap_refchr \
- *     --popdep_cv_reliable_dir /data1/.../process/_popdep_n500_cv_reliable
+ *     --popdep_cv_reliable_dir /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_popdep
  */
 
 nextflow.enable.dsl=2
@@ -26,7 +26,7 @@ params.mod = 'test_wap_refchr'
 params.vep_atlas_exon_mod = 'test_wap_exon'
 params.vep_atlas_bin_bp = 10000000
 params.filter_cascade_het_alpha = '1e-6'
-params.popdep_cv_reliable_dir = null
+params.popdep_cv_reliable_dir = '/data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_popdep'
 params.vep_atlas_ld_blocks = '/data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_wap_thin_refchr/info/all.variant.circos_ld_map.blocks_1mb.info.tsv'
 params.vep_atlas_gene_gff = '/data/public_data/wheat/00_genome/reference/annotation/gene/download/iwgsc_refseqv1.1_genes_2017July06/IWGSC_v1.1_HC_20170706.gff3'
 

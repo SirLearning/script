@@ -12,7 +12,7 @@
  *     -c .../nextflow.config \
  *     --output_dir /data1/dazheng_tusr1/vmap4.VCF.v1 \
  *     --job test_plink --mod test_thin \
- *     --popdep_cv_reliable_dir /data1/.../process/_popdep_n500_cv_reliable
+ *     --popdep_cv_reliable_dir /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_popdep
  */
 
 nextflow.enable.dsl=2
@@ -25,7 +25,7 @@ params.filter_cascade_het_mod = 'test_common_only'
 params.filter_cascade_wap_mod = 'test_wap'
 params.filter_cascade_wap_keep = null
 params.filter_cascade_het_alpha = '1e-6'
-params.popdep_cv_reliable_dir = null
+params.popdep_cv_reliable_dir = '/data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_popdep'
 
 workflow {
     if (!params.output_dir || !params.job || !params.mod) {

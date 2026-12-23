@@ -67,6 +67,13 @@ def test_sets_intersect_mask_and_frequency():
     # 1-30 is rare in WGS-core but common in WAP, so it fails the rare_both set.
     assert bool(sets_df.loc["1-30", f"{SET_COLUMN_PREFIX}mis_consensus_rare_wgs"])
     assert not bool(sets_df.loc["1-30", f"{SET_COLUMN_PREFIX}protein_altering_rare_both"])
+    # All-MAF sets ignore the rare flag. Inclusive rare keeps MAF == 0.01 and below.
+    assert bool(sets_df.loc["1-10", f"{SET_COLUMN_PREFIX}plof_any"])
+    assert bool(sets_df.loc["1-20", f"{SET_COLUMN_PREFIX}plof_any"])
+    assert bool(sets_df.loc["1-10", f"{SET_COLUMN_PREFIX}plof_rare_wap_le"])
+    assert not bool(sets_df.loc["1-20", f"{SET_COLUMN_PREFIX}plof_rare_wap_le"])
+    assert bool(sets_df.loc["1-30", f"{SET_COLUMN_PREFIX}protein_altering_any"])
+    assert not bool(sets_df.loc["1-30", f"{SET_COLUMN_PREFIX}protein_altering_rare_wap_le"])
 
 
 def test_select_set_specs_rejects_unknown_name():

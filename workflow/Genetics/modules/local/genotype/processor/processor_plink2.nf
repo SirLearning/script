@@ -145,7 +145,7 @@ process plink2_tagsnp_prune {
 process awk_depth_cnv_call {
     tag "awk cnv"
     conda "${params.user_dir}/miniconda3/envs/stats"
-    publishDir "${params.output_dir}/${params.job}/integrated/${params.mod}/compute", mode: 'copy', pattern: "*.cnv.tsv"
+    publishDir "${params.output_dir}/${params.job}/process/${params.mod}/compute", mode: 'copy', pattern: "*.cnv.tsv"
 
     input:
     path depth_matrix

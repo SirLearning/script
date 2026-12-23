@@ -1,0 +1,19 @@
+name: kmer
+channels:
+  - https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/bioconda
+  - https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/conda-forge
+  - https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/main
+dependencies:
+
+  - python=3.12
+
+  # alignment-free taxonomic classification from reads
+  - sourmash>=4.8
+  - sourmash-minimal
+
+  # fastq sampling / inspection
+  - seqkit
+  - pigz
+
+  # MinHash alternative (fast pairwise genome distance)
+  - mash

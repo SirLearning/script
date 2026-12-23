@@ -54,6 +54,7 @@ Common fields: `id`, `title`, `path`, `summary`, `nf_cmd_ref`, `artefacts`.
 | [`domain/directory_layout.yaml`](project_knowledge/domain/directory_layout.yaml) | Code repo vs vmap4 run cwd vs data1 publish |
 | [`domain/data_publish_tree.yaml`](project_knowledge/domain/data_publish_tree.yaml) | `00data` folders and data1 `{job}/process|stats` layout |
 | [`domain/main_raw_variant_assets.yaml`](project_knowledge/domain/main_raw_variant_assets.yaml) | main_raw VCF/plink per chr, chr032 paths, PopDep vs VCF gate |
+| [`domain/popstruct_geo_resources.yaml`](project_knowledge/domain/popstruct_geo_resources.yaml) | Centroids, country aliases and Natural Earth basemap for the ancestry pie map |
 
 ### Workspace (vmap4)
 
@@ -63,11 +64,17 @@ Common fields: `id`, `title`, `path`, `summary`, `nf_cmd_ref`, `artefacts`.
 | [`workspace/vmap4_00data.yaml`](project_knowledge/workspace/vmap4_00data.yaml) | BAM, refs, taxaBamMap under `00data` |
 | [`workspace/vmap4_10stats_genome.yaml`](project_knowledge/workspace/vmap4_10stats_genome.yaml) | PopDep / genotype-stats runs (`01`–`99`; successor `12stats.genome`) |
 | [`workspace/vmap4_12stats_genome.yaml`](project_knowledge/workspace/vmap4_12stats_genome.yaml) | Genotype-stats runs (`01`–`99`; successor `14stats.genome`) |
-| [`workspace/vmap4_14stats_genome.yaml`](project_knowledge/workspace/vmap4_14stats_genome.yaml) | Current genotype-stats runs (successor of `12stats.genome`) |
+| [`workspace/vmap4_14stats_genome.yaml`](project_knowledge/workspace/vmap4_14stats_genome.yaml) | Genotype-stats runs (`01`–`99`; successor `16stats.genome`) |
+| [`workspace/vmap4_16stats_genome.yaml`](project_knowledge/workspace/vmap4_16stats_genome.yaml) | Genotype-stats runs (`01`–`99`; successor `18stats.genome`) |
+| [`workspace/vmap4_18stats_genome.yaml`](project_knowledge/workspace/vmap4_18stats_genome.yaml) | Genotype-stats runs (`01`–`99`; successor `20stats.genome`) and HNU re-alignment |
+| [`workspace/vmap4_20stats_genome.yaml`](project_knowledge/workspace/vmap4_20stats_genome.yaml) | Current stats runs (successor of `18stats.genome`) |
+| [`workspace/vmap4_20popstruct_genome.yaml`](project_knowledge/workspace/vmap4_20popstruct_genome.yaml) | WAP population-structure module (cohort metadata, structure, tree, diversity, Fst) |
+| [`workspace/vmap4_22popstruct_genome.yaml`](project_knowledge/workspace/vmap4_22popstruct_genome.yaml) | WAP population-structure rebuild (4DTv site pool, introgression-filtered ancestry) |
 | [`workspace/vmap4_08stats_genome.yaml`](project_knowledge/workspace/vmap4_08stats_genome.yaml) | Legacy assess / LD / wheat / MAC runs |
 | [`workspace/vmap4_04runScreens.yaml`](project_knowledge/workspace/vmap4_04runScreens.yaml) | FastCall scan screens, CS_mp run folders |
 | [`workspace/vmap4_06transfer_watkins.yaml`](project_knowledge/workspace/vmap4_06transfer_watkins.yaml) | Watkins transfer runs and single-sample VCF split timing |
 | [`workspace/vmap4_11aneuploidy.yaml`](project_knowledge/workspace/vmap4_11aneuploidy.yaml) | Mosdepth aneuploidy benchmark module + publish layout |
+| [`workspace/vmap4_21paramask_genome.yaml`](project_knowledge/workspace/vmap4_21paramask_genome.yaml) | ParaMask multicopy-region calls on the 500 high-depth samples |
 
 ### Operational logs (Markdown, append-only — agents do not read for facts)
 

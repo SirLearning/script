@@ -1,7 +1,8 @@
 nextflow.enable.dsl=2
 
 /*
- * Full-cohort breachr segment calling on all published MAPQ-depth bin TSVs.
+ * Full-cohort breachr segment calling on the frozen 1 Mb MAPQ tables
+ * (params.mapq_1mb_dir). --mapq_check_dir overrides that directory.
  *
  * Publishes per-sample segments under info/breachr_cohort/segments/ and a merged
  * breachr_segments_all.tsv. Reconcile / cap plots for flagged samples remain
@@ -25,7 +26,7 @@ workflow RUN_BREACHR_COHORT {
     }
 
     def stats_base = "${params.output_dir}/${params.job}/stats/${params.mod}"
-    def mapq_dir = "${stats_base}/info/mapq_check"
+    def mapq_dir = params.mapq_check_dir ?: params.mapq_1mb_dir
     def cohort_seg_dir = "${stats_base}/info/${params.breachr_info_subdir ?: 'breachr_cohort'}/segments"
     def skip_existing = params.breachr_skip_existing != false
 

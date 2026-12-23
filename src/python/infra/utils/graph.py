@@ -1,3 +1,8 @@
+import os
+from contextlib import contextmanager
+from pathlib import Path
+
+import matplotlib as mpl
 import matplotlib.pyplot as plt
 import matplotlib.image as mpimg
 import matplotlib.colors as mcolors
@@ -6,6 +11,8 @@ import seaborn as sns
 import numpy as np
 import pandas as pd
 import sys
+from matplotlib.collections import PathCollection
+from matplotlib.figure import Figure
 from sklearn.linear_model import HuberRegressor, LinearRegression
 from scipy.ndimage import gaussian_filter
 
@@ -79,6 +86,149 @@ SAMPLE_GROUP_ORDER = (
 SAMPLE_GROUP_UNKNOWN_COLOR = (0.5, 0.5, 0.5)
 
 DEFAULT_AXIS_PADDING_FRACTION = 0.05
+
+# Sibling PDF (VectorCraft / Illustrator). PNG stays the default preview.
+# fonttype 42 keeps real TrueType text; the default 3 outlines every glyph.
+PDF_DPI = 600
+PDF_RASTER_MIN_POINTS = 10_000
+_VECTOR_PDF_ENV = "VMAP_PLOT_PDF"
+
+_vector_pdf_override: bool | None = None
+_ORIG_FIGURE_SAVEFIG = None
+_writing_vector_pdf = False
+
+
+def configure_editable_vector_fonts() -> None:
+    """Keep text as editable type in PDF/EPS/SVG exports. PNG is unchanged."""
+    mpl.rcParams["pdf.fonttype"] = 42
+    mpl.rcParams["ps.fonttype"] = 42
+    mpl.rcParams["svg.fonttype"] = "none"
+
+
+def set_vector_pdf(enabled: bool | None) -> None:
+    """Turn sibling PDF export on or off for later ``savefig`` calls.
+
+    ``True`` writes ``<stem>.pdf`` next to each PNG. ``False`` forces PNG only.
+    ``None`` clears the override so only an explicit ``pdf=True`` or
+    ``VMAP_PLOT_PDF=1`` still writes a PDF. Manhattan and QQ plots pass
+    ``pdf=True`` themselves.
+    """
+    global _vector_pdf_override
+    _vector_pdf_override = enabled
+
+
+@contextmanager
+def vector_pdf(enabled: bool = True):
+    """Write a sibling PDF for every figure saved inside the block."""
+    previous = _vector_pdf_override
+    set_vector_pdf(enabled)
+    try:
+        yield
+    finally:
+        set_vector_pdf(previous)
+
+
+def _env_requests_vector_pdf() -> bool:
+    return os.environ.get(_VECTOR_PDF_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _pdf_requested(explicit: bool | None) -> bool:
+    if explicit is not None:
+        return bool(explicit)
+    if _vector_pdf_override is not None:
+        return bool(_vector_pdf_override)
+    return _env_requests_vector_pdf()
+
+
+def _as_figure_path(fname):
+    if isinstance(fname, (str, os.PathLike)):
+        return Path(fname)
+    return None
+
+
+def _rasterize_dense_scatters(fig, min_points: int | None = None) -> None:
+    """Rasterize large point clouds so the PDF stays small and editable.
+
+    Axes, tick labels, legends, and threshold lines are not collections of
+    this size, so they stay vectors. ``rasterized`` has no effect on PNG.
+    """
+    if min_points is None:
+        min_points = PDF_RASTER_MIN_POINTS
+    for ax in getattr(fig, "axes", ()):
+        for coll in list(getattr(ax, "collections", ())):
+            if not isinstance(coll, PathCollection):
+                continue
+            try:
+                n_points = len(coll.get_offsets())
+            except (AttributeError, ValueError, TypeError):
+                continue
+            if n_points >= min_points:
+                coll.set_rasterized(True)
+
+
+def _write_vector_pdf(fig, path: Path, *args, **kwargs) -> None:
+    global _writing_vector_pdf
+    if _writing_vector_pdf or _ORIG_FIGURE_SAVEFIG is None:
+        return
+    pdf_path = path.with_suffix(".pdf")
+    pdf_kwargs = dict(kwargs)
+    pdf_kwargs.pop("pdf", None)
+    pdf_kwargs.pop("format", None)
+    pdf_kwargs["format"] = "pdf"
+    pdf_kwargs["dpi"] = PDF_DPI
+    configure_editable_vector_fonts()
+    _rasterize_dense_scatters(fig)
+    _writing_vector_pdf = True
+    try:
+        _ORIG_FIGURE_SAVEFIG(fig, pdf_path, *args, **pdf_kwargs)
+    finally:
+        _writing_vector_pdf = False
+    print(f"Saved vector PDF to {pdf_path}")
+
+
+def _hooked_figure_savefig(self, fname, *args, **kwargs):
+    explicit = kwargs.pop("pdf", None)
+    configure_editable_vector_fonts()
+    path = _as_figure_path(fname)
+    if path is not None and path.suffix.lower() == ".pdf":
+        _rasterize_dense_scatters(self)
+        kwargs.setdefault("dpi", PDF_DPI)
+        kwargs.pop("format", None)
+        return _ORIG_FIGURE_SAVEFIG(self, fname, *args, **kwargs)
+    result = _ORIG_FIGURE_SAVEFIG(self, fname, *args, **kwargs)
+    if path is not None and _pdf_requested(explicit):
+        _write_vector_pdf(self, path, *args, **kwargs)
+    return result
+
+
+def _install_vector_pdf_hook() -> None:
+    global _ORIG_FIGURE_SAVEFIG
+    current = Figure.savefig
+    if getattr(current, "_vmap_vector_pdf", False):
+        return
+    _ORIG_FIGURE_SAVEFIG = current
+    _hooked_figure_savefig._vmap_vector_pdf = True
+    Figure.savefig = _hooked_figure_savefig
+
+
+def save_figure(fig, filename, *, dpi=300, bbox_inches="tight", pdf=None, **kwargs):
+    """Save ``filename`` as PNG unless it already ends in ``.pdf``.
+
+    ``pdf=True`` also writes ``<stem>.pdf`` with editable TrueType text.
+    ``pdf=None`` follows :func:`set_vector_pdf` / :func:`vector_pdf` and
+    ``VMAP_PLOT_PDF``. Dense scatters are rasterized in the PDF at
+    ``PDF_DPI``; the PNG ``dpi`` is unchanged.
+    """
+    kwargs.setdefault("dpi", dpi)
+    if bbox_inches is not None and "bbox_inches" not in kwargs:
+        kwargs["bbox_inches"] = bbox_inches
+    if pdf is not None:
+        kwargs["pdf"] = pdf
+    fig.savefig(filename, **kwargs)
+
+
+_install_vector_pdf_hook()
+configure_editable_vector_fonts()
 
 
 def padded_axis_limits(values, fraction=DEFAULT_AXIS_PADDING_FRACTION):
@@ -240,6 +390,32 @@ def sample_group_hue_config(values) -> tuple[list[str], dict[str, tuple]]:
     return hue_order, palette_map
 
 
+def categorical_hue_config(
+    values,
+    order: list[str] | None = None,
+) -> tuple[list[str], dict[str, tuple]]:
+    """
+    Return ``(hue_order, palette)`` for an arbitrary categorical column.
+
+    ``order`` fixes the level order and therefore the color assignment, so the same
+    category keeps one color across figures. Levels missing from ``values`` are
+    skipped; levels not in ``order`` are appended alphabetically. Colors come from
+    ``husl`` so the palette stays distinct for more levels than ``deep`` offers.
+    """
+    present = {str(v) for v in pd.Series(values).dropna().unique()}
+    if order is None:
+        hue_order = sorted(present)
+    else:
+        ordered = [str(level) for level in order]
+        hue_order = [level for level in ordered if level in present]
+        hue_order.extend(sorted(present - set(ordered)))
+    palette_map = {
+        level: color
+        for level, color in zip(hue_order, sns.color_palette("husl", max(len(hue_order), 1)))
+    }
+    return hue_order, palette_map
+
+
 def _hue_kwargs_for_sample_group(df: pd.DataFrame, group_col: str) -> dict:
     """Seaborn ``hue_order`` / ``palette`` when ``group_col`` is the sample ``Group`` column."""
     if group_col != "Group" or group_col not in df.columns:
@@ -375,55 +551,162 @@ def combine_plots(
     print(f"Combined image saved to {output_file}")
 
 
-def plot_multi_line_series(
+def draw_vlines(ax, vlines):
+    """Draw labelled vertical reference lines on ``ax``.
+
+    Each spec takes ``x`` and optional ``label`` (added to the legend),
+    ``color``, ``linestyle``, ``linewidth``, ``alpha``, ``zorder``.
+    """
+
+    for spec in vlines or []:
+        x = spec.get("x")
+        if x is None:
+            continue
+        kwargs = dict(
+            color=spec.get("color", "grey"),
+            linestyle=spec.get("linestyle", "--"),
+            linewidth=float(spec.get("linewidth", 1.2)),
+            alpha=float(spec.get("alpha", 0.9)),
+            zorder=spec.get("zorder", 1),
+        )
+        if spec.get("label"):
+            kwargs["label"] = spec["label"]
+        ax.axvline(float(x), **kwargs)
+
+
+def draw_spans(ax, spans):
+    """Shade x-intervals on ``ax``.
+
+    Each spec takes ``xmin`` and ``xmax``, plus optional ``color``, ``alpha``,
+    and ``zorder``. Spans are drawn behind the data series.
+    """
+
+    for spec in spans or []:
+        if spec.get("xmin") is None or spec.get("xmax") is None:
+            continue
+        ax.axvspan(
+            float(spec["xmin"]),
+            float(spec["xmax"]),
+            color=spec.get("color", "#d9d9d9"),
+            alpha=float(spec.get("alpha", 0.35)),
+            zorder=spec.get("zorder", 0),
+            linewidth=0,
+        )
+
+
+def draw_annotations(ax, annotations):
+    """Draw short point labels with a fixed offset in points.
+
+    Each spec takes ``x``, ``y``, ``text`` and optional ``color``, ``dx``,
+    ``dy`` (offset in points), ``ha``, ``va``, ``fontsize``.
+    """
+
+    for spec in annotations or []:
+        if spec.get("x") is None or spec.get("y") is None:
+            continue
+        ax.annotate(
+            spec["text"],
+            xy=(float(spec["x"]), float(spec["y"])),
+            xytext=(float(spec.get("dx", 6.0)), float(spec.get("dy", 0.0))),
+            textcoords="offset points",
+            color=spec.get("color", "black"),
+            fontsize=spec.get("fontsize", TICK_FONT_SIZE),
+            ha=spec.get("ha", "left"),
+            va=spec.get("va", "center"),
+        )
+
+
+def plot_line_with_band(
     data,
     x_col,
-    y_specs,
+    y_col,
+    lo_col,
+    hi_col,
     title,
     filename,
     x_label=None,
     y_label=None,
-    figure_size=(10, 6),
+    band_label=None,
+    band_color="steelblue",
+    band_alpha=0.25,
+    line_color="steelblue",
+    line_label=None,
+    marker=None,
+    extra_specs=None,
+    figure_size=(9, 6),
     xlim=None,
     ylim=None,
     rotate_xlabels=None,
+    annotate_sample_size=None,
 ):
-    """
-    Plot multiple numeric y-series against one x column (line plot).
+    """Line plot with a shaded interval band around it.
 
-    y_specs: list of dicts, each with required key ``y_col`` and optional
-    ``label``, ``color``, ``linestyle``, ``linewidth``, ``alpha``, ``zorder``
-    (defaults match common decay-style plots).
+    ``lo_col`` / ``hi_col`` bound the band (e.g. a 2.5-97.5 percentile band).
+    ``extra_specs`` adds further plain lines using the same dict shape as
+    ``plot_multi_line_series``. ``annotate_sample_size`` draws a vertical line at
+    that x value (when it is one of the plotted points) for reference.
     """
+
     sns.set_style("white")
     plt.figure(figsize=figure_size)
+    x = data[x_col]
+    mask = pd.notna(x) & pd.notna(data[y_col])
+    ax = plt.gca()
+
+    if lo_col in data.columns and hi_col in data.columns:
+        band_mask = mask & pd.notna(data[lo_col]) & pd.notna(data[hi_col])
+        ax.fill_between(
+            x[band_mask],
+            data.loc[band_mask, lo_col],
+            data.loc[band_mask, hi_col],
+            color=band_color,
+            alpha=float(band_alpha),
+            linewidth=0,
+            label=band_label,
+        )
+    ax.plot(
+        x[mask],
+        data.loc[mask, y_col],
+        color=line_color,
+        linewidth=1.8,
+        marker=marker,
+        label=line_label if line_label is not None else y_col,
+        zorder=3,
+    )
+
+    for spec in extra_specs or []:
+        yc = spec["y_col"]
+        if yc not in data.columns:
+            continue
+        sub = mask & pd.notna(data[yc])
+        plot_kwargs = dict(
+            color=spec.get("color", "grey"),
+            linestyle=spec.get("linestyle", "-"),
+            linewidth=float(spec.get("linewidth", 1.4)),
+            label=spec.get("label", yc),
+            zorder=spec.get("zorder", 2),
+        )
+        if spec.get("marker"):
+            plot_kwargs["marker"] = spec["marker"]
+            if spec.get("markersize") is not None:
+                plot_kwargs["markersize"] = float(spec["markersize"])
+        ax.plot(x[sub], data.loc[sub, yc], **plot_kwargs)
+
+    if annotate_sample_size is not None:
+        xs = x[mask].to_numpy()
+        if np.any(xs == int(annotate_sample_size)):
+            ax.axvline(
+                float(annotate_sample_size),
+                color="dimgrey",
+                linestyle=":",
+                linewidth=1.2,
+                label=f"{int(annotate_sample_size):,} samples",
+            )
 
     if x_label is None:
         x_label = x_col
     if y_label is None:
-        y_label = ""
-
-    for spec in y_specs:
-        yc = spec["y_col"]
-        if yc not in data.columns:
-            continue
-        lbl = spec.get("label", yc)
-        clr = spec.get("color", "steelblue")
-        ls = spec.get("linestyle", "-")
-        lw = float(spec.get("linewidth", 1.5))
-        marker = spec.get("marker")
-        plot_kwargs = dict(color=clr, linestyle=ls, linewidth=lw, label=lbl)
-        if marker:
-            plot_kwargs["marker"] = marker
-        if spec.get("zorder") is not None:
-            plot_kwargs["zorder"] = spec["zorder"]
-        if "alpha" in spec and spec.get("alpha") is not None:
-            plot_kwargs["alpha"] = float(spec["alpha"])
-        x = data[x_col]
-        y = data[yc]
-        mask = pd.notna(x) & pd.notna(y)
-        plt.plot(x[mask], y[mask], **plot_kwargs)
-
+        y_label = y_col
     plt.title(title, fontsize=TITLE_FONT_SIZE)
     plt.xlabel(x_label, fontsize=X_LABEL_FONT_SIZE)
     plt.ylabel(y_label, fontsize=Y_LABEL_FONT_SIZE)
@@ -446,6 +729,111 @@ def plot_multi_line_series(
     plt.close()
 
 
+def plot_multi_line_series(
+    data,
+    x_col,
+    y_specs,
+    title,
+    filename,
+    x_label=None,
+    y_label=None,
+    figure_size=(10, 6),
+    xlim=None,
+    ylim=None,
+    rotate_xlabels=None,
+    log_scale=False,
+    vlines=None,
+    annotations=None,
+    spans=None,
+    xticks=None,
+    xticklabels=None,
+):
+    """
+    Plot multiple numeric y-series against one x column (line plot).
+
+    y_specs: list of dicts, each with required key ``y_col`` and optional
+    ``label``, ``color``, ``linestyle``, ``linewidth``, ``alpha``, ``zorder``,
+    ``marker``, ``markersize``
+    (defaults match common decay-style plots).
+
+    vlines: optional list of vertical reference lines. Each dict takes ``x`` and
+    optional ``label`` (shown in the legend), ``color``, ``linestyle``,
+    ``linewidth``, ``alpha``.
+
+    annotations: optional list of point labels drawn with a small offset. Each
+    dict takes ``x``, ``y``, ``text`` and optional ``color``, ``dx``, ``dy``
+    (offset in points), ``ha``, ``va``, ``fontsize``.
+
+    spans: optional shaded intervals, same spec as ``draw_spans``.
+
+    xticks / xticklabels: optional tick positions and labels. When omitted, matplotlib
+    chooses the ticks. ``rotate_xlabels`` still applies.
+    """
+    sns.set_style("white")
+    plt.figure(figsize=figure_size)
+    draw_spans(plt.gca(), spans)
+
+    if x_label is None:
+        x_label = x_col
+    if y_label is None:
+        y_label = ""
+
+    for spec in y_specs:
+        yc = spec["y_col"]
+        if yc not in data.columns:
+            continue
+        lbl = spec.get("label", yc)
+        clr = spec.get("color", "steelblue")
+        ls = spec.get("linestyle", "-")
+        lw = float(spec.get("linewidth", 1.5))
+        marker = spec.get("marker")
+        plot_kwargs = dict(color=clr, linestyle=ls, linewidth=lw, label=lbl)
+        if marker:
+            plot_kwargs["marker"] = marker
+            # Dense series need smaller marks; matplotlib's default (6 pt) turns a
+            # 143-point curve into a solid band.
+            if spec.get("markersize") is not None:
+                plot_kwargs["markersize"] = float(spec["markersize"])
+        if spec.get("zorder") is not None:
+            plot_kwargs["zorder"] = spec["zorder"]
+        if "alpha" in spec and spec.get("alpha") is not None:
+            plot_kwargs["alpha"] = float(spec["alpha"])
+        x = data[x_col]
+        y = data[yc]
+        mask = pd.notna(x) & pd.notna(y)
+        plt.plot(x[mask], y[mask], **plot_kwargs)
+
+    draw_vlines(plt.gca(), vlines)
+    draw_annotations(plt.gca(), annotations)
+
+    plt.title(title, fontsize=TITLE_FONT_SIZE)
+    plt.xlabel(x_label, fontsize=X_LABEL_FONT_SIZE)
+    plt.ylabel(y_label, fontsize=Y_LABEL_FONT_SIZE)
+    plt.tick_params(axis="both", which="major", labelsize=TICK_FONT_SIZE)
+    plt.legend(
+        loc="upper left",
+        bbox_to_anchor=(0.0, -0.15),
+        fontsize=LEGEND_FONT_SIZE,
+        frameon=False,
+    )
+    if log_scale:
+        plt.yscale("log")
+    if xlim is not None:
+        plt.xlim(xlim)
+    if ylim is not None:
+        plt.ylim(ylim)
+    if xticks is not None:
+        labels = list(xticks) if xticklabels is None else list(xticklabels)
+        rotation = 0 if rotate_xlabels is None else rotate_xlabels
+        plt.xticks(list(xticks), labels, rotation=rotation, ha="right" if rotation else "center")
+    elif rotate_xlabels is not None:
+        plt.xticks(rotation=rotate_xlabels, ha="right")
+
+    plt.savefig(filename, dpi=300, bbox_inches="tight")
+    print(f"Saved plot to {filename}")
+    plt.close()
+
+
 def plot_dual_axis_line_series(
     data,
     x_col,
@@ -456,12 +844,18 @@ def plot_dual_axis_line_series(
     x_label=None,
     figure_size=(10, 6),
     rotate_xlabels=None,
+    vlines=None,
+    annotations=None,
 ):
     """
     Line plot with independent left/right y-axes (twinx).
 
     left_spec / right_spec: dicts with required ``y_col`` and optional
     ``label``, ``color``, ``linestyle``, ``linewidth``, ``marker``, ``y_label``.
+
+    vlines / annotations: same specs as ``plot_multi_line_series``. Annotations
+    may also carry ``axis`` = ``"left"`` (default) or ``"right"`` to pick which
+    y-axis the ``y`` value belongs to.
     """
     sns.set_style("white")
     fig, ax_left = plt.subplots(figsize=figure_size)
@@ -485,6 +879,16 @@ def plot_dual_axis_line_series(
 
     _plot_axis(ax_left, left_spec, "left")
     _plot_axis(ax_right, right_spec, "right")
+
+    draw_vlines(ax_left, vlines)
+    draw_annotations(
+        ax_left,
+        [spec for spec in (annotations or []) if spec.get("axis", "left") == "left"],
+    )
+    draw_annotations(
+        ax_right,
+        [spec for spec in (annotations or []) if spec.get("axis") == "right"],
+    )
 
     if x_label is None:
         x_label = x_col
@@ -527,12 +931,17 @@ def plot_distribution_with_stats(
     color='steelblue',
     bins=100,
     xlim=None,
-    figure_size=(10,6)
+    figure_size=(10,6),
+    fast_threshold=2_000_000,
 ):
     """
     Plots a histogram distribution with mean, median, and optional threshold lines.
     If xlim is provided, bins will be calculated strictly within that range.
-    
+
+    Inputs above ``fast_threshold`` values skip seaborn and draw the same bars from
+    a ``numpy`` histogram: identical bin edges and counts, but seconds instead of
+    tens of minutes for hundreds of millions of values.
+
     Args:
         thresholds (list of dict): Optional list of thresholds to draw vertical lines for.
                                    Format: [{'value': float, 'label': str, 'color': str, 'linestyle': str}]
@@ -553,8 +962,30 @@ def plot_distribution_with_stats(
     if xlim is not None and isinstance(bins, int):
         plot_bins = np.linspace(xlim[0], xlim[1], bins + 1)
 
-    # Histogram
-    sns.histplot(data=data, x=col, bins=plot_bins, color=color, edgecolor='white', linewidth=0.1)
+    values = None
+    try:
+        column = data[col] if hasattr(data, "__getitem__") and not isinstance(data, np.ndarray) else data
+        n_values = len(column)
+    except (TypeError, KeyError):
+        n_values = 0
+
+    if n_values > fast_threshold:
+        import pandas as pd
+        values = pd.to_numeric(pd.Series(column), errors="coerce").to_numpy(dtype=np.float64)
+        values = values[np.isfinite(values)]
+        counts, edges = np.histogram(values, bins=plot_bins)
+        plt.bar(
+            edges[:-1],
+            counts,
+            width=np.diff(edges),
+            align="edge",
+            color=color,
+            edgecolor="white",
+            linewidth=0.1,
+        )
+    else:
+        # Histogram
+        sns.histplot(data=data, x=col, bins=plot_bins, color=color, edgecolor='white', linewidth=0.1)
     
     # Statistics Lines
     if _finite_for_vline(mean_val):
@@ -856,11 +1287,14 @@ def plot_stacked_distribution(
     xlim=None,
     auto_xlim=True,
     background_intervals: list[dict] | None = None,
+    palette=None,
+    hue_order=None,
 ):
     """
     Plots a stacked histogram distribution split by a group column.
     Includes Mean and Median vertical lines.
     Optional ``background_intervals`` shades the x-axis (drawn beneath bars).
+    ``palette`` / ``hue_order`` override the hue styling for non-``Group`` columns.
     """
     import seaborn as sns
     import matplotlib.pyplot as plt
@@ -897,6 +1331,10 @@ def plot_stacked_distribution(
 
     # Histogram with Stacked Groups
     hue_kw = _hue_kwargs_for_sample_group(plot_df, group_col)
+    if palette is not None:
+        hue_kw["palette"] = palette
+    if hue_order is not None:
+        hue_kw["hue_order"] = hue_order
     ax = sns.histplot(
         data=plot_df,
         x=col,
@@ -983,9 +1421,22 @@ def plot_stacked_hist_counts(
     mean_val=None,
     median_val=None,
     log_scale=False,
+    x_log=False,
     figure_size=(10, 6),
+    reference_lines=None,
 ):
-    """Stacked histogram from pre-binned counts (no per-row seaborn scan)."""
+    """Stacked histogram from pre-binned counts (no per-row seaborn scan).
+
+    ``log_scale`` makes the count axis logarithmic. ``x_log`` puts the value axis
+    on a log scale and is meant to be used with log-spaced ``bin_edges``: a
+    quantity that spans three decades (a bad-stretch length can run from 1 Mb to
+    a whole genome) is unreadable on a linear axis, and log-spaced edges make the
+    bars carry the same meaning per decade.
+
+    ``reference_lines`` is a list of dicts ``{value, label, color, linestyle}``
+    drawn as vertical guide lines, so a candidate cutoff (and the alternatives
+    being weighed against it) can be read off the same axis as the bars.
+    """
     edges = np.asarray(bin_edges, dtype=float)
     if edges.size < 2:
         print(f"[Warning] Skipping stacked hist counts (need 2+ edges): {filename}")
@@ -1058,6 +1509,18 @@ def plot_stacked_hist_counts(
         handles.append(l2)
         labels.append(l2.get_label())
 
+    for line in reference_lines or []:
+        guide = ax.axvline(
+            x=float(line["value"]),
+            color=line.get("color", "#333333"),
+            linestyle=line.get("linestyle", "--"),
+            linewidth=1.6,
+            zorder=5,
+            label=line.get("label"),
+        )
+        handles.append(guide)
+        labels.append(guide.get_label())
+
     ax.set_title(title, fontsize=TITLE_FONT_SIZE)
     ax.set_xlabel(x_label, fontsize=X_LABEL_FONT_SIZE)
     ax.tick_params(axis="both", which="major", labelsize=TICK_FONT_SIZE)
@@ -1066,11 +1529,17 @@ def plot_stacked_hist_counts(
         ax.set_ylabel(f"{y_label} (Log Scale)", fontsize=Y_LABEL_FONT_SIZE)
     else:
         ax.set_ylabel(y_label, fontsize=Y_LABEL_FONT_SIZE)
+    if x_log:
+        ax.set_xscale("log")
     ax.set_xlim(float(edges[0]), float(edges[-1]))
     ax.legend(
         handles=handles,
         labels=labels,
-        title="Groups & Stats" if (mean_val is not None or median_val is not None) else None,
+        title=(
+            "Groups & Stats"
+            if (mean_val is not None or median_val is not None)
+            else None
+        ),
         loc="upper left",
         bbox_to_anchor=(0.0, -0.18),
         fontsize=LEGEND_FONT_SIZE,
@@ -1199,6 +1668,9 @@ def plot_stacked_proportion_bar(
     annotate: bool = False,
     percent_axis: bool = False,
     figure_size=(10, 6),
+    edge_width: float = 0.4,
+    bar_width: float = 0.65,
+    show_x_ticklabels: bool = True,
 ) -> None:
     """
     100% stacked bar chart: rows in ``prop_df`` are x categories; columns are stack segments.
@@ -1206,6 +1678,19 @@ def plot_stacked_proportion_bar(
     Values should be non-negative and sum to ~1 along each row (within float tolerance).
     When ``stack_col_title`` is ``Group``, uses :func:`sample_group_hue_config` colors.
     ``palette_map`` overrides those colors. ``annotate`` writes each segment as a percent.
+
+    ``edge_width`` is the white separator between segments, in points. It must stay
+    well below the per-bar width, which is ``72 * figure_width / n_rows``: at 1,999
+    bars across 16 inches each bar is only ~0.58 pt, so the default 0.4 pt border on
+    both sides repaints them entirely white and the figure renders blank. Pass 0.0
+    for dense panels.
+
+    ``bar_width`` is in x units. At 0.65 every bar leaves 35% of its slot white,
+    which turns a 2,000-bar panel into faint vertical stripes; pass 1.0 when the
+    bars are meant to read as one contiguous block.
+
+    ``show_x_ticklabels=False`` drops the per-row labels. One label per sample is
+    unreadable past a few dozen rows; use ``x_label`` to describe the axis instead.
     """
     import matplotlib.pyplot as plt
     import seaborn as sns
@@ -1237,7 +1722,7 @@ def plot_stacked_proportion_bar(
 
     for col, color in zip(stack_cols, colors):
         vals = work[col].to_numpy(dtype=float)
-        ax.bar(x_pos, vals, bottom=bottom, label=str(col), color=color, width=0.65, edgecolor="white", linewidth=0.4)
+        ax.bar(x_pos, vals, bottom=bottom, label=str(col), color=color, width=bar_width, edgecolor="white", linewidth=edge_width)
         if annotate:
             for xpos, val, base in zip(x_pos, vals, bottom):
                 if val <= 0:
@@ -1251,7 +1736,10 @@ def plot_stacked_proportion_bar(
 
     ax.set_ylim(0.0, 1.05 if annotate else 1.0)
     ax.set_xticks(x_pos)
-    ax.set_xticklabels(x_labels)
+    if show_x_ticklabels:
+        ax.set_xticklabels(x_labels)
+    else:
+        ax.set_xticklabels([])
     if percent_axis:
         ax.set_yticks([0.0, 0.25, 0.5, 0.75, 1.0])
         ax.set_yticklabels(["0%", "25%", "50%", "75%", "100%"])
@@ -1362,6 +1850,7 @@ def plot_faceted_multi_line_series(
     facet_labels=None,
     figure_size=None,
     sharey=True,
+    log_scale=False,
 ):
     """One subplot per facet; each panel draws the same y-series specs vs ``x_col``."""
     sns.set_style("white")
@@ -1397,6 +1886,8 @@ def plot_faceted_multi_line_series(
             ax.set_xlim(xlim)
         if ylim is not None:
             ax.set_ylim(ylim)
+        if log_scale:
+            ax.set_yscale("log")
         ax.grid(True, which="major", axis="y", alpha=0.3)
     axes[-1].set_xlabel(xlabel if xlabel is not None else x_col, fontsize=X_LABEL_FONT_SIZE)
     handles, labels = axes[0].get_legend_handles_labels()
@@ -1500,6 +1991,164 @@ def plot_faceted_stacked_bars(
     fig.tight_layout()
     fig.savefig(filename, dpi=300, bbox_inches="tight")
     print(f"Saved {filename}")
+    plt.close(fig)
+
+
+def plot_scatter_3d(
+    data,
+    x_col,
+    y_col,
+    z_col,
+    hue_col,
+    hue_order,
+    palette_map,
+    title,
+    filename,
+    *,
+    hue_labels=None,
+    x_label=None,
+    y_label=None,
+    z_label=None,
+    x_log=False,
+    y_log=False,
+    marker_size=18,
+    alpha=0.75,
+    elev=22,
+    azim=-58,
+    figure_size=(13, 10),
+    thresholds=None,
+    xlim=None,
+    ylim=None,
+    zlim=None,
+):
+    """Scatter of three metrics, one colour per hue.
+
+    Use this when a decision rests on three quantities at once and the 2-D
+    projections cannot show whether the classes separate in the joint space.
+    ``elev`` / ``azim`` set the camera; several calls with different angles are
+    more honest than one view, because 3-D occlusion can fake a separation.
+    ``xlim`` / ``ylim`` / ``zlim`` fix an axis to a chosen window (e.g. a linear
+    0-1000 band); the caller is then responsible for pooling out-of-range
+    values, since mplot3d silently draws them outside the box.
+
+    ``thresholds`` is a list of dicts ``{axis, value, label, color, linestyle}``
+    drawn as a translucent plane cutting the box at that value, which is what a
+    limit looks like when three metrics are judged together: a point is inside
+    the gate when it sits on the allowed side of all three planes at once.
+    """
+    from mpl_toolkits.mplot3d import Axes3D  # noqa: F401  (registers the 3d proj)
+    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+
+    sns.set_style("white")
+    fig = plt.figure(figsize=figure_size)
+    ax = fig.add_subplot(111, projection="3d")
+
+    if hue_labels is None:
+        hue_labels = {key: key for key in hue_order}
+    plot = data[[x_col, y_col, z_col, hue_col]].replace(
+        [np.inf, -np.inf], np.nan
+    ).dropna()
+
+    for hue in hue_order:
+        sub = plot.loc[plot[hue_col] == hue]
+        if sub.empty:
+            continue
+        ax.scatter(
+            sub[x_col],
+            sub[y_col],
+            sub[z_col],
+            s=marker_size,
+            c=palette_map.get(hue, "steelblue"),
+            alpha=alpha,
+            edgecolors="none",
+            label=hue_labels.get(hue, hue),
+            # Depth shading tints points by their distance from the camera, which
+            # turns a categorical colour into a continuous one and makes the
+            # groups harder to tell apart.
+            depthshade=False,
+        )
+
+    def _padded(lo, hi, log_axis):
+        # mplot3d pads 3-D limits itself, which would leave a plane floating
+        # inside the box instead of cutting it. Set the limits here and give the
+        # planes the same edges they were computed from.
+        frac = 0.03 if log_axis else 0.05
+        if log_axis:
+            lo_l, hi_l = np.log10(max(lo, 1e-12)), np.log10(max(hi, 1e-12))
+            step = max(hi_l - lo_l, 1e-9) * frac
+            return 10.0 ** (lo_l - step), 10.0 ** (hi_l + step)
+        step = max(float(hi) - float(lo), 1e-9) * frac
+        return float(lo) - step, float(hi) + step
+
+    x_min, x_max = _padded(plot[x_col].min(), plot[x_col].max(), x_log)
+    y_min, y_max = _padded(plot[y_col].min(), plot[y_col].max(), y_log)
+    z_min, z_max = _padded(plot[z_col].min(), plot[z_col].max(), False)
+    if xlim is not None:
+        x_min, x_max = float(xlim[0]), float(xlim[1])
+    if ylim is not None:
+        y_min, y_max = float(ylim[0]), float(ylim[1])
+    if zlim is not None:
+        z_min, z_max = float(zlim[0]), float(zlim[1])
+    ax.set_xlim(x_min, x_max)
+    ax.set_ylim(y_min, y_max)
+    ax.set_zlim(z_min, z_max)
+    # A plane rather than a grid line: with three ceilings the question is which
+    # side of each plane a point falls on, and a line leaves that ambiguous.
+    # Low alpha keeps the points behind a plane readable.
+    for plane in thresholds or []:
+        color = plane.get("color", "#444444")
+        style = plane.get("linestyle", "--")
+        value = float(plane["value"])
+        if plane["axis"] == "x":
+            corners = [
+                (value, y_min, z_min),
+                (value, y_max, z_min),
+                (value, y_max, z_max),
+                (value, y_min, z_max),
+            ]
+        elif plane["axis"] == "y":
+            corners = [
+                (x_min, value, z_min),
+                (x_max, value, z_min),
+                (x_max, value, z_max),
+                (x_min, value, z_max),
+            ]
+        else:
+            corners = [
+                (x_min, y_min, value),
+                (x_max, y_min, value),
+                (x_max, y_max, value),
+                (x_min, y_max, value),
+            ]
+        patch = Poly3DCollection(
+            [corners],
+            alpha=plane.get("alpha", 0.15),
+            facecolors=color,
+            edgecolors=color,
+            linewidths=1.0,
+            linestyles=style,
+        )
+        patch.set_label(plane.get("label"))
+        ax.add_collection3d(patch)
+
+    ax.set_xlabel(x_label or x_col, fontsize=X_LABEL_FONT_SIZE, labelpad=8)
+    ax.set_ylabel(y_label or y_col, fontsize=Y_LABEL_FONT_SIZE, labelpad=8)
+    ax.set_zlabel(z_label or z_col, fontsize=Y_LABEL_FONT_SIZE, labelpad=6)
+    if x_log:
+        ax.set_xscale("log")
+    if y_log:
+        ax.set_yscale("log")
+    ax.tick_params(axis="both", which="major", labelsize=TICK_FONT_SIZE - 2)
+    ax.view_init(elev=elev, azim=azim)
+    ax.set_title(title, fontsize=TITLE_FONT_SIZE, pad=12)
+    ax.legend(
+        loc="upper left",
+        bbox_to_anchor=(0.0, -0.12),
+        fontsize=LEGEND_FONT_SIZE,
+        frameon=False,
+    )
+    fig.savefig(filename, dpi=300, bbox_inches="tight")
+    print(f"Saved 3-D scatter: {filename}")
     plt.close(fig)
 
 
@@ -2087,6 +2736,70 @@ def plot_qq_residuals(
     plt.close()
 
 
+def plot_weighted_distribution(
+    data,
+    x_col,
+    weight_col,
+    title,
+    filename,
+    x_label=None,
+    y_label="Count",
+    log_scale=False,
+    log_x=False,
+    color="steelblue",
+    xlim=None,
+    bar_width=0.9,
+    figure_size=(10, 6),
+):
+    """Bar distribution where each ``x_col`` value is weighted by ``weight_col``.
+
+    Use when the distribution is already binned (e.g. per-site depth counts): the
+    histogram helpers above plot unweighted observations, so a pre-binned table
+    would be read as one observation per bin instead of per count.
+    """
+    sns.set_style("white")
+    if x_label is None:
+        x_label = x_col
+
+    plot_df = data.loc[:, [x_col, weight_col]].dropna()
+    plot_df = plot_df.sort_values(x_col)
+    fig, ax = plt.subplots(figsize=figure_size)
+    width = bar_width if np.isscalar(bar_width) else np.asarray(bar_width, dtype=float)
+    ax.bar(
+        plot_df[x_col].to_numpy(),
+        plot_df[weight_col].to_numpy(),
+        width=width,
+        color=color,
+        alpha=0.85,
+        edgecolor="white",
+        linewidth=0.4,
+    )
+    ax.set_title(title, fontsize=TITLE_FONT_SIZE)
+    ax.set_xlabel(x_label, fontsize=X_LABEL_FONT_SIZE)
+    if log_scale:
+        ax.set_yscale("log")
+        ax.set_ylabel(f"{y_label} (Log Scale)", fontsize=Y_LABEL_FONT_SIZE)
+    else:
+        ax.set_ylabel(y_label, fontsize=Y_LABEL_FONT_SIZE)
+    ax.tick_params(axis="both", which="major", labelsize=TICK_FONT_SIZE)
+    if log_x:
+        ax.set_xscale("log")
+    if xlim is not None:
+        ax.set_xlim(xlim)
+    values = plot_df[x_col].to_numpy()
+    if (
+        not log_x
+        and values.size
+        and np.issubdtype(values.dtype, np.number)
+        and values.size <= 40
+    ):
+        ax.set_xticks(values)
+
+    fig.savefig(filename, dpi=300, bbox_inches="tight")
+    print(f"Saved weighted distribution to {filename}")
+    plt.close(fig)
+
+
 def plot_bar_chart(
     names,
     values,
@@ -2183,6 +2896,83 @@ def plot_categorical_bar_chart(
     plt.close(fig)
 
 
+def plot_point_interval(
+    categories: list[str],
+    estimates: list[float],
+    ci_low: list[float],
+    ci_high: list[float],
+    title: str,
+    filename: str,
+    *,
+    xlabel: str | None = None,
+    ylabel: str = "Odds ratio",
+    reference: float | None = 1.0,
+    log_scale: bool = True,
+    group_labels: list[str] | None = None,
+    colors: list[str] | None = None,
+    figure_size=(11, 5),
+    rotate_xlabels: int | None = 45,
+):
+    """Point estimate with a two-sided confidence interval per category.
+
+    Draws one dot per category with a vertical CI bar, which is the generic
+    forest-plot geometry used for odds ratios, rate ratios and other
+    log-ratio effect sizes. ``log_scale`` puts the value axis on a log scale
+    (pair it with a positive ``reference`` line, usually 1.0). ``group_labels``
+    optionally colours consecutive categories by group so several subpanels can
+    share one axis.
+    """
+    import matplotlib.pyplot as plt
+    import seaborn as sns
+
+    sns.set_style("white")
+    fig, ax = plt.subplots(figsize=figure_size)
+    xs = list(range(len(categories)))
+    low_values = [v for v in ci_low if v is not None]
+    high_values = [v for v in ci_high if v is not None]
+    if log_scale and low_values and high_values:
+        floor = min(min(low_values), reference or 1.0) * 0.9
+        ceiling = max(max(high_values), reference or 1.0) * 1.1
+        ax.set_yscale("log")
+        ax.set_ylim(floor, ceiling)
+
+    palette = colors or ["steelblue"] * len(categories)
+    if group_labels is not None:
+        unique_groups = list(dict.fromkeys(group_labels))
+        group_palette = dict(zip(unique_groups, sns.color_palette("deep", len(unique_groups))))
+        palette = [group_palette[item] for item in group_labels]
+    for x, est, lo, hi, color in zip(xs, estimates, ci_low, ci_high, palette):
+        if lo is None or hi is None or est is None:
+            continue
+        ax.errorbar(
+            x,
+            est,
+            yerr=[[est - lo], [hi - est]],
+            fmt="o",
+            color=color,
+            ecolor=color,
+            elinewidth=1.2,
+            capsize=3,
+            markersize=5,
+        )
+    if reference is not None:
+        ax.axhline(reference, color="#777777", linestyle="--", linewidth=1.0)
+    ax.set_xticks(xs)
+    ax.set_xticklabels(categories, fontsize=TICK_FONT_SIZE)
+    if rotate_xlabels is not None:
+        ax.tick_params(axis="x", rotation=rotate_xlabels)
+        for label in ax.get_xticklabels():
+            label.set_ha("right")
+    if xlabel:
+        ax.set_xlabel(xlabel, fontsize=X_LABEL_FONT_SIZE)
+    ax.set_ylabel(ylabel, fontsize=Y_LABEL_FONT_SIZE)
+    ax.set_title(title, fontsize=TITLE_FONT_SIZE)
+    ax.tick_params(axis="both", which="major", labelsize=TICK_FONT_SIZE)
+    fig.savefig(filename, dpi=300, bbox_inches="tight")
+    print(f"Saved point-interval plot: {filename}")
+    plt.close(fig)
+
+
 def plot_gwas_qq(
     expected,
     observed,
@@ -2190,10 +2980,15 @@ def plot_gwas_qq(
     filename,
     xlabel="Expected -log10(P)",
     ylabel="Observed -log10(P)",
-    figure_size=(6, 6)
+    figure_size=(6, 6),
+    pdf=True,
 ):
     """
     Plots a GWAS QQ plot (Expected vs Observed -log10 P-values).
+
+    Always writes the PNG at ``filename``. ``pdf=True`` (the default) also
+    writes a sibling PDF with editable text. Pass ``pdf=False`` to keep PNG only.
+    A cloud of at least ``PDF_RASTER_MIN_POINTS`` is rasterized inside the PDF.
     """
     import matplotlib.pyplot as plt
     import os
@@ -2219,7 +3014,7 @@ def plot_gwas_qq(
     ax.tick_params(axis='both', which='major', labelsize=TICK_FONT_SIZE)
     
     # fig.tight_layout()
-    fig.savefig(filename, dpi=160, bbox_inches='tight')
+    fig.savefig(filename, dpi=160, bbox_inches='tight', pdf=pdf)
     print(f"Saved GWAS QQ plot: {filename}")
     plt.close(fig)
 
@@ -2235,6 +3030,7 @@ def plot_manhattan(
     thresholds=None,
     figure_size=(14, 6),
     band_colors=("#4c72b0", "#95a5a6"),
+    pdf=True,
 ):
     """
     Plots values against cumulative genomic position, banded by chromosome.
@@ -2242,6 +3038,11 @@ def plot_manhattan(
     Chromosome offsets come from the observed maximum position per chromosome,
     so this works for any chromosome coding (segment ids or linear ids) without
     an external length table. ``thresholds`` is a mapping of label to y value.
+
+    Always writes the PNG at ``filename``. ``pdf=True`` (the default) also
+    writes a sibling PDF: threshold lines and axis text stay vectors, and a
+    chromosome cloud of at least ``PDF_RASTER_MIN_POINTS`` is rasterized.
+    Pass ``pdf=False`` to keep PNG only.
     """
     import matplotlib.pyplot as plt
     import os
@@ -2295,7 +3096,7 @@ def plot_manhattan(
     ax.set_title(title, fontsize=TITLE_FONT_SIZE)
     ax.tick_params(axis="y", which="major", labelsize=TICK_FONT_SIZE)
 
-    fig.savefig(filename, dpi=300, bbox_inches="tight")
+    fig.savefig(filename, dpi=300, bbox_inches="tight", pdf=pdf)
     print(f"Saved Manhattan plot: {filename}")
     plt.close(fig)
 
@@ -2471,6 +3272,9 @@ def plot_heatmap_custom(
     xlabel=None, ylabel=None,
     cmap='viridis', cbar_label='',
     x_tick_step=None,
+    y_tick_step=None,
+    x_rotation=0,
+    y_rotation=0,
     vmin=None,
     vmax=None,
     gamma=None,
@@ -2484,6 +3288,10 @@ def plot_heatmap_custom(
     visible. ``overlays`` / ``vlines`` are drawn in heatmap coordinates
     (cell *i* spans ``[i, i+1]``). Each overlay/vline dict may include
     ``x``/``y`` (overlays), ``x`` (vlines), plus matplotlib line kwargs.
+
+    ``x_tick_step`` / ``y_tick_step`` select how many ticks to draw. Leaving
+    them as ``None`` keeps the legacy behaviour of roughly ten ticks per axis;
+    pass ``1`` to label every row or column.
     """
     sns.set_style("white")
     plt.figure(figsize=(14, 10))
@@ -2511,13 +3319,13 @@ def plot_heatmap_custom(
     step_x = x_tick_step if x_tick_step is not None else max(1, n_x // 10)
     xticks = np.arange(0, n_x, step_x)
     ax.set_xticks(xticks + 0.5)
-    ax.set_xticklabels([x_labels[i] for i in xticks], rotation=0, fontsize=HEATMAP_TICK_FONT_SIZE)
+    ax.set_xticklabels([x_labels[i] for i in xticks], rotation=x_rotation, fontsize=HEATMAP_TICK_FONT_SIZE)
 
     n_y = len(y_labels)
-    step_y = max(1, n_y // 10)
+    step_y = y_tick_step if y_tick_step is not None else max(1, n_y // 10)
     yticks = np.arange(0, n_y, step_y)
     ax.set_yticks(yticks + 0.5)
-    ax.set_yticklabels([y_labels[i] for i in yticks], rotation=0, fontsize=HEATMAP_TICK_FONT_SIZE)
+    ax.set_yticklabels([y_labels[i] for i in yticks], rotation=y_rotation, fontsize=HEATMAP_TICK_FONT_SIZE)
     ax.tick_params(axis="both", which="major", labelsize=HEATMAP_TICK_FONT_SIZE)
 
     cbar = ax.collections[0].colorbar
@@ -2840,6 +3648,93 @@ def plot_loess_scatter_strata(
     plt.close()
 
 
+def plot_surfaces_3d(
+    x_grid,
+    y_grid,
+    surfaces,
+    title,
+    filename,
+    x_label=None,
+    y_label=None,
+    z_label=None,
+    elev=25,
+    azim=-62,
+    figure_size=(12, 9),
+    zlim=None,
+    xlim=None,
+    ylim=None,
+    z_tick_step=None,
+):
+    """Draw one or more response surfaces over one (x, y) grid in 3-D.
+
+    ``surfaces`` is a list of dicts with ``z`` plus optional ``label``,
+    ``color``, ``alpha``, ``linewidth``. ``z`` follows the ``np.meshgrid``
+    convention: shape ``(len(y_grid), len(x_grid))``, so ``z[j, i]`` belongs to
+    ``x_grid[i]`` and ``y_grid[j]``.
+    Each surface is a separate quantity measured over the same grid, so they can
+    be compared in one box: two surfaces that stay apart mean the two classes
+    are separable by those two parameters, and an intersection marks where the
+    separation disappears.
+
+    ``z`` arrays may contain NaN, which plot_surface leaves as holes. Ticks on z
+    are thinned to roughly ten with ``z_tick_step``.
+    """
+    from mpl_toolkits.mplot3d import Axes3D  # noqa: F401  (registers the 3d proj)
+    from matplotlib.patches import Patch
+
+    sns.set_style("white")
+    fig = plt.figure(figsize=figure_size)
+    ax = fig.add_subplot(111, projection="3d")
+
+    X, Y = np.meshgrid(np.asarray(x_grid, dtype=float), np.asarray(y_grid, dtype=float))
+    handles = []
+    for spec in surfaces:
+        Z = np.asarray(spec["z"], dtype=float)
+        if Z.shape != X.shape:
+            raise ValueError(
+                f"plot_surfaces_3d: surface {spec.get('label')} has shape {Z.shape}, "
+                f"grid is {X.shape}"
+            )
+        color = spec.get("color", TWO_CATEGORY_BLUE)
+        ax.plot_surface(
+            X,
+            Y,
+            Z,
+            color=color,
+            alpha=spec.get("alpha", 0.55),
+            linewidth=spec.get("linewidth", 0.25),
+            edgecolor="none",
+            antialiased=True,
+            shade=True,
+        )
+        if spec.get("label"):
+            handles.append(Patch(facecolor=color, alpha=spec.get("alpha", 0.55), label=spec["label"]))
+
+    ax.set_xlabel(x_label or "", fontsize=X_LABEL_FONT_SIZE, labelpad=10)
+    ax.set_ylabel(y_label or "", fontsize=Y_LABEL_FONT_SIZE, labelpad=10)
+    if z_label:
+        ax.set_zlabel(z_label, fontsize=Y_LABEL_FONT_SIZE, labelpad=10)
+    ax.set_title(title, fontsize=TITLE_FONT_SIZE, pad=18)
+    if xlim is not None:
+        ax.set_xlim(*xlim)
+    if ylim is not None:
+        ax.set_ylim(*ylim)
+    if zlim is not None:
+        ax.set_zlim(*zlim)
+    if z_tick_step:
+        lo, hi = ax.get_zlim()
+        ax.set_zticks(np.arange(lo, hi + 1e-9, float(z_tick_step)))
+
+    ax.view_init(elev=elev, azim=azim)
+    ax.tick_params(axis="both", which="major", labelsize=TICK_FONT_SIZE)
+    if handles:
+        ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.0, -0.05),
+                  fontsize=LEGEND_FONT_SIZE, frameon=False)
+    plt.savefig(filename, dpi=300, bbox_inches="tight")
+    print(f"3-D surface saved to: {filename}")
+    plt.close()
+
+
 def plot_gam_tensor_surface(
     x_grid,
     y_grid,
@@ -2988,7 +3883,12 @@ def plot_line_panels(
     figure_size=(18, 5),
     line_width=2.5,
 ):
-    """Side-by-side line panels (e.g. GAM partial effects per subgenome)."""
+    """Side-by-side line panels (e.g. GAM partial effects per subgenome).
+
+    A panel may carry ``gaps``: a list of dicts with ``x`` / ``y`` arrays that
+    are drawn as dashed connectors. Use it when masked regions are omitted from
+    the solid line but the series still has to read as continuous.
+    """
     sns.set_style("white")
     n = len(panels)
     fig, axes = plt.subplots(1, n, figsize=figure_size)
@@ -2997,6 +3897,16 @@ def plot_line_panels(
 
     palette = sns.color_palette("deep", n)
     for ax, spec, color in zip(axes, panels, palette):
+        for gap in spec.get("gaps") or []:
+            ax.plot(
+                gap["x"],
+                gap["y"],
+                color=color,
+                linewidth=max(0.8, float(line_width) * 0.6),
+                linestyle=gap.get("linestyle", "--"),
+                alpha=gap.get("alpha", 0.55),
+                zorder=1,
+            )
         ax.plot(spec["x"], spec["y"], color=color, linewidth=line_width)
         ax.set_title(spec.get("title", ""), fontsize=LEGEND_FONT_SIZE, pad=6)
         ax.set_xlabel(x_label, fontsize=X_LABEL_FONT_SIZE)
@@ -3025,6 +3935,116 @@ def plot_line_panels(
     plt.savefig(filename, dpi=300, pad_inches=0.04)
     print(f"Saved line panel figure to {filename}")
     plt.close()
+
+
+def plot_track_panels(
+    panels,
+    x_label,
+    y_label,
+    filename,
+    suptitle=None,
+    y_lim=None,
+    figure_size=(18, 3.2),
+    marker_size=1.2,
+    legend_map=None,
+):
+    """Stacked per-panel scatter tracks with shaded intervals and chromosome blocks.
+
+    This is the genome-track view of a per-window series: one panel per subgenome
+    or sample, x a linear position, y the window value. Each panel spec carries
+
+      ``x``      positions (consumed by ``padded_axis_limits`` for the x range),
+      ``y``      values,
+      ``colors`` optional per-point colours (otherwise one colour per panel),
+      ``bands``  optional list of dicts ``{start, end, color, label}`` drawn as
+      shaded spans (a called bad stretch, a centromere, ...),
+      ``blocks`` optional list of dicts ``{start, end, label}`` delimiting
+      chromosomes, labelled at the block centre with a thin separator line,
+      ``title``  panel title,
+      ``note``   optional free text in the lower-left corner.
+
+    Use :func:`plot_line_panels` instead when the series is a smooth curve; this
+    one expects a per-window point at every x and colours points individually.
+    """
+    import matplotlib.patches as mpatches
+    import matplotlib.pyplot as plt
+
+    sns.set_style("white")
+    n = len(panels)
+    fig, axes = plt.subplots(n, 1, figsize=(figure_size[0], figure_size[1] * n),
+                             sharex=True)
+    if n == 1:
+        axes = [axes]
+
+    for ax, spec in zip(axes, panels):
+        for band in spec.get("bands") or []:
+            ax.axvspan(
+                band["start"],
+                band["end"],
+                color=band.get("color", "#d62728"),
+                alpha=band.get("alpha", 0.18),
+                linewidth=0,
+                zorder=0,
+            )
+        blocks = spec.get("blocks") or []
+        for block in blocks:
+            ax.axvline(block["start"], color="#9a9a9a", linewidth=0.4, zorder=1)
+            ax.text(
+                (block["start"] + block["end"]) / 2.0,
+                0.94,
+                block["label"],
+                transform=ax.get_xaxis_transform(),
+                ha="center",
+                va="top",
+                fontsize=TICK_FONT_SIZE - 1,
+                color="#555555",
+            )
+        colors = spec.get("colors")
+        ax.scatter(
+            spec["x"],
+            spec["y"],
+            s=marker_size,
+            c=colors if colors is not None else "steelblue",
+            marker=".",
+            linewidths=0,
+            zorder=2,
+        )
+        ax.set_title(spec.get("title", ""), fontsize=LEGEND_FONT_SIZE, pad=4)
+        if y_lim is not None:
+            ax.set_ylim(y_lim)
+        note = spec.get("note")
+        if note:
+            ax.text(
+                0.005, 0.06, note, transform=ax.transAxes,
+                fontsize=TICK_FONT_SIZE - 1, va="bottom", ha="left",
+                color="#333333",
+            )
+
+    axes[-1].set_xlabel(x_label, fontsize=X_LABEL_FONT_SIZE)
+    axes[0].set_ylabel(y_label, fontsize=Y_LABEL_FONT_SIZE)
+    for ax in axes:
+        ax.tick_params(axis="x", which="both", labelsize=TICK_FONT_SIZE - 1)
+        ax.tick_params(axis="y", which="major", labelsize=TICK_FONT_SIZE)
+
+    if legend_map:
+        handles = [
+            mpatches.Patch(color=color, label=label)
+            for color, label in legend_map.items()
+        ]
+        fig.legend(
+            handles=handles,
+            loc="lower center",
+            ncol=len(handles),
+            fontsize=LEGEND_FONT_SIZE,
+            frameon=False,
+            bbox_to_anchor=(0.5, 0.005),
+        )
+
+    fig.suptitle(suptitle or "", fontsize=TITLE_FONT_SIZE)
+    fig.tight_layout(rect=(0, 0.03 if legend_map else 0, 1, 0.97))
+    fig.savefig(filename, dpi=300, bbox_inches="tight")
+    print(f"Saved track panel figure to {filename}")
+    plt.close(fig)
 
 
 def plot_clustermap(
@@ -3073,26 +4093,33 @@ def plot_clustermap(
 
 
 def plot_stacked_histogram(
-    data, x_col, hue_col, 
+    data, x_col, hue_col,
     hue_order, palette_map,
     title, filename,
     xlabel, ylabel,
     mean_val=None, median_val=None,
     xlim=None, log_scale=False,
     legend_title="Categories",
+    hue_labels=None,
+    bins=100,
+    figure_size=(10, 6),
 ):
     """
     Plots a stacked histogram using seaborn.
+
+    Bars sharing an x position are stacked, so each hue occupies a slice of the
+    same bin rather than a side-by-side bar. ``hue_labels`` overrides the legend
+    text per hue (e.g. to append its sample count).
     """
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
 
     sns.set_style("white")
-    fig, ax = plt.subplots(figsize=(10, 6))
-    
-    # Bins logic
-    bins = 100
+    fig, ax = plt.subplots(figsize=figure_size)
+    bins = max(4, int(bins))
     binrange = xlim if xlim else None
+    if hue_labels is None:
+        hue_labels = {label: label for label in hue_order}
 
     sns.histplot(
         data=data,
@@ -3117,11 +4144,11 @@ def plot_stacked_histogram(
             facecolor=palette_map[label],
             edgecolor='white',
             linewidth=0.5,
-            label=label,
+            label=hue_labels[label],
         )
         for label in hue_order
     ]
-    hue_labels = list(hue_order)
+    legend_hue_text = [hue_labels[label] for label in hue_order]
 
     stat_handles: list[Line2D] = []
     stat_labels: list[str] = []
@@ -3136,10 +4163,11 @@ def plot_stacked_histogram(
 
     ax.legend(
         handles=hue_handles + stat_handles,
-        labels=hue_labels + stat_labels,
+        labels=legend_hue_text + stat_labels,
         title=legend_title,
         loc='upper left',
         bbox_to_anchor=(0.0, -0.15),
+        ncol=max(1, min(4, len(hue_order))),
         fontsize=LEGEND_FONT_SIZE,
         title_fontsize=LEGEND_FONT_SIZE,
         frameon=False,
@@ -3266,6 +4294,217 @@ def plot_grouped_density_lines(
     plt.close(fig)
 
 
+def plot_grouped_strip(
+    data,
+    value_col,
+    group_col,
+    group_order,
+    palette_map,
+    title,
+    filename,
+    *,
+    hue_col=None,
+    hue_order=None,
+    hue_labels=None,
+    xlabel=None,
+    ylabel=None,
+    jitter=0.11,
+    point_size=26,
+    background_point_size=8,
+    background_col=None,
+    show_median=True,
+    ylim=None,
+    figure_size=(10, 6),
+    seed=0,
+):
+    """Jittered strip plot: one column of points per group, optional hue split.
+
+    Use this to ask whether named groups separate on a continuous measurement
+    when groups are small. With ``hue_col`` set, each group column is split by
+    that hue and the two colours are drawn side by side, so a group that is
+    tight and one that is merely small are visually distinguishable. A short
+    horizontal bar marks each column's median.
+    """
+    import os
+
+    sns.set_style("white")
+    fig, ax = plt.subplots(figsize=figure_size)
+    rng = np.random.default_rng(seed)
+    plot_df = data[[value_col, group_col] + ([hue_col] if hue_col else [])].replace(
+        [np.inf, -np.inf], np.nan
+    ).dropna()
+    positions = {group: index for index, group in enumerate(group_order)}
+    hues = list(hue_order) if hue_order else [None]
+    n_hues = max(1, len(hues))
+    span = 0.7
+
+    for hue in hues:
+        offset = 0.0
+        if hue_col and n_hues > 1:
+            offset = (hues.index(hue) - (n_hues - 1) / 2.0) * (span / n_hues)
+        for group in group_order:
+            if group not in positions:
+                continue
+            mask = plot_df[group_col] == group
+            if hue_col:
+                mask &= plot_df[hue_col] == hue
+            values = plot_df.loc[mask, value_col].to_numpy(dtype=float)
+            if values.size == 0:
+                continue
+            x_center = positions[group] + offset
+            xs = x_center + rng.uniform(-jitter, jitter, size=values.size)
+            color = None
+            if hue_col:
+                color = palette_map.get(hue)
+            else:
+                color = palette_map.get(group)
+            size = point_size
+            if background_col is not None and group == background_col:
+                size = background_point_size
+            ax.scatter(
+                xs,
+                values,
+                s=size,
+                color=color if color else "steelblue",
+                alpha=0.9 if group != background_col else 0.25,
+                linewidths=0,
+                zorder=3,
+            )
+            if show_median and group != background_col:
+                median = float(np.median(values))
+                ax.plot(
+                    [x_center - span / (2 * n_hues), x_center + span / (2 * n_hues)],
+                    [median, median],
+                    color="black",
+                    linewidth=1.2,
+                    zorder=4,
+                )
+
+    ax.set_xticks(range(len(group_order)))
+    ax.set_xticklabels(
+        [str(group_order[i]) for i in range(len(group_order))],
+        fontsize=TICK_FONT_SIZE,
+        rotation=0,
+    )
+    ax.set_xlim(-0.6, len(group_order) - 0.4)
+    ax.set_title(title, fontsize=TITLE_FONT_SIZE)
+    ax.set_xlabel(xlabel if xlabel else group_col, fontsize=X_LABEL_FONT_SIZE)
+    ax.set_ylabel(ylabel if ylabel else value_col, fontsize=Y_LABEL_FONT_SIZE)
+    ax.tick_params(axis="both", which="major", labelsize=TICK_FONT_SIZE)
+    if ylim is not None:
+        ax.set_ylim(ylim)
+    ax.grid(axis="y", linestyle=":", alpha=0.4)
+
+    if hue_col:
+        from matplotlib.lines import Line2D
+
+        handles = [
+            Line2D(
+                [0],
+                [0],
+                marker="o",
+                color="none",
+                markerfacecolor=palette_map.get(hue, "steelblue"),
+                markersize=8,
+                label=hue_labels.get(hue, str(hue)) if hue_labels else str(hue),
+            )
+            for hue in hues
+            if hue is not None
+        ]
+        ax.legend(
+            handles=handles,
+            loc="upper left",
+            bbox_to_anchor=(0.0, -0.12),
+            fontsize=LEGEND_FONT_SIZE,
+            frameon=False,
+        )
+
+    parent_dir = os.path.dirname(filename)
+    if parent_dir:
+        os.makedirs(parent_dir, exist_ok=True)
+    fig.savefig(filename, dpi=300, bbox_inches="tight")
+    print(f"Saved {filename}")
+    plt.close(fig)
+
+
+def plot_ecdf_lines(
+    data,
+    x_col,
+    hue_col,
+    hue_order,
+    palette_map,
+    title,
+    filename,
+    xlabel=None,
+    hue_labels=None,
+    xlim=None,
+    figure_size=(10, 6),
+    linewidth=2.0,
+    linestyle="-",
+    annotate_medians=False,
+):
+    """Empirical CDF per hue, drawn as step curves.
+
+    Use this when groups differ by orders of magnitude in size: a histogram or
+    KDE on a shared linear y-axis scales to the largest group, while each step
+    curve carries only its own group's distribution. ``annotate_medians`` marks
+    each curve's median on the 0.5 gridline.
+    """
+    sns.set_style("white")
+    fig, ax = plt.subplots(figsize=figure_size)
+    if xlabel is None:
+        xlabel = x_col
+    if hue_labels is None:
+        hue_labels = {k: k for k in hue_order}
+
+    plot_df = data[[x_col, hue_col]].replace([np.inf, -np.inf], np.nan).dropna()
+    for hue in hue_order:
+        values = plot_df.loc[plot_df[hue_col] == hue, x_col].to_numpy(dtype=np.float64)
+        if values.size == 0:
+            continue
+        values = np.sort(values)
+        y = np.arange(1, values.size + 1, dtype=np.float64) / float(values.size)
+        color = palette_map.get(hue, "steelblue")
+        ax.step(
+            values,
+            y,
+            where="post",
+            color=color,
+            linestyle=linestyle,
+            linewidth=float(linewidth),
+            label=hue_labels.get(hue, hue),
+        )
+        if annotate_medians:
+            median = float(np.median(values))
+            ax.plot([median], [0.5], marker="o", markersize=5, color=color, zorder=4)
+            ax.annotate(
+                f"{median:.4f}",
+                (median, 0.5),
+                xytext=(4, -12),
+                textcoords="offset points",
+                fontsize=TICK_FONT_SIZE,
+                color=color,
+            )
+
+    ax.set_title(title, fontsize=TITLE_FONT_SIZE)
+    ax.set_xlabel(xlabel, fontsize=X_LABEL_FONT_SIZE)
+    ax.set_ylabel("Cumulative fraction of pairs", fontsize=Y_LABEL_FONT_SIZE)
+    ax.tick_params(axis="both", which="major", labelsize=TICK_FONT_SIZE)
+    ax.set_ylim(0.0, 1.02)
+    if xlim is not None:
+        ax.set_xlim(xlim)
+    ax.grid(axis="y", linestyle=":", alpha=0.4)
+    ax.legend(
+        loc="upper left",
+        bbox_to_anchor=(0.0, -0.15),
+        fontsize=LEGEND_FONT_SIZE,
+        frameon=False,
+    )
+    fig.savefig(filename, dpi=300, bbox_inches="tight")
+    print(f"Saved {filename}")
+    plt.close(fig)
+
+
 def plot_kde_density_lines(
     data,
     x_col,
@@ -3359,6 +4598,7 @@ def plot_grouped_histogram(
     hue_labels=None,
     figure_size=(10, 6),
     thresholds_v=None,
+    log_y=False,
 ):
     """Grouped histogram bars, one bar series per hue.
 
@@ -3367,6 +4607,9 @@ def plot_grouped_histogram(
     side-by-side and density-normalised when group sizes differ.
     ``thresholds_v`` draws vertical reference lines, each a dict with
     ``value`` plus optional ``color``, ``linestyle`` and ``label``.
+    ``log_y`` switches the count/density axis to a log scale, which is what a
+    long thin tail needs to stay visible; bars are clipped at a floor so zero
+    bins do not disappear into the axis.
     """
     sns.set_style("white")
     fig, ax = plt.subplots(figsize=figure_size)
@@ -3401,6 +4644,20 @@ def plot_grouped_histogram(
             label=hue_labels.get(hue, hue),
             linewidth=0,
         )
+
+    if log_y:
+        # Empty bins draw nothing on a log axis, so the range has to come from
+        # the axis, not from the data; five decades below the tallest bar keeps
+        # a sparse tail visible without inventing bars.
+        ax.set_yscale("log")
+        heights_all = ax.patches[0].get_height() if ax.patches else 0.0
+        top = max(
+            (patch.get_height() for patch in ax.patches), default=0.0
+        )
+        if not top:
+            top = heights_all
+        if top > 0:
+            ax.set_ylim(top * 1e-5, top * 1.6)
 
     ax.set_title(title, fontsize=TITLE_FONT_SIZE)
     ax.set_xlabel(xlabel, fontsize=X_LABEL_FONT_SIZE)
@@ -3612,6 +4869,7 @@ def plot_scatter_with_thresholds(
     ylim=None,
     group_col=None,
     hue_palette=None,
+    hue_order=None,
     highlight_ids=None,
     id_col=None,
     highlight_color='crimson',
@@ -3633,6 +4891,7 @@ def plot_scatter_with_thresholds(
     save=True,
     show_legend=True,
     legend_outside=True,
+    legend_ncol=1,
     log_x=False,
     log_y=False,
 ):
@@ -3645,6 +4904,7 @@ def plot_scatter_with_thresholds(
         group_col: Optional column name for hue (e.g. ``Group`` from ``anno_group``).
         hue_palette: Optional seaborn palette (dict or list) used when
             ``group_col`` is set but is not the canonical ``Group`` column.
+        hue_order: Optional hue level order (used with non-canonical ``group_col``).
         highlight_ids: Sample IDs to mark with a distinct marker and text label.
         id_col: Column holding sample IDs for ``highlight_ids`` (defaults to Sample, IID, #IID).
         x_spans: Optional interval shading on x, each dict with start/end and optional color/alpha/label.
@@ -3667,6 +4927,8 @@ def plot_scatter_with_thresholds(
         save: If False, skip ``savefig`` (use with ``ax`` for multi-panel figures).
         show_legend: If False, skip the legend even when labels exist.
         legend_outside: If True (default), place the legend below the axes.
+        legend_ncol: Legend columns. Raise it when the hue has many levels, so the
+            legend does not grow taller than the axes.
         log_x: If True, use a log x-axis.
         log_y: If True, use a log y-axis.
     """
@@ -3766,6 +5028,8 @@ def plot_scatter_with_thresholds(
         hue_kw = _hue_kwargs_for_sample_group(plot_data, group_col)
         if hue_palette is not None and "palette" not in hue_kw:
             hue_kw["palette"] = hue_palette
+        if hue_order is not None:
+            hue_kw["hue_order"] = hue_order
         sns.scatterplot(
             data=plot_data, x=x_col, y=y_col,
             hue=group_col, alpha=alpha, s=s, edgecolor='w', zorder=2, ax=ax, **hue_kw,
@@ -3916,6 +5180,10 @@ def plot_scatter_with_thresholds(
             frameon=False,
             title=group_col if use_hue else None,
         )
+        # One column by default. A panel with 30+ hue levels passes a larger value
+        # so the legend stays a block instead of a strip taller than the axes.
+        if legend_ncol and legend_ncol > 1:
+            legend_kw["ncol"] = int(legend_ncol)
         if legend_outside:
             ax.legend(loc='upper left', bbox_to_anchor=(0.0, -0.15), **legend_kw)
         else:
@@ -4138,38 +5406,98 @@ def plot_scatter_two_categories(
     rasterized=False,
     log_x=False,
     log_y=False,
+    category_sizes=None,
+    category_alphas=None,
+    reference_lines=None,
+    legend_ncol=1,
+    reference_diagonal=False,
+    diagonal_label="y = x",
 ):
-    """Scatter plot with two categorical point colors (e.g. variant vs non-variant sites)."""
+    """Scatter plot with two categorical point colors (e.g. variant vs non-variant sites).
+
+    Categories are drawn in sorted label order, so a later key sits on top.
+    ``category_sizes`` and ``category_alphas`` override ``s`` and ``alpha``
+    per category when a small group would otherwise disappear under the rest.
+    ``reference_lines`` is a list of dicts ``{axis, value, label, color,
+    linestyle}`` with ``axis`` in ``"x"`` / ``"y"``, drawn as labelled guide
+    lines so a candidate cutoff can be read off the same panel as the points.
+    Each guide line adds a legend row, so ``legend_ncol`` lets a panel that draws
+    several of them stay clear of the axis label when the legend sits below.
+    ``reference_diagonal`` draws ``y = x`` across the drawn frame, which is the
+    reference a "same quantity measured two ways" panel needs: the distance of a
+    point from that line is the disagreement between the two measurements, and a
+    line that hugs it says the choice between them does not reorder the pairs.
+    """
     import os
 
     sns.set_style("white")
     plt.figure(figsize=figure_size)
 
     categories = sorted(category_labels.keys(), key=lambda k: (str(k), repr(k)))
-    for cat in categories:
+    for zorder, cat in enumerate(categories, start=2):
         subset = data[data[category_col] == cat]
         if subset.empty:
             continue
+        point_size = s if not category_sizes else category_sizes.get(cat, s)
+        point_alpha = alpha if not category_alphas else category_alphas.get(cat, alpha)
         plt.scatter(
             subset[x_col],
             subset[y_col],
-            s=s,
-            alpha=alpha,
+            s=point_size,
+            alpha=point_alpha,
             label=category_labels[cat],
             color=category_colors.get(cat, "steelblue"),
             rasterized=rasterized,
+            zorder=zorder,
         )
 
     plt.xlabel(xlabel if xlabel else x_col, fontsize=X_LABEL_FONT_SIZE)
     plt.ylabel(ylabel if ylabel else y_col, fontsize=Y_LABEL_FONT_SIZE)
     plt.title(title, fontsize=TITLE_FONT_SIZE)
     plt.tick_params(axis="both", which="major", labelsize=TICK_FONT_SIZE)
+    for line in reference_lines or []:
+        style = line.get("linestyle", "--")
+        color = line.get("color", "#444444")
+        value = float(line["value"])
+        # Above the points: a cutoff hidden behind a dense cloud is not a cutoff.
+        kwargs = dict(color=color, linestyle=style, linewidth=1.6, zorder=5,
+                      label=line.get("label"))
+        if line["axis"] == "x":
+            plt.axvline(value, **kwargs)
+        else:
+            plt.axhline(value, **kwargs)
+    if reference_diagonal:
+        # Spans the frame actually drawn. With limits set the diagonal follows
+        # them; without, it follows the data so it cannot run off the panel.
+        if xlim is not None and ylim is not None:
+            lo = max(float(xlim[0]), float(ylim[0]))
+            hi = min(float(xlim[1]), float(ylim[1]))
+        else:
+            columns = [
+                pd.to_numeric(data[c], errors="coerce")
+                for c in (x_col, y_col)
+                if c in data
+            ]
+            values = pd.concat(columns).dropna() if columns else pd.Series(dtype=float)
+            lo = float(values.min()) if len(values) else 0.0
+            hi = float(values.max()) if len(values) else 1.0
+        if hi > lo:
+            plt.plot(
+                [lo, hi],
+                [lo, hi],
+                color="#444444",
+                linestyle="--",
+                linewidth=1.2,
+                zorder=5,
+                label=diagonal_label,
+            )
     if legend_below:
         plt.legend(
             loc="upper left",
             bbox_to_anchor=(0.0, -0.15),
             fontsize=LEGEND_FONT_SIZE,
             frameon=False,
+            ncol=max(1, int(legend_ncol)),
         )
     else:
         plt.legend(loc="best", fontsize=LEGEND_FONT_SIZE)
@@ -4348,6 +5676,8 @@ def plot_scatter_labeled(
     legend_below=True,
     xlim=None,
     ylim=None,
+    hue_sizes=None,
+    hue_alphas=None,
 ):
     """Scatter plot with categorical colors and optional non-overlapping point labels."""
     import os
@@ -4385,11 +5715,13 @@ def plot_scatter_labeled(
 
     for cat in categories:
         subset = plot_df[plot_df[hue_col] == cat]
+        point_size = s if not hue_sizes else hue_sizes.get(cat, s)
+        point_alpha = alpha if not hue_alphas else hue_alphas.get(cat, alpha)
         ax.scatter(
             subset[x_col],
             subset[y_col],
-            s=s,
-            alpha=alpha,
+            s=point_size,
+            alpha=point_alpha,
             color=color_map[cat],
             edgecolors="white",
             linewidths=0.6,
@@ -4822,6 +6154,91 @@ def plot_scatter_density(
         legend_outside=True,
         bbox_inches=None,
     )
+
+
+def plot_hexbin_density(
+    data,
+    x_col,
+    y_col,
+    title,
+    filename,
+    xlabel=None,
+    ylabel=None,
+    cbar_label="Point count",
+    gridsize=140,
+    cmap="viridis",
+    mincnt=1,
+    line_overlays=None,
+    xlim=None,
+    ylim=None,
+    figure_size=(11, 7),
+    dpi=300,
+):
+    """
+    Hexagonal binning of a dense point cloud, colored by log10 point count.
+
+    Use instead of ``plot_scatter_density`` when a plot has millions of points: the
+    bin counts are computed in one pass, so every point contributes without paying
+    per-marker cost. ``line_overlays`` accepts the same specs as
+    ``plot_scatter_density``.
+    """
+    import matplotlib.pyplot as plt
+
+    sns.set_style("white")
+
+    work = data[[x_col, y_col]].replace([np.inf, -np.inf], np.nan).dropna()
+    if work.empty:
+        print(f"[Warning] plot_hexbin_density: no data for {filename}")
+        return
+
+    fig, ax = plt.subplots(figsize=figure_size)
+    hexes = ax.hexbin(
+        work[x_col],
+        work[y_col],
+        gridsize=gridsize,
+        cmap=cmap,
+        mincnt=mincnt,
+        bins="log",
+        linewidths=0.0,
+    )
+    cbar = fig.colorbar(hexes, ax=ax, pad=0.015)
+    cbar.set_label(cbar_label, fontsize=Y_LABEL_FONT_SIZE)
+    cbar.ax.tick_params(labelsize=TICK_FONT_SIZE)
+
+    if line_overlays:
+        for spec in line_overlays:
+            plot_kw = {
+                "color": spec.get("color", "white"),
+                "linestyle": spec.get("linestyle", "--"),
+                "linewidth": spec.get("linewidth", 1.4),
+                "zorder": spec.get("zorder", 5),
+            }
+            if spec.get("label"):
+                plot_kw["label"] = spec["label"]
+            ax.plot(spec["x"], spec["y"], **plot_kw)
+        handles, labels = ax.get_legend_handles_labels()
+        if labels:
+            ax.legend(
+                handles,
+                labels,
+                loc="upper left",
+                bbox_to_anchor=(0.0, -0.12),
+                fontsize=LEGEND_FONT_SIZE,
+                frameon=False,
+            )
+
+    ax.set_title(title, fontsize=TITLE_FONT_SIZE)
+    ax.set_xlabel(xlabel if xlabel is not None else x_col, fontsize=X_LABEL_FONT_SIZE)
+    ax.set_ylabel(ylabel if ylabel is not None else y_col, fontsize=Y_LABEL_FONT_SIZE)
+    ax.tick_params(axis="both", which="major", labelsize=TICK_FONT_SIZE)
+    if xlim is not None:
+        ax.set_xlim(xlim)
+    if ylim is not None:
+        ax.set_ylim(ylim)
+
+    fig.savefig(filename, dpi=dpi, bbox_inches="tight")
+    print(f"Saved hexbin density plot to {filename}")
+    plt.close(fig)
 
 
 def plot_scatter_with_outliers_sized(

@@ -2,7 +2,8 @@ nextflow.enable.dsl=2
 
 /*
  * Run breachr segment calling on mosdepth aneuploidy-flagged samples that already
- * have published MAPQ-depth bin TSVs, then reconcile vs mosdepth chr flags.
+ * have frozen 1 Mb MAPQ tables (params.mapq_1mb_dir; --mapq_check_dir overrides),
+ * then reconcile vs mosdepth chr flags.
  *
  * Launch via partial_router.nf --partial_task aneuploidy_breachr
  */
@@ -19,7 +20,7 @@ workflow RUN_BREACHR_FLAGGED {
     }
 
     def stats_base = "${params.output_dir}/${params.job}/stats/${params.mod}"
-    def mapq_dir = "${stats_base}/info/mapq_check"
+    def mapq_dir = params.mapq_check_dir ?: params.mapq_1mb_dir
     def flagged_path = file("${stats_base}/info/flagged_samples.tsv", checkIfExists: true)
 
     def mapq_inputs = flaggedMapqInputChannel(flagged_path, mapq_dir)

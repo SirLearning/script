@@ -1,13 +1,29 @@
 nextflow.enable.dsl=2
 
-// Frozen per-chromosome TIGER popdepth grids under main_raw/variant (one-off partial build; reuse thereafter).
+// Frozen per-chromosome TIGER popdepth grids.
+// v1_popdep stores them under site/; older trees use variant/.
+
+def popdepGridRoot() {
+    return params.popdep_density_dir ?: params.popdep_publish_dir ?: params.popdep_dir
+}
+
+def popdepGridDir(popdep_dir) {
+    def site = new File("${popdep_dir}/site")
+    if (site.isDirectory()) {
+        def names = site.list()
+        if (names != null && names.any { String name -> name.contains('.popdep.txt') }) {
+            return "${popdep_dir}/site"
+        }
+    }
+    return "${popdep_dir}/variant"
+}
 
 def popdepChrPath(popdep_dir, id) {
-    return file("${popdep_dir}/variant/${id}.popdep.txt")
+    return file("${popdepGridDir(popdep_dir)}/${id}.popdep.txt")
 }
 
 def popdepChrBgzPath(popdep_dir, id) {
-    return file("${popdep_dir}/variant/${id}.popdep.txt.bgz")
+    return file("${popdepGridDir(popdep_dir)}/${id}.popdep.txt.bgz")
 }
 
 def hasPopdepForChr(popdep_dir, id) {
@@ -16,7 +32,7 @@ def hasPopdepForChr(popdep_dir, id) {
 }
 
 def countPopdeps(popdep_dir) {
-    def variant_dir = new File("${popdep_dir}/variant")
+    def variant_dir = new File(popdepGridDir(popdep_dir))
     if (!variant_dir.isDirectory()) {
         return 0
     }

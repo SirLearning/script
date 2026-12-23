@@ -14,7 +14,7 @@ nextflow.enable.dsl=2
 
 process calc_site_mq_bcftools {
     tag "site_mq: ${id}"
-    publishDir "${params.mq_dir}/reference", mode: 'copy', pattern: "*.site_mq.*"
+    publishDir "${params.mq_dir}", mode: 'copy', pattern: "*.site_mq.*"
     publishDir "${params.mq_dir}/logs", mode: 'copy', pattern: "*.site_mq.log"
     conda "${params.user_dir}/miniconda3/envs/stats"
     label 'site_mq_bcftools'

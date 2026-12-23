@@ -20,6 +20,14 @@ assembly:
     AB: /data/home/tusr1/01projects/vmap4/00data/03ref/02AB/ab_iwgscV1.fa.gz
     ABD: /data/home/tusr1/01projects/vmap4/00data/03ref/03ABD/abd_iwgscV1.fa.gz
   fasta_status: present
+  linear_fasta:
+    path: >-
+      /data/public_data/wheat/00_genome/reference/IWGSC_ref/iwgsc_refseqv1.0_all_chromosomes/161010_Chinese_Spring_v1.0_pseudomolecules.fasta
+    sequences: chr1A..chr7D plus chrUn, lengths 594102056 (chr1A) to 480980714 (chrUn)
+    note: >
+      Concatenated pseudomolecules, so positions match the TE GFF and the linear
+      refchr coding. No .fai sits beside it (root-owned tree); index a symlink in
+      the run folder instead (samtools faidx cs_v1.fa, about 50 s).
   gaps:
     source: /data/public_data/wheat/00_genome/reference/IWGSC_ref/iwgsc_refseqv1.0_all_chromosomes/161010_Chinese_Spring_v1.0_pseudomolecules_AGP.tsv
     derived_dir: /data/home/tusr1/01projects/vmap4/00data/03ref/gaps
@@ -71,6 +79,22 @@ annotation:
     status: present
     path: /data/home/tusr1/01projects/vmap4/00data/12cs_tpm/ramirez2018_refseq1/HC_triads_for_expvip.tab
     source: Ramirez-Gonzalez et al. 2018 expVIP (RefSeq v1.0 HC triads)
+    note: >
+      This tab file is the narrow expVIP export: 17,036 A/B pairs only
+      (408,864 rows of per-pair identity records), no D member, so it cannot
+      test A/B/D three-copy sets. Use the groups file below for triads.
+  homoeolog_groups:
+    status: present
+    path: /data/home/tusr1/01projects/vmap4/00data/12cs_tpm/ramirez2018_refseq1/wheat.homeolog_groups.release.full_set.csv.gz
+    source: >-
+      Ramirez-Gonzalez et al. 2018 release, TablesForExploration mirror
+      (opendata.earlham.ac.uk, Toronto agreement)
+    columns: "group_id, family_name, origin, chrs, cardinality_formal, cardinality_abs, A, B, D, synteny, TE, HC.LC, source"
+    note: >
+      45,702 orthogroups on RefSeq v1.0 ids. 18,474 have cardinality_formal
+      1:1:1 with HC.LC=HC-only and all three members present; 17,849 map to
+      v1.1 gene ids through wheat_v1.1_Lulab.gff3 previous_id. Gene ids are
+      v1.0 "01G" form and need that mapping before use against v1.1 coords.
   gene_id_versions:
     v11_ids: TraesCS1A02G000100 (the "02G" infix); what VEP reports in its Gene column
     v10_ids: TraesCS1A01G000100 (the "01G" infix); used by the ramirez expression atlas

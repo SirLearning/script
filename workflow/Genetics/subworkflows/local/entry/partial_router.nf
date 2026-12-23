@@ -9,7 +9,9 @@ nextflow.enable.dsl=2
  *        thin_common_miss_compare | rebuild_lib_stats | wheat_from_plink | abstract_mq_50_bams |
  *        aneuploidy_mapq | aneuploidy_breachr | aneuploidy_breachr_cohort | main_raw_popdepth |
  *        sample_manifest | cohort_freq | annotate_vep | annotate_snpeff | site_anno | gene_expr | variant_sets |
- *        assoc_wap | phenotype_wap
+ *        assoc_wap | phenotype_wap | popstruct_meta | popstruct_structure |
+ *        popstruct_sites | popstruct_admixture | popstruct_tree | popstruct_clusters | popstruct_composite |
+ *        release_filter | release_indel_filter | release_het_filter | release_refchr | test_v2_common | test_v2 | test_v3 | test_v2_carrier_het | test_v2_drop_curves | test_v2_inbreeding
  *
  * Cohort-to-association chain (each step consumes the previous step's publish):
  *   sample_manifest -> cohort_freq -> annotate_vep -> variant_sets -> assoc_wap
@@ -39,7 +41,7 @@ include { RUN_ANEUPLOIDY_MAPQ } from '../partial/partial_aneuploidy_mapq.nf'
 include { RUN_BREACHR_FLAGGED } from '../partial/partial_breachr_flagged.nf'
 include { RUN_BREACHR_COHORT } from '../partial/partial_breachr_cohort.nf'
 include { RUN_MAIN_RAW_POPDEPTH } from '../partial/partial_main_raw_popdepth.nf'
-include { RUN_WHEAT_FROM_PLINK } from '../wheat/wheat_integrated_study.nf'
+include { RUN_WHEAT_FROM_PLINK } from '../ref_study/watkins_ana.nf'
 include { RUN_SAMPLE_MANIFEST } from '../partial/partial_sample_manifest.nf'
 include { RUN_COHORT_FREQ } from '../partial/partial_cohort_freq.nf'
 include { RUN_ANNOTATE_VEP } from '../partial/partial_annotate_vep.nf'
@@ -49,6 +51,21 @@ include { RUN_GENE_EXPR } from '../partial/partial_gene_expr.nf'
 include { RUN_VARIANT_SETS } from '../partial/partial_variant_sets.nf'
 include { RUN_ASSOC_WAP } from '../partial/partial_assoc_wap.nf'
 include { RUN_PHENOTYPE_WAP } from '../partial/partial_phenotype_wap.nf'
+include { RUN_RELEASE_FILTER; RUN_RELEASE_INDEL_FILTER; RUN_RELEASE_HET_FILTER; RUN_RELEASE_REFCHR; RUN_RELEASE_V4_FILTER } from '../partial/partial_release_filter.nf'
+include { RUN_TEST_V2_COMMON } from '../partial/partial_test_v2_common.nf'
+include { RUN_TEST_V2; RUN_TEST_V2_CARRIER_HET; RUN_TEST_V2_DROP_CURVES } from '../partial/partial_test_v2.nf'
+include { RUN_TEST_V3 } from '../partial/partial_test_v3.nf'
+include { RUN_TEST_V2_INBREEDING } from '../partial/partial_test_v2_inbreeding.nf'
+include {
+    RUN_POPSTRUCT_META
+    RUN_POPSTRUCT_STRUCTURE
+    RUN_POPSTRUCT_SITES
+    RUN_POPSTRUCT_ADMIXTURE
+    RUN_POPSTRUCT_TREE
+    RUN_POPSTRUCT_CLUSTERS
+    RUN_POPSTRUCT_COMPOSITE
+} from '../partial/partial_popstruct.nf'
+include { RUN_WHEAT_ATLAS } from '../partial/partial_wheat_atlas.nf'
 
 workflow {
     if (!params.partial_task) {
@@ -58,7 +75,9 @@ workflow {
           thin_common_miss_compare, rebuild_lib_stats, wheat_from_plink, abstract_mq_50_bams,
           aneuploidy_mapq, aneuploidy_breachr, aneuploidy_breachr_cohort, main_raw_popdepth,
           mac_het_excess, sample_manifest, cohort_freq, annotate_vep, annotate_snpeff,
-          site_anno, gene_expr, variant_sets, assoc_wap, phenotype_wap"""
+          site_anno, gene_expr, variant_sets, assoc_wap, phenotype_wap,
+          popstruct_meta, popstruct_structure, popstruct_admixture, popstruct_tree, wheat_atlas,
+          popstruct_clusters, popstruct_composite, release_filter, release_indel_filter, release_het_filter, release_refchr, release_v4_filter, test_v2_common, test_v2, test_v3, test_v2_carrier_het, test_v2_drop_curves, test_v2_inbreeding"""
     }
 
     if (params.partial_task == 'assess_plink') {
@@ -121,6 +140,44 @@ workflow {
         RUN_ASSOC_WAP()
     } else if (params.partial_task == 'phenotype_wap') {
         RUN_PHENOTYPE_WAP()
+    } else if (params.partial_task == 'popstruct_meta') {
+        RUN_POPSTRUCT_META()
+    } else if (params.partial_task == 'popstruct_structure') {
+        RUN_POPSTRUCT_STRUCTURE()
+    } else if (params.partial_task == 'popstruct_sites') {
+        RUN_POPSTRUCT_SITES()
+    } else if (params.partial_task == 'popstruct_admixture') {
+        RUN_POPSTRUCT_ADMIXTURE()
+    } else if (params.partial_task == 'popstruct_tree') {
+        RUN_POPSTRUCT_TREE()
+    } else if (params.partial_task == 'popstruct_clusters') {
+        RUN_POPSTRUCT_CLUSTERS()
+    } else if (params.partial_task == 'popstruct_composite') {
+        RUN_POPSTRUCT_COMPOSITE()
+    } else if (params.partial_task == 'wheat_atlas') {
+        RUN_WHEAT_ATLAS()
+    } else if (params.partial_task == 'release_filter') {
+        RUN_RELEASE_FILTER()
+    } else if (params.partial_task == 'release_indel_filter') {
+        RUN_RELEASE_INDEL_FILTER()
+    } else if (params.partial_task == 'release_het_filter') {
+        RUN_RELEASE_HET_FILTER()
+    } else if (params.partial_task == 'release_refchr') {
+        RUN_RELEASE_REFCHR()
+    } else if (params.partial_task == 'release_v4_filter') {
+        RUN_RELEASE_V4_FILTER()
+    } else if (params.partial_task == 'test_v2_common') {
+        RUN_TEST_V2_COMMON()
+    } else if (params.partial_task == 'test_v2') {
+        RUN_TEST_V2()
+    } else if (params.partial_task == 'test_v3') {
+        RUN_TEST_V3()
+    } else if (params.partial_task == 'test_v2_carrier_het') {
+        RUN_TEST_V2_CARRIER_HET()
+    } else if (params.partial_task == 'test_v2_drop_curves') {
+        RUN_TEST_V2_DROP_CURVES()
+    } else if (params.partial_task == 'test_v2_inbreeding') {
+        RUN_TEST_V2_INBREEDING()
     } else {
         error "Unknown partial_task: ${params.partial_task}"
     }

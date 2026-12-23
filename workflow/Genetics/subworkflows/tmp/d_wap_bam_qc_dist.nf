@@ -1,55 +1,58 @@
 #!/usr/bin/env nextflow
 /*
- * Publish D/WAP BAM QC distribution figures and summary tables.
- *
- * The figures and tables are produced in a vmap4 run folder by
- * plot_d_wap_qc.py and plot_wap_multiregion.py. This publish-only workflow
- * copies them into the standard stats tree:
- *   {output_dir}/{job}/stats/{mod}/plots/*.png
- *   {output_dir}/{job}/stats/{mod}/info/*.tsv
- *
- * Launch from the producing run folder:
- *   nextflow run .../subworkflows/tmp/d_wap_bam_qc_dist.nf \
- *     -c .../nextflow.config \
- *     --home_dir /data/home/tusr1/01projects/vmap4 \
- *     --user_dir /data/home/tusr1 \
- *     --src_dir /data/home/tusr1/git/script/src \
- *     --output_dir /data1/dazheng_tusr1/vmap4.VCF.v1 \
- *     --job test_plink --mod bam_qc_dist \
- *     --qc_dir <run folder>
+ * Retired. stats/bam_qc_dist and stats/bam_qc_dist_wg were removed 2026-12-02.
+ * The published BAM QC figures are the lineage stacks from
+ * d_lineage_bam_qc_stack.nf under stats/bam_qc_lineage.
+ * genetics.genomics.sample.bam_qc_dist remains as a library for metric
+ * transforms used by bam_qc_lineage_stack.
  */
 
 nextflow.enable.dsl=2
 
 params.job = 'test_plink'
 params.mod = 'bam_qc_dist'
-params.qc_dir = null
+params.metrics = null
+params.multiregion = null
+params.plot_prefix = 'bam_qc'
+params.scope_label = ''
 params.run_tag = '1'
 
-process publish_d_wap_bam_qc_dist {
-    tag "publish D/WAP BAM QC"
+process plot_d_wap_bam_qc {
+    tag "D/WAP BAM QC distributions"
+    conda "${params.user_dir}/miniconda3/envs/stats"
+    cpus 2
+    memory '4.GB'
+    errorStrategy 'terminate'
     publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/plots", mode: 'copy', pattern: "*.png"
-    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/info", mode: 'copy', pattern: "*.tsv"
 
     input:
-    val qc_dir
-    val run_tag
+    tuple path(metrics), path(multiregion)
 
     output:
-    path "*.png", emit: plots
-    path "*.tsv", emit: info
+    path("*.png"), emit: plots
 
     script:
     """
-    echo "publish run ${run_tag}"
-    cp ${qc_dir}/*.png .
-    cp ${qc_dir}/*.tsv .
+    #!/usr/bin/env python
+    # run tag: ${params.run_tag}
+    import logging
+    import sys
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    if "${params.src_dir}" and "${params.src_dir}" != "null":
+        sys.path.insert(0, "${params.src_dir}/python")
+
+    from genetics.genomics.sample.bam_qc_dist import run_bam_qc_dist
+
+    run_bam_qc_dist(
+        "${metrics}",
+        "${multiregion}",
+        ".",
+        prefix="${params.plot_prefix}",
+        scope_label="${params.scope_label}",
+    )
     """
 }
 
 workflow {
-    if (!params.output_dir || !params.job || !params.mod || !params.qc_dir) {
-        error 'd_wap_bam_qc_dist: --output_dir, --job, --mod, and --qc_dir are required'
-    }
-    publish_d_wap_bam_qc_dist(params.qc_dir, params.run_tag)
+    error 'd_wap_bam_qc_dist is retired. stats/bam_qc_dist and stats/bam_qc_dist_wg were removed. Use d_lineage_bam_qc_stack.nf (--mod bam_qc_lineage).'
 }

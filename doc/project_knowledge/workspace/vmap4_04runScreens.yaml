@@ -15,9 +15,25 @@ shared_assets:
   - path: /data/home/tusr1/01projects/vmap4/lib/TIGER_F3_20261012.jar
     role: Previous default (superseded 2026-10-28). scan3 merge table rejects single-source lines (>= 2 sources required).
   - path: /data/home/tusr1/01projects/vmap4/00data/05taxaBamMap/final.{A,B,D,ALL}.taxaBamMap.txt
-    role: Production map set (8288 taxa). Superset of all.* by ABD_0915, ABD_0938, D_0132; jobs all/rebuild use it automatically via --tbm_set final.
+    role: >
+      Merged-name taxaBamMap after the 2026-11-23 4.2% rebuild
+      (A 5603 / B 5522 / D 5684 / ALL 6211 rows; 7677 / 7596 / 7741 / 8288 BAM
+      members). Jobs all/rebuild still default to --tbm_set final. Not valid as
+      scan3 -b (source taxa are missing).
+  - path: /data/home/tusr1/01projects/vmap4/00data/05taxaBamMap/final.{A,B,D,ALL}.taxaMergeMap.txt
+    role: 4.2% taxaMergeMap. scan3 -p when --tbm_set is final.
+  - path: /data/home/tusr1/01projects/vmap4/00data/05taxaBamMap/scan3src.{A,B,D,ALL}.taxaBamMap.txt
+    role: >
+      Source-keyed copies of bak20261123 (A 7677 / B 7596 / D 7741 / ALL 8288).
+      scan3 -b via --tbm_set scan3src.
+  - path: /data/home/tusr1/01projects/vmap4/00data/05taxaBamMap/scan3src.{A,B,D,ALL}.taxaMergeMap.txt
+    role: Symlinks to final.*.taxaMergeMap.txt so --tbm_set scan3src resolves -p to the 4.2% merge maps.
+  - path: /data/home/tusr1/01projects/vmap4/00data/05taxaBamMap/bak20261123/
+    role: Pre-rebuild source-keyed final.* maps (one BAM per taxon). Source of the scan3src copies.
   - path: /data/home/tusr1/01projects/vmap4/00data/05taxaBamMap/fill3.{A,B,D,ALL}.taxaBamMap.txt
     role: Partial set for the three taxa filled on 2026-10-27 (2/2/3/3 rows); input for 19run_scan_iac_fill3.
+  - path: /data/home/tusr1/01projects/vmap4/00data/05taxaBamMap/check_p0255.{A,B,D,ALL}.taxaBamMap.txt
+    role: One-off 4-taxon set for 31run_check_p0255 (ABD_0492, ABD_1136, P0255, CAMP 6-371); identical rows in every sub-genome file.
 
 runs:
   - folder: 07run_cs_mp2018_scan_debug
@@ -169,6 +185,199 @@ runs:
       - 23run_scan3_all_taxamerge/out/all/gen3/VCF
       - 23run_scan3_all_taxamerge/out/all/gen3/indiCounts
     nf_cmd_ref: "doc/progress/2026-10-28.md — NF replay: scan3 all chromosomes (128 threads)"
+
+  - folder: 29run_scan3_chr44_restore
+    summary: Re-run scan3 for chr44 to restore the VCF that the cohort-subset pilot overwrote; same inputs as the production stream run
+    entry: workflow/Genetics/modules/local/genotype/calling/caller.nf
+    params: {mod: scan3, chr: 44, job: all, tiger_jar: TIGER_F3_20261028.jar, scan3_cpus: 5, scan3_memory_gb: 50, scan3_merge_map: 00data/05taxaBamMap}
+    artefacts:
+      - 29run_scan3_chr44_restore/out/all/gen3/VCF/chr044.vcf.gz
+      - 29run_scan3_chr44_restore/out/all/gen3/44_1_134546.pos.txt
+      - 29run_scan3_chr44_restore/out/all/gen3/scan3_44.log
+    nf_cmd_ref: "doc/progress/2026-11-12.md — NF replay: scan3 chr44 restore"
+
+  - folder: 30run_scan_iac_newD_did
+    summary: >
+      scan_iac for the 37 re-aligned new_D samples, now with D_0565-D_0601 taxa
+      (27run used the temporary CK labels). Refreshes the 2026-10-20 iac set that
+      came from the previous, non-pipeline-reference alignment. 17 D/others
+      contigs, 10 concurrent tasks x 8 cpus.
+    entry: workflow/Genetics/modules/local/genotype/calling/caller.nf
+    params: {mod: scan_iac, job: all, tbm_set: newD, chr: '0|5|6|11|12|17|18|23|24|29|30|35|36|41|42|43|44', tiger_jar: TIGER_F3_20260930.jar, cpus: 8, maxForks: 10}
+    screen: newd_iac
+    artefacts:
+      - 30run_scan_iac_newD_did/out/all/gen/scan_iac_*.log
+      - /data/home/tusr1/01projects/vmap4/04runScreens/final/indiCounts
+    outcome: 17/17 succeeded (2026-11-13 00:13, 2h56m); 37 x 895 = 33115 iac.gz
+    note: >
+      The 37 D_0565-D_0601 directories were moved from gen/indiCounts into
+      final/indiCounts by the user on 2026-11-16 (no backup kept), replacing the
+      2026-10-20 set. gen/indiCounts is now empty. Verified afterwards: 895 files
+      per taxon, gzip -t clean, file sizes match the run outputs.
+    nf_cmd_ref: "doc/progress/2026-11-12.md — NF replay: scan_iac newD D ids"
+    status: completed_2026-11-13
+
+  - folder: 31run_check_p0255
+    summary: >
+      4-taxon FastCall3 scan (mod scan_only) over all 45 contigs, using the
+      read-only all/vLib library. Taxa are ABD_0492, ABD_1136, P0255 and the
+      CAMP re-sequencing 6-371; the point is to compare P0255 (pile-up library)
+      against 6-371 (same accession, uniform 0.35x) with two normal-depth ABD.
+    entry: workflow/Genetics/modules/local/genotype/calling/caller.nf
+    params: {mod: scan_only, job: all, tbm_set: check_p0255, chr: '0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44', tiger_jar: TIGER_F3_20261028.jar, cpus: 16, memory: 256.GB, maxForks: 5}
+    screen: chkp0255
+    artefacts:
+      - 31run_check_p0255/out/all/gen/VCF/chrNNN.vcf.gz
+      - 31run_check_p0255/out/all/gen/indiCounts
+      - 31run_check_p0255/check_p0255.config
+      - /data/home/tusr1/01projects/vmap4/00data/05taxaBamMap/check_p0255.{A,B,D,ALL}.taxaBamMap.txt
+    outcome: 45/45 succeeded (2026-11-16 18:37, 1h21m39s); 36 GB VCF + 4.2 GB iac
+    note: >
+      Outputs are isolated under 31run_check_p0255/out/all; all/vLib is read-only
+      input and final/ is never touched. The check_p0255 map set is a one-off
+      4-row set (same four taxa in every sub-genome file). Verified after the run:
+      all and all/vLib mtimes unchanged, no new files under final/.
+    nf_cmd_ref: "doc/progress/2026-11-16.md — NF replay: 4-taxon P0255 check scan"
+
+  - folder: 32run_scan3_all_final
+    summary: >
+      Failed all-chromosome scan3. -b was the merged-name final.D map, so every
+      chromosome exited with "Source taxon not found in taxaBamMap".
+    entry: workflow/Genetics/modules/local/genotype/calling/caller.nf
+    params: {mod: scan3, job: all, chr: '0-44', tbm_set: final, scan3_cpus: 4, scan3_memory_gb: 50}
+    status: failed_2026-11-23
+    nf_cmd_ref: "doc/progress/2026-11-23.md — NF replay: scan3 all chr v2"
+
+  - folder: 33run_scan3_all_source_tbm
+    summary: >
+      chr44 smoke of --tbm_set scan3src. -b loaded 8288 source taxa; VCF has
+      6211 sample columns and 6124 sites.
+    entry: workflow/Genetics/modules/local/genotype/calling/caller.nf
+    params: {mod: scan3, job: all, chr: 44, tbm_set: scan3src, scan3_cpus: 2, scan3_memory_gb: 50}
+    artefacts:
+      - 33run_scan3_all_source_tbm/out/all/gen3/VCF/chr044.vcf.gz
+    outcome: succeeded (2026-11-23 21:25); 27 MB VCF
+    nf_cmd_ref: "doc/progress/2026-11-23.md — NF replay: scan3 chr44 scan3src smoke"
+
+  - folder: 34run_scan3_all_v2
+    summary: >
+      All 45 chromosomes in one scan3 run on the 4.2% merge maps. -b is
+      scan3src (source-keyed); -p is the 4.2% taxaMergeMap. VCF is written
+      through a symlink into final/VCF. indiCounts and the final/*.pos.txt
+      prerequisites stay in place; scan3 pos files land in this run's gen3/.
+    entry: workflow/Genetics/modules/local/genotype/calling/caller.nf
+    params: {mod: scan3, job: all, chr: '0-44', tbm_set: scan3src, scan3_cpus: 4, scan3_memory_gb: 50, executor_cpus: 184, executor_memory: 2304.GB, gen_dir: 04runScreens/final, vlib_dir: 04runScreens/all/vLib}
+    screen: scan3_all_v2
+    artefacts:
+      - /data/home/tusr1/01projects/vmap4/04runScreens/final/VCF
+      - 34run_scan3_all_v2/out/all/gen3
+    nf_cmd_ref: "doc/progress/2026-11-23.md — NF replay: scan3 all chr v2"
+    note: >
+      Finished 2026-12-01 18:14: 40 completed, 1 cached, 4 failed (scan3_3, 24, 35,
+      40; exit 139). Those four chromosomes were rerun in
+      35run_scan3_chr3_24_35_40, which finished 4/4; final/VCF has 45 chromosomes.
+    status: completed_2026-12-01
+
+  - folder: 35run_scan3_chr3_24_35_40
+    summary: >
+      Rerun of scan3 chromosomes 3, 24, 35 and 40 while 34run keeps the other
+      chromosomes. --scan3_dir is 34run's out/all/gen3, so VCF still lands in
+      final/VCF through the existing symlink. The first launch's bgzip processes
+      held unlinked empty inodes; that Nextflow was stopped and the same command
+      was launched again.
+    entry: workflow/Genetics/modules/local/genotype/calling/caller.nf
+    params: {mod: scan3, job: all, chr: '3|24|35|40', tbm_set: scan3src, scan3_cpus: 4, scan3_memory_gb: 50, scan3_dir: 34run_scan3_all_v2/out/all/gen3, gen_dir: 04runScreens/final, vlib_dir: 04runScreens/all/vLib}
+    screen: scan3_rerun4
+    nf_cmd_ref: "doc/progress/2026-11-24.md — NF replay: scan3 chr3 24 35 40 rerun"
+    note: Completed 2026-12-02 01:40 with 4/4 succeeded.
+    status: completed_2026-12-02
+
+  - folder: 36run_main_v1
+    summary: >
+      Per-chromosome pfile and bfile for the finished scan3 VCFs (44 chromosomes,
+      chr035 excluded). Same plink2 flags as main_raw format_vcf_plink. Published
+      under test_plink/process/main_v1 by publishDir mode move. Nextflow work dir
+      is on /data1 so the publish is a rename.
+    entry: workflow/Genetics/subworkflows/tmp/main_v1_from_vcf.nf
+    params: {job: test_plink, mod: main_v1, exclude: chr035, pgen_threads: 32, pgen_memory_mb: 163840, pgen_max_forks: 4}
+    screen: main_v1
+    artefacts:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/main_v1
+    work_dir: /data1/dazheng_tusr1/nf_work/36run_main_v1
+    nf_cmd_ref: "doc/progress/2026-12-01.md — NF replay: main_v1 from finished scan3 VCFs"
+    status: completed_2026-12-02
+
+  - folder: 37run_main_v1_chr035
+    summary: >
+      chr035 only, after its scan3 VCF closed. Same plink2 flags and the same
+      test_plink/process/main_v1 publish dir as 36run. --only chr035 so this
+      run does not touch chromosomes 36run still has in flight. publishDir
+      mode move; work dir is on /data1.
+    entry: workflow/Genetics/subworkflows/tmp/main_v1_from_vcf.nf
+    params: {job: test_plink, mod: main_v1, only: chr035, pgen_threads: 32, pgen_memory_mb: 163840, pgen_max_forks: 1}
+    screen: main_v1_chr035
+    artefacts:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/main_v1
+    work_dir: /data1/dazheng_tusr1/nf_work/37run_main_v1_chr035
+    nf_cmd_ref: "doc/progress/2026-12-02.md — NF replay: main_v1 chr035"
+    status: completed_2026-12-02
+
+  - folder: 38run_scan3_subset_vmap3_l2
+    summary: >
+      Subset final scan3 VCFs to VMap3 (ABD_/AB_/D_, D lineage L2/L2E/L2W only),
+      HZAU, and Watkins. bcftools view -S plus fill-tags for AC/AN/AF/NS/MAF.
+      Four chromosomes at a time. Output replaces the pilot files under
+      final/VCF_vmap3_hzau_watkins.
+    entry: workflow/Genetics/subworkflows/tmp/scan3_subset_extract.nf
+    params: {subset_rule: vmap3_hzau_watkins, extract_cpus: 2, maxForks: 16}
+    screen: subset_l2
+    artefacts:
+      - /data/home/tusr1/01projects/vmap4/04runScreens/final/VCF_vmap3_hzau_watkins
+    nf_cmd_ref: "doc/progress/2026-12-02.md — NF replay: scan3 subset VMap3 L2 HZAU Watkins"
+    status: launched_2026-12-02
+
+  - folder: 39run_vcf_tabix
+    summary: >
+      Tabix index for the 45 bgzipped scan3 VCFs in final/VCF. Publishes
+      chrNNN.vcf.gz.tbi beside each VCF. Skips a chromosome that already has
+      a non-empty index (chr044 was indexed during a smoke check). One
+      chromosome at a time.
+    entry: workflow/Genetics/subworkflows/tmp/vcf_tabix.nf
+    params: {vcf_dir: 04runScreens/final/VCF, tabix_threads: 4, tabix_max_forks: 1}
+    screen: vcf_tabix
+    artefacts:
+      - /data/home/tusr1/01projects/vmap4/04runScreens/final/VCF
+    work_dir: /data/home/tusr1/01projects/vmap4/04runScreens/39run_vcf_tabix
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: final VCF tabix"
+    status: stopped_2026-12-08
+
+  - folder: 40run_vcf_tabix
+    summary: >
+      Resume of 39run_vcf_tabix with 16 chromosomes at a time. Skips VCFs
+      that already have a non-empty .tbi. Same publish directory,
+      final/VCF.
+    entry: workflow/Genetics/subworkflows/tmp/vcf_tabix.nf
+    params: {vcf_dir: 04runScreens/final/VCF, tabix_threads: 4, tabix_max_forks: 16}
+    screen: vcf_tabix16
+    artefacts:
+      - /data/home/tusr1/01projects/vmap4/04runScreens/final/VCF
+    work_dir: /data/home/tusr1/01projects/vmap4/04runScreens/40run_vcf_tabix
+    nf_cmd_ref: "doc/progress/2026-12-08.md — NF replay: final VCF tabix 16-way"
+    status: launched_2026-12-08
+
+  - folder: 41run_paramask_500
+    summary: >
+      Second-pass subset of VCF_vmap3_hzau_watkins to the 500 ParaMask
+      samples in paramask_500.tsv. Keep lists use the reported VCF column
+      names (95 are *_merged). bcftools view -S plus fill-tags, 16-way.
+    entry: workflow/Genetics/subworkflows/tmp/scan3_subset_extract.nf
+    params: {subset_rule: sample_list, extract_cpus: 2, maxForks: 16, samples: 500}
+    screen: paramask500
+    artefacts:
+      - /data/home/tusr1/01projects/vmap4/04runScreens/final/VCF_paramask_500
+    work_dir: /data/home/tusr1/01projects/vmap4/04runScreens/41run_paramask_500
+    nf_cmd_ref: "doc/progress/2026-12-08.md — NF replay: ParaMask 500-sample VCF extract"
+    status: launched_2026-12-08
 
   - folder: all
     role: Production-scale scan job assets (vLib, configs)

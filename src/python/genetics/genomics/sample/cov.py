@@ -20,9 +20,21 @@ from infra.utils.graph import (
     RESIDUAL_SIGNED_CMAP,
     MISSING_RATE_CMAP,
     DEFAULT_AXIS_PADDING_FRACTION,
+    categorical_hue_config,
 )
 from genetics.germplasm.sample import load_df_from_tbm, anno_group
+from genetics.germplasm.sample.study_anno import (
+    PLOIDY_GENOMES,
+    STUDY_DETAIL_ORDER,
+    STUDY_FAMILY_ORDER,
+    annotate_with_studies,
+    load_germplasm_study_table,
+    subgenome_status,
+)
 from .sample_utils import load_df_from_plink2
+
+#: Backward-compatible alias; the map lives next to the ploidy rules.
+_subgenome_status = subgenome_status
 
 def coverage_dist(
     input_file="/data/home/tusr1/01projects/vmap4/00data/05taxaBamMap/all.A.taxaBamMap.txt",
@@ -88,8 +100,17 @@ def reg_missing_coverage(
     output_prefix="sample.coverage_vs_missing",
     group_file=None,
     tsv_file=None,
+    coverage_label="Coverage",
+    merged_df=None,
+    save_info=True,
+    group_col="Group",
+    group_order=None,
+    legend_title=None,
 ):
-    if tsv_file and os.path.exists(tsv_file):
+    if merged_df is not None:
+        # Caller already holds the merged table; skip loading and the extra copy.
+        merged = merged_df.copy()
+    elif tsv_file and os.path.exists(tsv_file):
         merged = load_df_from_tsv(tsv_file)
         if merged is None: return
     else:
@@ -120,21 +141,35 @@ def reg_missing_coverage(
     elif 'Group' not in merged.columns:
         merged['Group'] = 'Unknown'
 
-    save_df_to_tsv(merged, f"{output_prefix}.miss.info.tsv")
+    if save_info and merged_df is None:
+        save_df_to_tsv(merged, f"{output_prefix}.miss.info.tsv")
 
     # 4. Regression Plot
     if 'Coverage' in merged.columns and 'F_MISS' in merged.columns:
         sns.set_theme(style="ticks")
+        if group_col not in merged.columns:
+            group_col = "Group" if "Group" in merged.columns else None
+        hue_kw = {}
+        if group_col is not None:
+            hue_order, palette_map = categorical_hue_config(
+                merged[group_col], order=group_order
+            )
+            hue_kw = {
+                "palette": palette_map,
+                "hue_order": hue_order,
+                "legend_title": legend_title or f"{group_col} & Regression",
+            }
         plot_joint_regression(
             df=merged,
             x_col='Coverage',
             y_col='F_MISS',
-            group_col='Group',
-            x_label='Coverage',
+            group_col=group_col or 'Group',
+            x_label=coverage_label,
             y_label='Missing Rate (F_MISS)',
             y_lim=(0, 1),
             filename=f"{output_prefix}.reg_vs_miss.png",
-            title="Missing Rate vs Coverage",
+            title=f"Missing Rate vs {coverage_label}",
+            **hue_kw,
         )
 
         positive = merged[merged["Coverage"] > 0].copy()
@@ -144,12 +179,13 @@ def reg_missing_coverage(
                 df=positive,
                 x_col="log10_Depth",
                 y_col="F_MISS",
-                group_col="Group",
-                x_label="log10(Depth)",
+                group_col=group_col or 'Group',
+                x_label=f"log10({coverage_label})",
                 y_label="Missing Rate (F_MISS)",
                 y_lim=(0, 1),
                 filename=f"{output_prefix}.reg_vs_miss.logdepth.png",
-                title="Missing Rate vs log10(Depth)",
+                title=f"Missing Rate vs log10({coverage_label})",
+                **hue_kw,
             )
 
             inv = positive.copy()
@@ -158,12 +194,13 @@ def reg_missing_coverage(
                 df=inv,
                 x_col="log10_Depth",
                 y_col="inv_one_plus_miss",
-                group_col="Group",
-                x_label="log10(Depth)",
+                group_col=group_col or 'Group',
+                x_label=f"log10({coverage_label})",
                 y_label="1 / (1 + Missing Rate)",
                 y_lim=(0.5, 1.0),
                 filename=f"{output_prefix}.reg_inv_miss.logdepth.png",
-                title="1 / (1 + Missing Rate) vs log10(Depth)",
+                title=f"1 / (1 + Missing Rate) vs log10({coverage_label})",
+                **hue_kw,
             )
         else:
             print(
@@ -180,6 +217,296 @@ def reg_missing_coverage(
         print(high_miss[['Sample', 'F_MISS']].to_string(index=False))
     else:
         print("[Error] Creating plot: Required columns 'Coverage' or 'F_MISS' missing.")
+
+
+def _plot_coverage_missing_detail(
+    merged: pd.DataFrame,
+    output_prefix: str,
+    coverage_label: str,
+    detail_order: list[str],
+) -> None:
+    """log10(coverage) vs F_MISS coloured by ``Study_detail`` (VMap3 sub-projects split)."""
+    if "Study_detail" not in merged.columns:
+        return
+    work = merged.loc[merged["Coverage"] > 0].copy()
+    if len(work) < 10:
+        print("[Warning] Too few samples for the study-detail panel; skipping.")
+        return
+    work["log10_Depth"] = np.log10(work["Coverage"].astype(float))
+    hue_order, palette_map = categorical_hue_config(work["Study_detail"], order=detail_order)
+    plot_joint_regression(
+        df=work,
+        x_col="log10_Depth",
+        y_col="F_MISS",
+        group_col="Study_detail",
+        x_label=f"log10({coverage_label})",
+        y_label="Missing Rate (F_MISS)",
+        y_lim=(0, 1),
+        filename=f"{output_prefix}.by_study_detail.logdepth.png",
+        title=f"Missing Rate vs log10({coverage_label}), VMap3 split by sub-project",
+        palette=palette_map,
+        hue_order=hue_order,
+        legend_title="Study & Regression",
+    )
+
+
+def _subgenome_status(ploidy_group, subgenome) -> str:
+    """
+    Whether the corrected ploidy actually contains the panel's subgenome.
+
+    ``ploidy_group`` is the operator-corrected group from the layer-2 germplasm
+    annotation (AA, AABB, AABBDD, DD). A sample can still sit in a subgenome table
+    it has no DNA for, because the release filter classes ploidy from the BAM name
+    prefix; that is what this flag exposes. ``Others`` collects the unplaced
+    contigs and is not judged here.
+    """
+    genomes = PLOIDY_GENOMES.get(str(ploidy_group).strip().upper())
+    if genomes is None:
+        return "unknown_ploidy"
+    sub = str(subgenome).strip()
+    if sub in ("Others", "ALL"):
+        return "not_applicable"
+    return "present" if sub in genomes else "absent_by_ploidy"
+
+
+def _plot_ploidy_absent(
+    merged: pd.DataFrame,
+    output_prefix: str,
+    coverage_label: str,
+) -> None:
+    """log10(coverage) vs F_MISS split by whether the corrected ploidy has the subgenome."""
+    if "Subgenome_status" not in merged.columns:
+        return
+    work = merged.loc[
+        merged["Coverage"] > 0, ["Coverage", "F_MISS", "Subgenome_status"]
+    ].copy()
+    work = work[work["Subgenome_status"].isin(["present", "absent_by_ploidy"])]
+    if len(work) < 10:
+        print("[Warning] Too few samples for the ploidy-absent panel; skipping.")
+        return
+    work["log10_Depth"] = np.log10(work["Coverage"].astype(float))
+    n_absent = int((work["Subgenome_status"] == "absent_by_ploidy").sum())
+    hue_order, palette_map = categorical_hue_config(
+        work["Subgenome_status"], order=["present", "absent_by_ploidy"]
+    )
+    plot_joint_regression(
+        df=work,
+        x_col="log10_Depth",
+        y_col="F_MISS",
+        group_col="Subgenome_status",
+        x_label=f"log10({coverage_label})",
+        y_label="Missing Rate (F_MISS)",
+        y_lim=(0, 1),
+        filename=f"{output_prefix}.ploidy_absent.logdepth.png",
+        title=(
+            f"Missing Rate vs log10({coverage_label}): "
+            f"{n_absent} samples lack this subgenome by corrected ploidy"
+        ),
+        palette=palette_map,
+        hue_order=hue_order,
+        legend_title="Subgenome in corrected ploidy",
+    )
+
+
+def _study_missing_summary(work: pd.DataFrame, thresholds: list[float]) -> pd.DataFrame:
+    """Per-study (and per VMap3 sub-project) sample counts, coverage and missing rate."""
+    rows = []
+    levels = (("Study", "Study"), ("Study_detail", "Study_detail"))
+    for level, column in levels:
+        if column not in work.columns:
+            continue
+        grouped = work.groupby(column, observed=True)
+        for label, grp in grouped:
+            row = {
+                "Level": level,
+                "Label": str(label),
+                "n_samples": int(len(grp)),
+                "coverage_p05": float(grp["Coverage"].quantile(0.05)),
+                "coverage_median": float(grp["Coverage"].median()),
+                "coverage_p95": float(grp["Coverage"].quantile(0.95)),
+                "F_MISS_mean": float(grp["F_MISS"].mean()),
+                "F_MISS_median": float(grp["F_MISS"].median()),
+                "F_MISS_p95": float(grp["F_MISS"].quantile(0.95)),
+            }
+            for thr in thresholds:
+                row[f"n_F_MISS_gt_{thr:g}"] = int((grp["F_MISS"] > thr).sum())
+            if "Subgenome_status" in grp.columns:
+                row["n_absent_by_ploidy"] = int(
+                    (grp["Subgenome_status"] == "absent_by_ploidy").sum()
+                )
+            rows.append(row)
+    if not rows:
+        return pd.DataFrame()
+    order = {label: i for i, label in enumerate(STUDY_DETAIL_ORDER)}
+    frame = pd.DataFrame(rows)
+    frame["_ord"] = [
+        (0 if level == "Study" else 1, order.get(label, 999), label)
+        for level, label in zip(frame["Level"], frame["Label"])
+    ]
+    return (
+        frame.sort_values("_ord")
+        .drop(columns="_ord")
+        .reset_index(drop=True)
+    )
+
+
+def coverage_vs_missing_scatter(
+    depth_file,
+    miss_file,
+    output_prefix,
+    group_file=None,
+    coverage_label="Coverage (sum of member BAMs)",
+    high_miss_thresholds=(0.5, 0.8),
+    study_json=None,
+    subgenome=None,
+):
+    """
+    Merged-taxon coverage (summed over member BAMs) against sample missing rate.
+
+    ``depth_file`` is a merged taxaBamMap (``final.*.taxaBamMap.txt``) whose
+    ``Coverage-Of-All-Bams`` column already sums the depth of every member BAM of
+    a merged sample. ``miss_file`` is a PLINK2 ``.smiss`` table from the test set
+    that should be judged.
+
+    ``study_json`` is a layer-2 germplasm JSON (``anno_merged_layer2_germplasm.json``
+    under ``00data/07germplasm``). When given, the points are coloured by the study
+    that contributed the sample (``Study`` family: VMap3, WAP_PQ, Watkins, IPK,
+    VMap4_HZAU, WAP_SHW); ``Group`` is kept as a column but no longer drives the
+    colour. An extra ``.by_study_detail.logdepth.png`` figure splits the VMap3
+    family by contributing sub-project.
+
+    Writes ``{output_prefix}.info.tsv`` (Sample, Coverage, F_MISS, Group and, with
+    ``study_json``, the study columns), the usual
+    ``.reg_vs_miss{,.logdepth}.png`` joint regressions through
+    :func:`reg_missing_coverage`, a ``.th.tsv`` summary, and
+    ``{output_prefix}.high_miss.info.tsv`` listing samples above the lowest
+    threshold sorted by missing rate.
+    """
+    df_cov = load_df_from_tbm(depth_file)
+    df_miss = load_df_from_plink2(miss_file)
+    if df_cov is None or df_miss is None or df_cov.empty or df_miss.empty:
+        print("[Error] coverage_vs_missing_scatter: failed to load inputs.")
+        return None
+    if "Coverage" not in df_cov.columns or "F_MISS" not in df_miss.columns:
+        print(
+            "[Error] coverage_vs_missing_scatter: missing Coverage or F_MISS column "
+            f"(depth={list(df_cov.columns)}, miss={list(df_miss.columns)})."
+        )
+        return None
+
+    merged = pd.merge(
+        df_cov[["Sample", "Coverage"]],
+        df_miss[["Sample", "F_MISS"]],
+        on="Sample",
+        how="inner",
+    ).dropna(subset=["Coverage", "F_MISS"])
+    print(
+        f"Coverage samples: {len(df_cov)}; missing samples: {len(df_miss)}; "
+        f"merged: {len(merged)}"
+    )
+    if merged.empty:
+        print("[Warning] coverage_vs_missing_scatter: no overlapping samples.")
+        return None
+
+    if group_file:
+        merged = anno_group(merged, group_file, save_tsv=False)
+    if "Group" not in merged.columns:
+        merged["Group"] = "Unknown"
+
+    study_table = None
+    if study_json:
+        study_table = load_germplasm_study_table(study_json)
+        merged = annotate_with_studies(merged, study_table)
+        print(
+            "Study families: "
+            + ", ".join(
+                f"{name}={count}"
+                for name, count in merged["Study"].value_counts().items()
+            )
+        )
+        if subgenome:
+            merged["Subgenome_status"] = merged["Ploidy_group"].map(
+                lambda value: _subgenome_status(value, subgenome)
+            )
+            n_absent = int((merged["Subgenome_status"] == "absent_by_ploidy").sum())
+            print(
+                f"Subgenome {subgenome}: {n_absent} samples lack it by corrected "
+                f"ploidy ({merged.loc[merged['Subgenome_status'] == 'absent_by_ploidy', 'Evolution_class'].value_counts().to_dict()})"
+            )
+            _plot_ploidy_absent(merged, output_prefix, coverage_label)
+
+    info_path = f"{output_prefix}.info.tsv"
+    save_df_to_tsv(merged, info_path)
+
+    if study_table is not None:
+        reg_missing_coverage(
+            depth_file=depth_file,
+            miss_file=miss_file,
+            output_prefix=output_prefix,
+            group_file=group_file,
+            merged_df=merged,
+            coverage_label=coverage_label,
+            group_col="Study",
+            group_order=list(STUDY_FAMILY_ORDER),
+            legend_title="Study & Regression",
+        )
+        _plot_coverage_missing_detail(
+            merged, output_prefix, coverage_label, list(STUDY_DETAIL_ORDER)
+        )
+    else:
+        reg_missing_coverage(
+            depth_file=depth_file,
+            miss_file=miss_file,
+            output_prefix=output_prefix,
+            group_file=group_file,
+            merged_df=merged,
+            coverage_label=coverage_label,
+        )
+
+    thresholds = [float(t) for t in high_miss_thresholds]
+    work = merged.sort_values("F_MISS", ascending=False).reset_index(drop=True)
+    stats = {
+        "n_samples": int(len(work)),
+        "coverage_p05": float(work["Coverage"].quantile(0.05)),
+        "coverage_p50": float(work["Coverage"].quantile(0.50)),
+        "coverage_p95": float(work["Coverage"].quantile(0.95)),
+        "coverage_min": float(work["Coverage"].min()),
+        "coverage_max": float(work["Coverage"].max()),
+        "mean_F_MISS": float(work["F_MISS"].mean()),
+        "median_F_MISS": float(work["F_MISS"].median()),
+        "pearson_r_coverage_F_MISS": float(work["Coverage"].corr(work["F_MISS"])),
+        "pearson_r_log10coverage_F_MISS": float(
+            np.log10(work.loc[work["Coverage"] > 0, "Coverage"]).corr(
+                work.loc[work["Coverage"] > 0, "F_MISS"]
+            )
+        ),
+    }
+    for thr in thresholds:
+        token = f"{thr:g}"
+        n_above = int((work["F_MISS"] > thr).sum())
+        stats[f"n_F_MISS_gt_{token}"] = n_above
+        stats[f"frac_F_MISS_gt_{token}"] = n_above / len(work) if len(work) else 0.0
+    if "Subgenome_status" in work.columns:
+        n_absent = int((work["Subgenome_status"] == "absent_by_ploidy").sum())
+        stats["n_absent_by_ploidy"] = n_absent
+        stats["frac_absent_by_ploidy"] = n_absent / len(work) if len(work) else 0.0
+    save_thresholds(stats, f"{output_prefix}.th.tsv")
+    print(stats)
+
+    if study_table is not None:
+        summary = _study_missing_summary(work, thresholds)
+        save_df_to_tsv(summary, f"{output_prefix}.by_study.info.tsv", float_format="%.6g")
+        print(
+            summary.loc[summary["Level"] == "Study"].to_string(index=False)
+        )
+
+    low_thr = min(thresholds) if thresholds else 0.8
+    high = work[work["F_MISS"] > low_thr].copy()
+    for thr in thresholds:
+        high[f"gt_{thr:g}"] = high["F_MISS"] > thr
+    save_df_to_tsv(high, f"{output_prefix}.high_miss.info.tsv")
+    print(f"Samples with F_MISS > {low_thr:g}: {len(high)}")
+    return merged
 
 
 def sample_coverage_stats_bundle(

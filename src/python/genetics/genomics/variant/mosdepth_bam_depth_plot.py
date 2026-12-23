@@ -16,6 +16,7 @@ from infra.utils.graph import (
     TITLE_FONT_SIZE,
     X_LABEL_FONT_SIZE,
     Y_LABEL_FONT_SIZE,
+    plot_multi_line_series,
 )
 from infra.utils.io import load_df_generic
 from infra.wheat import ref_v1
@@ -53,18 +54,27 @@ CS_SAMPLE_COLORS = {
 SEGMENT_CHR_IDS = tuple(i for i in ref_v1.get_chr_ids() if 1 <= i <= 42)
 
 
-def _segment_label(chr_id: int) -> str:
+def segment_label(chr_id: int) -> str:
     chrom = ref_v1.get_chromosome(chr_id)
     part = 1 if chr_id % 2 == 1 else 2
     return f"{chrom}-{part}"
 
 
+def _mosdepth_path(input_dir: Path, sample: str, suffix: str) -> Path:
+    """Resolve a mosdepth output, accepting both ``<sample>.bam.mosdepth.*`` and ``<sample>.mosdepth.*``."""
+    for name in (f"{sample}.bam.mosdepth.{suffix}", f"{sample}.mosdepth.{suffix}"):
+        path = input_dir / name
+        if path.exists():
+            return path
+    return input_dir / f"{sample}.bam.mosdepth.{suffix}"
+
+
 def _summary_path(input_dir: Path, sample: str) -> Path:
-    return input_dir / f"{sample}.bam.mosdepth.summary.txt"
+    return _mosdepth_path(input_dir, sample, "summary.txt")
 
 
 def _dist_path(input_dir: Path, sample: str) -> Path:
-    return input_dir / f"{sample}.bam.mosdepth.global.dist.txt"
+    return _mosdepth_path(input_dir, sample, "global.dist.txt")
 
 
 def _sample_colors(samples: tuple[str, ...]) -> dict[str, str]:
@@ -120,7 +130,7 @@ def load_mosdepth_summary(input_dir: Path, sample: str) -> pd.DataFrame:
     df = df[df["chrom"].str.isdigit()].copy()
     df["chr_id"] = df["chrom"].astype(int)
     df = df[df["chr_id"].isin(SEGMENT_CHR_IDS)].copy()
-    df["segment"] = df["chr_id"].map(_segment_label)
+    df["segment"] = df["chr_id"].map(segment_label)
     df["sample"] = sample
     return df.sort_values("chr_id").reset_index(drop=True)
 
@@ -131,7 +141,7 @@ def load_all_summaries(input_dir: Path, samples: tuple[str, ...]) -> pd.DataFram
 
 
 def build_mean_depth_wide(summary: pd.DataFrame, samples: tuple[str, ...]) -> pd.DataFrame:
-    order = [_segment_label(cid) for cid in SEGMENT_CHR_IDS]
+    order = [segment_label(cid) for cid in SEGMENT_CHR_IDS]
     wide = summary.pivot(index="segment", columns="sample", values="mean")
     wide = wide.reindex(order)
     wide = wide.reset_index().rename(columns={"segment": "segment_label"})
@@ -321,7 +331,7 @@ def plot_sample_density_panels(
             row, col = divmod(idx, n_cols)
             ax = axes[row, col]
             depth, density = densities[sample][chr_id]
-            label = _segment_label(chr_id)
+            label = segment_label(chr_id)
             if depth.size:
                 mean_depth = mean_lookup.get((sample, chr_id))
                 _, hi = _depth_xlim(depth, density, mean_depth)
@@ -351,6 +361,87 @@ def plot_sample_density_panels(
         print(f"Saved plot to {out}")
 
     return written
+
+
+def aggregate_genome_density(
+    densities: dict[int, tuple[np.ndarray, np.ndarray]],
+    summary: pd.DataFrame,
+    sample: str,
+) -> pd.DataFrame:
+    """Length-weight the per-segment densities into one genome-wide depth distribution."""
+    lengths = (
+        summary.loc[summary["sample"] == sample]
+        .set_index("chr_id")["length"]
+        .astype(float)
+        .to_dict()
+    )
+    weighted: dict[int, float] = {}
+    total_length = 0.0
+    for chr_id, (depth, density) in densities.items():
+        length = lengths.get(chr_id)
+        if not length:
+            continue
+        total_length += length
+        for value, frac in zip(depth, density):
+            key = int(value)
+            weighted[key] = weighted.get(key, 0.0) + float(frac) * length
+    if total_length <= 0:
+        return pd.DataFrame(columns=["depth", "fraction"])
+    depths = sorted(weighted)
+    return pd.DataFrame(
+        {
+            "depth": depths,
+            "fraction": [weighted[depth] / total_length for depth in depths],
+        }
+    )
+
+
+def plot_genome_depth_density(
+    densities: dict[str, dict[int, tuple[np.ndarray, np.ndarray]]],
+    summary: pd.DataFrame,
+    samples: tuple[str, ...],
+    output_dir: Path,
+    *,
+    sample_colors: dict[str, str],
+    stem: str,
+) -> tuple[Path, Path]:
+    """Plot one genome-wide depth-density curve per sample, weighted by segment length."""
+    frames = []
+    for sample in samples:
+        frame = aggregate_genome_density(densities[sample], summary, sample)
+        frame = frame.assign(sample=sample)
+        frames.append(frame)
+    long = pd.concat(frames, ignore_index=True)
+    wide = long.pivot(index="depth", columns="sample", values="fraction").reset_index()
+
+    x_hi = 0.0
+    for sample in samples:
+        cumulative = wide[sample].fillna(0.0).cumsum()
+        if cumulative.iloc[-1] <= 0:
+            continue
+        keep = cumulative / cumulative.iloc[-1] <= 0.99
+        hi = float(wide.loc[keep, "depth"].max()) if keep.any() else float(wide["depth"].max())
+        x_hi = max(x_hi, hi)
+
+    tsv_path = output_dir / f"{stem}.genome_depth_density.tsv"
+    wide.to_csv(tsv_path, sep="\t", index=False)
+    png_path = output_dir / f"{stem}.genome_depth_density.png"
+    plot_multi_line_series(
+        wide,
+        "depth",
+        [
+            {"y_col": sample, "label": sample, "color": sample_colors[sample], "linewidth": 1.6}
+            for sample in samples
+        ],
+        title="Genome-wide per-site depth distribution",
+        filename=str(png_path),
+        x_label="Depth",
+        y_label="Fraction of bases",
+        xlim=(0, x_hi if x_hi > 0 else 1.0),
+        figure_size=(10, 6),
+    )
+    print(f"Wrote genome-wide depth table to {tsv_path}")
+    return png_path, tsv_path
 
 
 def run_mosdepth_bam_depth_plots(
@@ -395,6 +486,14 @@ def run_mosdepth_bam_depth_plots(
         output_dir,
         sample_colors=colors,
     )
+    plot_genome_depth_density(
+        densities,
+        summary,
+        samples,
+        output_dir,
+        sample_colors=colors,
+        stem=stem,
+    )
 
     summary_out = output_dir / f"{stem}.tsv"
     wide.to_csv(summary_out, sep="\t", index=False)
@@ -437,7 +536,7 @@ def main() -> None:
     parser.add_argument(
         "--input-dir",
         default=str(DEFAULT_INPUT_DIR),
-        help="Directory containing *.bam.mosdepth.{summary,global.dist}.txt",
+        help="Directory containing <sample>.bam.mosdepth.{summary,global.dist}.txt or <sample>.mosdepth.{summary,global.dist}.txt",
     )
     parser.add_argument(
         "--output-dir",
@@ -450,8 +549,33 @@ def main() -> None:
         default="cs",
         help="Sample set to plot (default: cs reference BAMs)",
     )
+    parser.add_argument(
+        "--samples",
+        default="",
+        help="Comma-separated sample prefixes to plot instead of --cohort (e.g. P0255)",
+    )
+    parser.add_argument(
+        "--title",
+        default="Mean sequencing depth by wheat segment",
+        help="Figure title used with --samples",
+    )
+    parser.add_argument(
+        "--stem",
+        default="mean_depth_by_segment",
+        help="Output file stem used with --samples",
+    )
     args = parser.parse_args()
 
+    if args.samples:
+        samples = tuple(name.strip() for name in args.samples.split(",") if name.strip())
+        run_mosdepth_bam_depth_plots(
+            args.input_dir,
+            args.output_dir,
+            samples,
+            title=args.title,
+            stem=args.stem,
+        )
+        return
     if args.cohort in ("cs", "both"):
         run_mosdepth_bam_depth_plots(
             args.input_dir,

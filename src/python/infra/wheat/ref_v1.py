@@ -190,6 +190,25 @@ REF_V1_CHR_NAMES = tuple(dict.fromkeys(_REF_V1_PLINK_TO_NAME.values()))
 _REF_V1_CHR_NAME_SET = frozenset(REF_V1_CHR_NAMES)
 
 
+def get_ref_v1_name_subgenome(name):
+    """
+    Subgenome of a whole-chromosome ref name: A/B/D, or ``Others``.
+
+    ``chr1A``..``chr7D`` carry their arm letter; ``chrUn``, ``Mit`` and ``Chl``
+    have no subgenome and are grouped as ``Others`` (the ALL map serves them).
+    Arm-numbered numeric ids (0-44) are accepted through the same table.
+    """
+    raw = str(name).strip()
+    if raw.isdigit():
+        raw = get_ref_v1_chr_name(int(raw))
+    if raw not in _REF_V1_CHR_NAME_SET:
+        raise ValueError(f"Unknown vmap4 chromosome name: {name}")
+    if raw in ("chrUn", "Mit", "Chl"):
+        return "Others"
+    # chr1A -> A, chr7D -> D
+    return raw[-1].upper()
+
+
 def is_ref_v1_chr_name(value):
     """True when ``value`` is a merged whole-chromosome label such as ``chr2A`` or ``Mit``."""
     return str(value).strip() in _REF_V1_CHR_NAME_SET

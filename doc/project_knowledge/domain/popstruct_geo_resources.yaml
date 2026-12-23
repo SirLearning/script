@@ -1,0 +1,131 @@
+kind: domain_concept
+id: posstruct_geo_resources
+title: Geographic resources for the population-structure map
+version: "1.0"
+
+root: /data/home/tusr1/git/script/src/resource/popstruct
+
+summary: >
+  Versioned inputs for the ancestry pie map. The pipeline reads these from the
+  repo, so a run needs no network access; they are only refreshed by hand.
+
+files:
+  - path: geo_centroids.tsv
+    role: >
+      Country and province centroids for placing pies. Columns level, country,
+      place, lat, lon; level is 'country' or 'place'. 94 countries, 68 places.
+    source: >
+      Extracted from DBone src/main/python/analysis/wap_r1/build_origin_payload.py
+      (COUNTRY and PLACE dicts), the same table the WAP R1 origin-pie figures use,
+      so the map agrees with that existing figure set.
+  - path: geo_aliases.tsv
+    role: >
+      Alias map from database spellings to the centroid table. Columns
+      alias_type, raw, canonical; alias_type is 'country', 'place' or
+      'cn_province'. The cn_province rows map a Chinese label prefix to its
+      English province name.
+    note: >
+      Needed because the germplasm export writes collapsed labels such as
+      UnitedStates, CzechRepoublic and surnames-in-Chinese; without them 22 of the
+      103 cohort countries would not place. Coverage after aliasing is 103/103.
+  - path: ne_110m_admin_0_countries.geojson
+    role: >
+      Natural Earth 1:110m country polygons, used as the basemap. Downloaded once
+      from nvkelso/natural-earth-vector and committed, so the pipeline stays
+      offline.
+    licence: Public domain (Natural Earth).
+  - path: ne_polygon_names.tsv
+    role: >
+      Natural Earth polygon label -> the country name used elsewhere. Only the
+      mismatches are listed: the basemap says Czechia and United States of America
+      where the germplasm export says Czech Republic and United States. Tanzania and
+      Serbia resolve through the alternative NAME property, so they need no row.
+    note: >
+      Land is coloured by coarse area, so every polygon must resolve to a country.
+      With this table all 103 cohort countries match. The land itself is tinted from
+      world_area_classification.tsv, not from this table: tinting from the cohort
+      alone left 83 of 177 features neutral, which read as "area unknown" rather
+      than "no cohort sample here".
+  - path: area_classification.tsv
+    role: >
+      Country -> geographic area, one row per country, with the columns
+      area, area_code, area_coarse, area_coarse_code, country, note,
+      area_coarse_note. 94 countries. Two tiers in one file so they cannot drift
+      apart: `area` is the 15-level regional scheme used in the wheat literature,
+      `area_coarse` collapses it to the six requested regions.
+    coarse_tiers:
+      WA: West Asia
+      SCA: South & Central Asia
+      EA: East Asia (includes maritime South-East Asia)
+      EU: Europe (includes Russia)
+      AF: Africa
+      AM: Americas
+      OC: Oceania — outside the six-region request; kept as its own level
+    note: >
+      The note column records why each country sits where it does: "listed" when
+      the country appeared in the original area list, "not_in_list" when it was
+      assigned from the UN geoscheme (e.g. Uzbekistan -> Central Asia, Iraq ->
+      Fertile Crescent), and "added_area" for the two tiers the original list did
+      not cover (Arabian Peninsula: Saudi Arabia/Yemen/Oman; South-Eastern Asia:
+      Philippines/Indonesia/Thailand). Review that column before quoting the areas
+      in a figure legend. Cyprus is the only genuinely debatable row: it is an EU
+      member grouped with Southern Europe, while the UN geoscheme places it in
+      Western Asia.
+    coarse_exceptions: >
+      Four coarse assignments need a reader's attention, all flagged in
+      area_coarse_note. Russia -> Europe (its wheat belt and all 11 accessions are
+      in European Russia, although the country spans Northern Asia). Maritime
+      South-East Asia (Philippines, Indonesia, Thailand; 8 samples) -> East Asia,
+      because the six regions have no South-East Asia tier. Oceania (Australia,
+      New Zealand; 7 samples) is NOT folded into any of the six and keeps its own
+      level, since assigning it to East Asia would be geographically wrong.
+      Cyprus -> Europe for consistency with the fine area row, though WA would be
+      defensible on geography.
+    coverage: "103/103 cohort countries after alias normalisation; 16 levels incl. No data"
+    cross_check: >
+      DBone's own payload (target/out/wap_r1/wap_r1_origin_pie_payload.json) places
+      1,998 of 2,000 accessions with only 2 without origin, versus 1,987 of 1,999
+      here with 12 without. The two are NOT directly comparable: that payload is
+      built from study WAP_P via sample_unit_germplasm_link and keeps only names
+      matching ^P[0-9]{4}$, i.e. 2,000 plain accessions, while this cohort comes
+      from the JSON germplasm export and includes A-suffixed library names.
+      Verified on the live DB: all 12 unplaced samples here (P0280, P0299, P0808,
+      P0933, P0948, P0972, P1138, P1181, P1183, P1642, P1765, P1861) also have an
+      empty origin_location there, so the 12 blanks are real and not a lookup
+      failure. Do not treat the DBone payload as ground truth for this cohort;
+      33 shared labels differ in count purely because the sample sets differ.
+
+  - path: world_area_classification.tsv
+    role: >
+      Country -> coarse area for EVERY basemap feature, not just the cohort.
+      Columns area_coarse, area_coarse_code, country, note. 175 countries. Keyed
+      by Natural Earth ADMIN/NAME spelling on purpose, so a direct table lookup
+      wins over the germplasm alias chain: resolving aliases first turned
+      "Czechia" into "Czech Republic" and then missed both keys, which left the
+      country uncoloured on the map.
+    consumers:
+      - geo_map.resolve_polygon_area (via world_areas_path)
+      - composite.run_composite_figure (map_inputs["world_areas"])
+    coverage: >
+      175 of the 177 basemap features. Antarctica and French Southern and Antarctic
+      Lands stay neutral: uninhabited, no wheat, and not countries in the
+      demographic sense. The cohort table (area_classification.tsv) covers only 94
+      countries, which tinted less than half the land and left the rest reading as
+      "area unknown".
+    note: >
+      Same seven coarse codes as area_classification.tsv so the strip and the land
+      cannot drift apart. South-East Asia is folded into EA and the Caucasus into
+      SCA, matching the cohort table; each such row carries a note column entry
+      saying so.
+
+usage:
+  code: src/python/genetics/genomics/population/geo_map.py
+  params:
+    popstruct_composite_map: true
+    popstruct_composite_map_level: country
+  note: >
+    Set popstruct_composite_map false to draw the structure panel without the map;
+    the task warns and continues if a resource is missing rather than failing.
+  artefacts: >
+    {job}/stats/{mod}/plots/<id>.{composite.k<K>,world.map.k<K>,eurasia.map.k<K>}.png
+    {job}/stats/{mod}/info/<id>.map.k<K>.<level>.tsv

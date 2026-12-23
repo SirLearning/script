@@ -1,0 +1,4 @@
+chrom	sub_genome	n_sites_before	n_sites_pass	n_samples_before	n_samples_after	n_removed_samples	max_missing
+chr1A	A	1000	990	5722	5709	13	0.5
+chr1D	D	2000	1900	5283	5270	13	0.5
+chr2D	D	1000	1000	5283	5270	13	0.5

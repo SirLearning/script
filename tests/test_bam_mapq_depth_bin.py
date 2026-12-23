@@ -41,3 +41,28 @@ def test_logical_chromosome_lengths_cover_autosomes():
 
 def test_tsv_columns_order():
     assert TSV_COLUMNS[-2:] == ("total_reads", "bin_mean_depth")
+
+
+def test_heatmap_centres_on_positive_bins_for_a_single_subgenome_sample(tmp_path):
+    """A D-only sample has zero depth on every A/B bin, so the median of all bins is 0.
+
+    ``TwoSlopeNorm`` needs ``0 < vcenter < vmax``; centring on the all-bin median raised
+    ``ValueError: vmin, vcenter, and vmax must be in ascending order`` on the realigned
+    new_D BAMs, whose A/B cross-mapping is small enough that the zeros dominate.
+    """
+    import pandas as pd
+
+    from genetics.germplasm.sample.bam_mapq_depth_bin import plot_mapq_depth_heatmap_5mb
+
+    rows = []
+    for idx in range(400):
+        rows.append(
+            {"logical_chr": "chr1D", "bin_idx": idx, "bin_mean_depth": 10.0 + idx % 5}
+        )
+        rows.append({"logical_chr": "chr1A", "bin_idx": idx, "bin_mean_depth": 0.0})
+        rows.append({"logical_chr": "chr1B", "bin_idx": idx, "bin_mean_depth": 0.0})
+    frame = pd.DataFrame(rows)
+    out = plot_mapq_depth_heatmap_5mb(
+        frame, sample="D_ONLY", output_png=tmp_path / "heatmap.png", bin_size_bp=1_000_000
+    )
+    assert out.exists() and out.stat().st_size > 0

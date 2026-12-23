@@ -1,6 +1,8 @@
 #!/usr/bin/env nextflow
 /*
- * Cohort 1 Mb population depth grid + QC scatters from published mapq_check TSVs.
+ * Cohort 1 Mb population depth grid + QC scatters from the frozen 1 Mb MAPQ
+ * tables in params.mapq_1mb_dir (test_plink/process/v1_mapq_1mb).
+ * --mapq_check_dir overrides that directory.
  *
  * Publishes (default unfiltered depth, ``-c conf/mapq_bin_popdep_all.config``):
  *   {output_dir}/{job}/stats/{mod}/info/mapq_popdep/allmapq_1mb*.popdep_bins.tsv
@@ -49,8 +51,7 @@ workflow {
         def grid_tsv = file("${popdep_info}/${prefix}.popdep_bins.tsv", checkIfExists: true)
         mapq_bin_popdep_replot(grid_tsv)
     } else {
-        def mapq_dir = params.mapq_check_dir
-            ?: "${params.output_dir}/${params.job}/stats/${params.mod}/info/mapq_check"
+        def mapq_dir = params.mapq_check_dir ?: params.mapq_1mb_dir
         mapq_bin_popdep_build(mapq_dir)
     }
 }

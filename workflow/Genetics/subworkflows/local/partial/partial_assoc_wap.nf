@@ -18,6 +18,7 @@ include {
 include {
     plink2_wap_pca_covar
     plink2_wap_glm
+    gcta_wap_gwas
     wap_burden_test
 } from '../../../modules/local/static/gwas/gwas_wap.nf'
 include { plot_wap_association; plot_wap_burden } from '../../../modules/local/static/gwas/gwas_plot.nf'
@@ -54,7 +55,6 @@ workflow RUN_ASSOC_WAP {
         ? file(params.assoc_wap_extract, checkIfExists: true)
         : file("${assets_dir}/NO_EXTRACT", checkIfExists: true)
 
-    def ch_pfile = channel.from(listMergedSubgenomeTestPfileTuples(proc_dir))
     log.info "${params.c_green}assoc_wap ${params.assoc_wap_trait} on ${proc_dir}; keep ${keep}${params.c_reset}"
 
     // Structure PCs describe the individual, so compute them once from one pfile
@@ -131,15 +131,37 @@ workflow RUN_ASSOC_WAP {
         )
     }
     else {
-        def glm = plink2_wap_glm(
-            ch_pfile, keep, pheno, params.assoc_wap_trait, ch_covar, extract
-        )
-        // One plot per result file; the prefix keeps subgenomes apart in the publish tree.
-        plot_wap_association(
-            glm.glm
-                .map { id, trait, results -> results }
-                .flatten()
-                .map { result -> tuple(result, result.name.replaceAll(/\.glm\..*$/, '')) }
-        )
+        // CLI `--flag false` can arrive as the string "false", which Groovy treats as true.
+        def run_glm = params.assoc_wap_glm && params.assoc_wap_glm.toString().toLowerCase() != 'false'
+        def run_gcta = params.assoc_wap_gcta && params.assoc_wap_gcta.toString().toLowerCase() != 'false'
+        if (!run_glm && !run_gcta) {
+            error 'RUN_ASSOC_WAP: both assoc_wap_glm and assoc_wap_gcta are off.'
+        }
+        def ch_plot = Channel.empty()
+        if (run_glm) {
+            def glm = plink2_wap_glm(
+                channel.from(listMergedSubgenomeTestPfileTuples(proc_dir)),
+                keep, pheno, params.assoc_wap_trait, ch_covar, extract
+            )
+            ch_plot = ch_plot.mix(
+                glm.glm
+                    .map { id, trait, results -> results }
+                    .flatten()
+                    .map { result -> tuple(result, result.name.replaceAll(/\.glm\..*$/, ''), 'plink2') }
+            )
+        }
+        if (run_gcta) {
+            log.info "${params.c_green}assoc_wap GCTA fastGWA-mlm ${params.assoc_wap_trait}${params.c_reset}"
+            def gcta = gcta_wap_gwas(
+                channel.from(listMergedSubgenomeTestPfileTuples(proc_dir)),
+                keep, pheno, params.assoc_wap_trait, ch_covar, extract
+            )
+            ch_plot = ch_plot.mix(
+                gcta.assoc.map { id, trait, result ->
+                    tuple(result, "${id}.${trait}.gcta", 'gcta')
+                }
+            )
+        }
+        plot_wap_association(ch_plot)
     }
 }

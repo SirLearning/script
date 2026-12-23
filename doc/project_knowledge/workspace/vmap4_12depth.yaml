@@ -78,6 +78,35 @@ runs:
       Continues 03/04run; skips existing *.mosdepth.summary.txt.
       Matches executor.cpus=128 (16 x 8). Output stays in 00data/04depth/n500_mapq30/.
 
+  - folder: 06run_new_D_mosdepth
+    role: mosdepth for the 37 re-aligned new_D BAMs (10 threads x 10 forks)
+    cwd: /data/home/tusr1/01projects/vmap4/12depth/06run_new_D_mosdepth
+    entry_nf: workflow/Genetics/subworkflows/tmp/mosdepth_single_bam.nf
+    bam_list: /data/public_data/wheat/01_Vmap/01_bam/new_D
+    publish_dir: /data/home/tusr1/01projects/vmap4/00data/04depth/10new_D
+    status: completed_2026-11-09
+    note: >
+      Outputs were written under the temporary CK labels. Renamed to
+      D_0565-D_0601 on 2026-11-12 with the CK -> D map from
+      18stats.genome/02run_hnu35_realign_local/rename_new_D_rmdup.tsv;
+      the mosdepth files carry no sample name inside, so content is unchanged.
+      bam_list.tsv inside the run folder is the historical CK-named input list.
+
+  - folder: 07run_CAMP_6-371_mosdepth
+    role: mosdepth for the external CAMP BAM 6-371.sorted.bam (16 threads)
+    cwd: /data/home/tusr1/01projects/vmap4/12depth/07run_CAMP_6-371_mosdepth
+    entry_nf: workflow/Genetics/subworkflows/tmp/mosdepth_single_bam.nf
+    input_bam: /data1/dazheng_tusr1/CAMP/Z25_bam/B25C6/6-371.sorted.bam
+    publish_dir: /data/home/tusr1/01projects/vmap4/00data/04depth/11CAMP
+    outcome: >
+      succeeded (~6 min); chr1-42 mean 0.3477x, 71.6% of bases uncovered,
+      covered mean 1.23x. global.dist.txt was copied out of work/ into 11CAMP
+      by hand because the subworkflow only declares the summary output.
+    status: completed_2026-11-16
+    note: >
+      Run-local mosdepth_path.config adds /data/home/assembly/miniconda3/bin to
+      PATH: the `stats` env has no mosdepth, and the first attempt exited 127.
+
 artefacts:
   - path: /data/home/tusr1/01projects/vmap4/00data/04depth/04D/D_0132.bam.mosdepth.summary.txt
     role: mosdepth summary (replaces empty prior file)

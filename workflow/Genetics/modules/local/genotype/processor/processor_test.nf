@@ -368,7 +368,7 @@ process prepare_test_site_panel {
     chr_exclude = set(${chr_exclude_py})
     print("Preparing test_site random genome panel + popdep extract...")
     summary = prepare_test_site_panel(
-        popdep_dir="${params.popdep_dir}",
+        popdep_dir="${params.popdep_density_dir ?: params.popdep_publish_dir ?: params.popdep_dir}",
         main_raw_dir="${params.main_raw_dir ?: params.popdep_dir}",
         output_dir="test_site",
         target_bp=${params.test_site_target_bp},
@@ -476,6 +476,9 @@ process gff_feature_bed {
     path "*.log", emit: logs
 
     script:
+    if (!params.mod) {
+        error "gff_feature_bed: --mod is required (refusing to publish process/null)"
+    }
     """
     #!/usr/bin/env python
     import sys
@@ -683,7 +686,7 @@ process subsampling_rare_only_pfile_for_test {
 
 process merge_subgenome_test_pfile {
     tag "merge plink2 test subgenome pfile: ${subgenome}"
-    publishDir "${params.output_dir}/${params.job}/process/${params.mod}", mode: 'copy', pattern: "*.{bed,bim,fam,pgen,psam,pvar}"
+    publishDir "${params.output_dir}/${params.job}/process/${params.mod}", mode: 'copy', overwrite: true, pattern: "*.{bed,bim,fam,pgen,psam,pvar}"
     publishDir "${params.output_dir}/${params.job}/process/${params.mod}/logs", mode: 'copy', pattern: "*.log"
     conda "${params.user_dir}/miniconda3/envs/stats"
     label 'cpus_32'
@@ -800,7 +803,7 @@ process prepare_test_popdep_chr_panel {
     prepare_test_popdep_chr_panel(
         "${chr_id}",
         int(${n_sites}),
-        popdep_dir="${params.popdep_dir}",
+        popdep_dir="${params.popdep_density_dir ?: params.popdep_publish_dir ?: params.popdep_dir}",
         annotation_dir="${annotation_dir}",
         output_tsv="${chr_id}.popdep.sites.tsv",
         seed=${params.test_popdep_seed ?: 42},

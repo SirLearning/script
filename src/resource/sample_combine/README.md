@@ -4,6 +4,14 @@ Canonical snapshots for germplasm/sample merging. From 2026-10-27 the
 `curation_germplasm_combine_name_groups*.tsv` tables are the merge basis.
 `sample.dedup.checked.info.tsv` is kept as a reference only.
 
+From 2026-11-16 the derived per-pair IBS worklists
+(`combine_pairs_decisions_*`, `combine_pairs_not_merged_*`,
+`combine_groups_not_merged_*`, `combine_groups_support_*`) were deleted as
+superseded. **Merge outcome is read from `combine_map.pair_decisions.tsv`
+alone**: `merges=True` is a pair the released map merged, `merges=False` is a
+pair it kept apart. Watkins pairs merge unconditionally, so their IBS carries no
+information about the rule and they are excluded from rule work.
+
 ## Files
 
 | File | Source | md5 | mtime | Logical rows |
@@ -11,27 +19,38 @@ Canonical snapshots for germplasm/sample merging. From 2026-10-27 the
 | `curation_germplasm_combine_name_groups.tsv` | `/data/home/tusr1/git/DBone/src/main/resources/curation_dict/` | `84a02584842e17c88a25b46456f5cded` | 2026-10-27 20:44 | 3665 |
 | `curation_germplasm_combine_name_groups_ipk_hzau_watkins.tsv` | `/data/home/tusr1/git/DBone/src/main/resources/curation_dict/` | `a25d55391b7ed3bb3b0ffce7bd0650b2` | 2026-10-28 | 2108 (adds `watkins_samc`) |
 | `sample.dedup.checked.info.tsv` | `/data/home/tusr1/git/script/src/resource/` | `b3c7264f6f345746490e52274b8254d5` | 2026-08-26 | 7590 samples |
-| `combine_groups_not_merged_hom_ibs.tsv` | derived: `test_plink/stats/test_common_inter/info/all.sample.combine_ibs.pairs.tsv`, `hom_ibs > 0.995` | `b9c33ac5a9075e1c8254ebee5bcd2909` | 2026-10-28 11:06 | 228 groups |
-| `combine_pairs_decisions_hom_ibs.tsv` | every WAP_PQ/VMap3 same-ploidy pair with a pair-level status (pass / fail / unjudged_low_coverage) | `4f2ba271d302cfce457b0e4114377b80` | 2026-10-28 11:06 | 878 pairs |
-| `combine_groups_support_hom_ibs.tsv` | group summary of those statuses (all_pairs_supported / supported_except_low_coverage / contains_fail) | `52d4f9ea59d5f9fb774074133a3d766b` | 2026-10-28 11:06 | 632 groups |
-| `combine_pairs_decisions_ipk_hzau_watkins_hom_ibs.tsv` | same, IPK/HZAU/Watkins cohort | `bb2da84fb338cd31a546cea8e8aa4d33` | 2026-10-28 11:06 | 4783 pairs |
-| `combine_groups_support_ipk_hzau_watkins_hom_ibs.tsv` | same, IPK/HZAU/Watkins cohort | `166a255fdf2d37034f5eb53b5b0d681f` | 2026-10-28 11:06 | 1053 groups |
-| `combine_pairs_not_merged_hom_ibs.tsv` | same pairs table, `hom_ibs > 0.99` | `2a358d9d192d5f1e3d63277f0e9db269` | 2026-10-28 11:06 | 277 pairs |
-| `combine_groups_not_merged_ipk_hzau_watkins_hom_ibs.tsv` | derived: `…/all.sample.combine_ibs_ipk_hzau_watkins.pairs.tsv`, `hom_ibs > 0.99` | `a050613dfe1c79c28cf211069ba89388` | 2026-10-28 11:06 | 5 groups |
-| `combine_pairs_not_merged_ipk_hzau_watkins_hom_ibs.tsv` | same IPK/HZAU/Watkins pairs table, `hom_ibs > 0.99` (carries one `keep_merge` decision) | `ae64f0aa396dda510327804887bcdef6` | 2026-10-28 11:06 | 5 pairs |
-| `combine_pairs_not_merged_ipk_hzau_watkins.tsv` | same, plink_ibs judged — diagnostic only | `c39bb7f63917e6c4b027397d4ca9c53d` | 2026-10-27 16:44 | 214 pairs |
-| `combine_map.tsv` | derived: pairs tables + curation tables (see below) | `70c991ff1a5538ef666474446b6ba129` | 2026-10-28 | 6196 germplasm rows |
-| `final.ALL.taxaMergeMap.txt` | derived: `combine_map.tsv` + `final.ALL.taxaBamMap.txt` | `906772bece4f45f6f6c552a9a9cfa99d` | 2026-10-28 | 6196 lines = 8288 taxa |
-| `final.A.taxaMergeMap.txt` | same, `final.A.taxaBamMap.txt` | `9e0365e8efdc5910d69906a62ed21576` | 2026-10-28 | 5588 lines = 7677 taxa |
-| `final.B.taxaMergeMap.txt` | same, `final.B.taxaBamMap.txt` | `59636234d7c6f5e228fa94be6f530e8c` | 2026-10-28 | 5507 lines = 7596 taxa |
-| `final.D.taxaMergeMap.txt` | same, `final.D.taxaBamMap.txt` | `b70b3a41f10f0c4a4dfcf133c775f601` | 2026-10-28 | 5656 lines = 7741 taxa |
-| `fastcall3_scan3_merge_map.ALL.tsv` | multi-member subset of `final.ALL.taxaMergeMap.txt` | `ece2314166e9626928d7623cac8e97dc` | 2026-10-28 | 1361 merge lines |
-| `fastcall3_scan3_merge_map.A.tsv` | same, A | `a60d25537ffc1e4c5ac2aa42afcfb190` | 2026-10-28 | 1358 merge lines |
-| `fastcall3_scan3_merge_map.B.tsv` | same, B | `a60d25537ffc1e4c5ac2aa42afcfb190` | 2026-10-28 | 1358 merge lines |
-| `fastcall3_scan3_merge_map.D.tsv` | same, D | `2d3426c3ea53d0660144fa93f683c612` | 2026-10-28 | 1354 merge lines |
+| `combine_map.tsv` | derived: gate applied to `combine_map.pair_decisions.tsv` + curation tables | `6850ad2fd70c0b122166fccf7c04f81e` | 2026-11-23 | 6211 germplasm rows = 8288 taxa |
+| `combine_map.pair_decisions.tsv` | **input**: the v1 edge list — one row per pair with `hom_ibs`, `sources`, `merges` | — | 2026-10-28 17:55 | 5665 pairs |
+| `combine_map.pair_decisions.gated.tsv` | output: the same pairs plus the gate's verdict, evidence and rule per pair | `443f29564c1cadc22a44544376ed34ae` | 2026-11-23 | 5665 pairs |
+| `combine_map.gate_summary.tsv` | output: per-ploidy counts and the ceilings applied | `6ed1c31cc02ab86d8d65e9db331032fc` | 2026-11-23 | 4 ploidies |
+| `final.ALL.taxaMergeMap.txt` | derived: `combine_map.tsv` + `final.ALL.taxaBamMap.txt` | `3e89cca79c534cecb42d0a8bcd956939` | 2026-11-23 | 6211 taxa |
+| `final.A.taxaMergeMap.txt` | same, `final.A.taxaBamMap.txt` | `0cdc64a7349ee308c6a06f53e03d3b18` | 2026-11-23 | 5603 taxa |
+| `final.B.taxaMergeMap.txt` | same, `final.B.taxaBamMap.txt` | `b3149fd0d943f8f4b73753e762086976` | 2026-11-23 | 5522 taxa |
+| `final.D.taxaMergeMap.txt` | same, `final.D.taxaBamMap.txt` | `c28c4f34cbb4f485c71a28c22f9b3d83` | 2026-11-23 | 5684 taxa |
+| `fastcall3_scan3_merge_map.ALL.tsv` | multi-source subset of `final.ALL.taxaMergeMap.txt` | `8143bd650b7d872a0206b7602878f6d8` | 2026-11-23 | 1352 merge lines |
+| `fastcall3_scan3_merge_map.A.tsv` | same, A | `6bcea1574f79ff64f66cd957979db03d` | 2026-11-23 | 1349 merge lines |
+| `fastcall3_scan3_merge_map.B.tsv` | same, B | `6bcea1574f79ff64f66cd957979db03d` | 2026-11-23 | 1349 merge lines |
+| `fastcall3_scan3_merge_map.D.tsv` | same, D | `01d30539143ca77d62a153dc8641e2cd` | 2026-11-23 | 1332 merge lines |
 
-The two combine tables are frozen snapshots. Do not edit them in place; if the
-DBone sources change, copy new snapshots here and record their md5/mtime.
+The `fastcall3_scan3_merge_map.*.tsv` subsets are **derived from the merge maps**
+and were re-cut on 2026-11-23: a line is kept when it has two or more sources,
+which is what TIGER `-mod scan3` accepts. Regenerate them with
+`18stats.genome/71run_scan3_subset_refresh/recut_scan3_subsets.py`. Do **not** use
+`16stats.genome/40run_combine_map/build_scan3_merge_map.py` any more: it derives
+both maps from `final.<sg>.taxaBamMap.txt` by looking up each combine-map member,
+and the release taxaBamMap is now keyed by the merged taxon name, so it would emit
+every taxon as a singleton.
+
+`combine_map.tsv` and the `final.*.taxaMergeMap.txt` files are **derived**, not
+curation snapshots: they used to be frozen at the v1 0.999 hard cut and are now
+regenerated by the gate in `genetics.genomics.sample.combine_map_v2`
+(2026-11-23, share cap relaxed 3 % -> 4.2 %). When they are rebuilt, update the
+md5/mtime/row columns above and `md5sums.txt`. The v1-dated
+`*.taxaMergeMap.txt.bak20261123` / `*.taxaBamMap.txt.bak20261123` copies under
+`00data/05taxaBamMap/` are the previous release.
+
+Only the two curation tables are true snapshots of a DBone source. If that source
+changes, copy a new snapshot here and record its md5/mtime.
 
 ## Columns
 
@@ -169,26 +188,29 @@ the taxon set of the matching `final.<sub>.taxaBamMap.txt`:
 
 | file | lines | of which merged | taxa covered |
 |---|---|---|---|
-| `final.ALL.taxaMergeMap.txt` | 6196 | 1361 | 8288 |
-| `final.A.taxaMergeMap.txt` | 5588 | 1358 | 7677 |
-| `final.B.taxaMergeMap.txt` | 5507 | 1358 | 7596 |
-| `final.D.taxaMergeMap.txt` | 5656 | 1354 | 7741 |
+| `final.ALL.taxaMergeMap.txt` | 6211 | 1352 | 8288 |
+| `final.A.taxaMergeMap.txt` | 5603 | 1349 | 7677 |
+| `final.B.taxaMergeMap.txt` | 5522 | 1349 | 7596 |
+| `final.D.taxaMergeMap.txt` | 5684 | 1332 | 7741 |
 
-Generated by `build_scan3_merge_map.py` in
-`/data/home/tusr1/01projects/vmap4/16stats.genome/40run_combine_map/`.
+Generated by `write_taxa_merge_map` in
+`src/python/genetics/genomics/sample/combine_map_v2.py`, driven by
+`18stats.genome/65run_combine_map_v2/build_combine_map_v2.py`. Lines equal taxa
+because every taxon of the matching `final.<sub>.taxaBamMap.txt` appears exactly
+once - a merged germplasm lists its members, an unmerged sample is its own single
+source.
 
 One file per sub-genome, because TIGER checks every source taxon against the
 `-b` map of the chromosome being scanned. That is also why A/B hold 3 fewer
-merged groups than ALL (the D-only groups `D_0043_0254`, `D_0036_0064`,
-`D_0031_0135`) and D holds 7 fewer (the AB-only groups `AB_0089_0164`,
-`AB_0091_0163`, `AB_0087_0141`, `AB_0084_0134`, `AB_0023_0170`, `AB_0038_0174`,
-`AB_0032_0176`); their samples map to themselves in that sub-genome's table
+merged groups than ALL and D holds 20 fewer; the exact names are listed by
+`recut_scan3_subsets.py` output rather than here, because the set changes with
+every gate revision. Their samples map to themselves in that sub-genome's table
 because they do not exist there.
 
 ### scan3 subset (old jar only)
 
 `fastcall3_scan3_merge_map.<A|B|D|ALL>.tsv` is the same table minus the
-single-source lines (1361 / 1358 / 1358 / 1354). It exists for
+single-source lines (1352 / 1349 / 1349 / 1332 as of 2026-11-23). It exists for
 `TIGER_F3_20261012.jar`, whose `ScanGenotypeF3.addMergeMapLine` throws
 `Merged taxon P0332 needs at least two source taxa: P0332 . P0332`
 (`ScanGenotypeF3.java:380`; runtime-confirmed on chr44, 2026-10-28).
@@ -229,6 +251,13 @@ release possible; with the subset the release would need the `scan` VCF minus
 the 3453 merged-away sources plus the 1361 scan3 columns.
 
 ## Pair-level decisions
+
+> **Superseded 2026-11-16.** The `combine_pairs_decisions_*`,
+> `combine_pairs_not_merged_*`, `combine_groups_support_*` and
+> `combine_groups_not_merged_*` tables were deleted. Read the released merge
+> outcome from `combine_map.pair_decisions.tsv` (`merges` column) instead; the
+> text below is kept as the record of how those worklists were defined and why
+> coverage dominated the split.
 
 `combine_pairs_decisions_*_hom_ibs.tsv` replaces the whole-group verdict with a
 status per pair:
@@ -349,3 +378,83 @@ cd /data/home/tusr1/01projects/vmap4/16stats.genome/04run_combine_ibs_merge_thre
 `--suffix` keeps the two cohorts from overwriting each other; `--threshold`
 judges groups, `--pairs-threshold` builds the annotation worklist (WAP keeps it
 looser at 0.99). `--metric plink_ibs` produces diagnostic-only files.
+
+## Version 2 merge decision (`*.v2.*`)
+
+The v1 rule merged on one number: hom-SNP IBS above 0.999. That average is blind
+to *where* the differences sit and to how much of the genome could be measured, so
+v2 gates on three quantities, each read on the test set that can resolve it.
+
+| ploidy | test set | hom-SNP IBS | longest bad block | total bad share |
+|---|---|---|---|---|
+| AABBDD | `test_common_only` | >= 0.996 | <= 8 Mb | <= 3.0 % |
+| AABB | `test_common_only` | >= 0.996 | <= 8 Mb | <= 3.0 % |
+| DD | `test_common_inter` | >= 0.996 | <= 8 Mb | <= 0.5 % |
+| AA | `test_common_inter` | - | - | excluded by policy |
+
+- **hom-SNP IBS** (`genome_pooled`) - are these the same genotype, site-weighted
+  over all shared subgenomes.
+- **longest bad block** - one contiguous 100 Mb stretch is a mis-assigned
+  subgenome or an assembly collapse, not a diverged accession; it is what the
+  genome-wide average hides.
+- **total bad share** (`bad_frac_judged`) - bad length over the windows whose own
+  site count cleared the threshold, so a low-coverage sample cannot look bad
+  merely by being unscored.
+
+`AA` never merges: its maximum over all 4 560 AA pairs on `test_common_inter` is
+0.9952, and the A-subgenome reference is the least reliable of the three - the
+exclusion is a statement about evidence quality, not a cutoff that happens to sit
+above the data. Pairs whose endpoints are all Watkins still merge on curation
+(4 772 pairs, no window scan exists for them). A pair with no scan at all inherits
+its v1 decision and says so in `v2_reason`.
+
+Files (written by `genetics.genomics.sample.combine_map_v2`, driver in
+`18stats.genome/65run_combine_map_v2`):
+
+| file | content |
+|---|---|
+| `combine_map.pair_decisions.v2.tsv` | one row per candidate pair: the thresholds applied, the three measured values, each verdict and the failure side |
+| `combine_map.v2.gate_summary.tsv` | counts per ploidy and test set, including how many pairs failed each ceiling |
+| `combine_map.v2.tsv` | one row per merged component, with the evidence behind it |
+| `final.<sub>.taxaMergeMap.v2.txt` | TIGER `-p` table, subset per sub-genome |
+| `final.<sub>.taxaBamMap.v2.txt` | taxaBamMap keyed by **merged** taxon, member BAMs concatenated, coverage summed |
+| `final.<sub>.taxaBamMap.v2.audit.tsv` | per merged taxon: members, found, missing, BAM count, coverage |
+
+The merge map and the BAM map of one sub-genome always list the same taxon names:
+both are built from the same sub-genome subset. A merge whose members span
+sub-genomes is not a valid taxon for any single one of them (TIGER validates every
+`-p` source against the `-b` map of the chromosome being scanned), so it is
+dropped from that sub-genome and its in-sub-genome members come back as
+singletons - the v1 behaviour, kept for the same reason.
+
+Result on the 2026-11-23 run:
+
+| ploidy | pairs | v2 merged | v1 merged |
+|---|---|---|---|
+| AABBDD | 843 | 309 | 354 |
+| AABB | 37 | 17 | 7 |
+| DD | 5 | 3 | 3 |
+| AA | 2 | 0 | 0 |
+| Watkins-only | 4778 | 4772 | 4772 |
+
+`combine_map.v2.tsv` is 6 225 rows / 8 288 members / 1 338 multi-member (v1: 6 196 /
+8 288 / 1 361). Every component that exists in both maps keeps its v1 name - 6 118
+shared components, 0 renamed - so nothing downstream is invalidated except the
+merges that actually changed.
+
+Only 69 of the 5 665 pairs change verdict: 17 newly merge, 52 newly block. Of the
+52, `longest <= 8 Mb` is the deciding ceiling for 44 - the v1 IBS-only rule had
+been accepting pairs whose disagreement is concentrated in one block.
+
+```
+combine_map.pair_decisions.v2.tsv   5 665 pairs
+combine_map.v2.gate_summary.tsv    per (ploidy, test set)
+combine_map.v2.tsv                 6 225 rows
+final.<sub>.taxaMergeMap.v2.txt    A 5 617 / B 5 536 / D 5 695 / ALL 6 225 lines
+final.<sub>.taxaBamMap.v2.txt      same line counts, same taxon names
+```
+
+The `.v2` taxaBamMap and taxaMergeMap files are also copied to
+`00data/05taxaBamMap/`, where `caller.nf` reads `-b` and `-p`. The v1 files are
+left in place: switching a run over is a `--tbm_set final` style choice (or an
+explicit path), not something a new file should do silently.

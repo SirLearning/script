@@ -133,6 +133,41 @@ def test_plink_segment_to_ref_position_joins_chr3_arms():
     assert plink_segment_to_ref_position(18, 10) == ("3D", 476235359 + 10)
 
 
+def test_write_pvar_refchr_update_maps_joins_arms_and_organelles(tmp_path: Path):
+    from genetics.genomics.variant.ld_along_chr import write_pvar_refchr_update_maps
+
+    arm_a = tmp_path / "chr013.plink2.pvar"
+    arm_b = tmp_path / "chr014.plink2.pvar"
+    arm_a.write_text(PVAR_HEADER + "13\t100\t13-100\tA\tT\n", encoding="utf-8")
+    arm_b.write_text(PVAR_HEADER + "14\t50\t14-50\tA\tT\n", encoding="utf-8")
+    un = tmp_path / "chr000.plink2.pvar"
+    un.write_text(PVAR_HEADER + "0\t80\t0-80\tC\tT\n", encoding="utf-8")
+    mit = tmp_path / "chr043.plink2.pvar"
+    mit.write_text(PVAR_HEADER + "43\t12\t43-12\tG\tA\n", encoding="utf-8")
+
+    n_arms = write_pvar_refchr_update_maps(
+        [str(arm_a), str(arm_b)],
+        str(tmp_path / "arms.chr"),
+        str(tmp_path / "arms.map"),
+    )
+    assert n_arms == 2
+    assert (tmp_path / "arms.chr").read_text(encoding="utf-8") == (
+        "13-100\tchr3A\n14-50\tchr3A\n"
+    )
+    assert (tmp_path / "arms.map").read_text(encoding="utf-8") == (
+        f"13-100\t100\n14-50\t{454103970 + 50}\n"
+    )
+
+    n_org = write_pvar_refchr_update_maps(
+        [str(un), str(mit)],
+        str(tmp_path / "org.chr"),
+        str(tmp_path / "org.map"),
+    )
+    assert n_org == 2
+    assert (tmp_path / "org.chr").read_text(encoding="utf-8") == "0-80\tchrUn\n43-12\tMit\n"
+    assert (tmp_path / "org.map").read_text(encoding="utf-8") == "0-80\t80\n43-12\t12\n"
+
+
 def test_write_ref_merge_update_maps_collapses_both_arms(tmp_path: Path):
     pvar = tmp_path / "A_test.plink2.pvar"
     pvar.write_text(

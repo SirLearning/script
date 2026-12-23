@@ -1,0 +1,2065 @@
+kind: workspace_module
+id: vmap4_20stats_genome
+title: Stats runs (successor of 18stats.genome)
+version: "1.0"
+path: /data/home/tusr1/01projects/vmap4/20stats.genome
+purpose: >
+  Successor stats module after 18stats.genome reached NN=99. Same science area
+  (genotype stats / assess / LD / MAC / popdep partials). Distinct from
+  20popstruct.genome. Numbered runs start at 01.
+default_job: test_plink
+publish_base: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/
+
+runs:
+  - folder: 72run_v1_1_exon_mac_burden_dist_all_samples
+    summary: >
+      Corrected v1_1_exon coding-mask MAC analysis using all samples in each arm
+      full pfile (A 5,470, B 5,470, D 5,270; Others excluded from these A/B/D
+      arms). Site MAC comes from PLINK2 --freq counts on the full pfiles
+      (OBS_CT is allele observations, so AN=OBS_CT; MAC=min(ALT_CTS, REF_CTS));
+      burden genotypes remain the WAP 1,993-sample common BED. LoF = coding_mask
+      plof_high; protein-altering = non-LoF coding_mask in {protein_altering,
+      mis_consensus, mis_severe}. Baseline full-sample site counts: LoF 272,946
+      with MAC 0 = 10,318 (3.78%), MAC >= 3 = 153,768 (56.34%), MAC >= 5 =
+      69,741 (25.55%), MAC >= 100 = 7,800 (2.86%); protein-altering 9,788,480
+      with MAC 0 = 257,976 (2.64%), MAC >= 3 = 7,460,153 (76.21%), MAC >= 5 =
+      5,193,027 (53.05%), MAC >= 100 = 431,861 (4.41%). Full-sample MAC 0 is
+      mostly monomorphic across the full panel. WAP burden baseline unchanged:
+      LoF 1,522,989 carrier cells / 2,467,565 dosage; protein-altering
+      44,627,677 / 157,444,431. At MAC >= 3, LoF lost 3.77% carriers / 2.38%
+      dosage and protein-altering 1.96% / 0.93%; at MAC >= 100, LoF 24.40% /
+      17.53% and protein-altering 42.20% / 21.43% (D 60.05% protein carriers).
+      Published 6 TSV + 4 PNG + 4 logs under the new
+      stats/v1_1_exon/mac_burden_dist_all_samples tree; validation 12/12; zero
+      PDF; 71run and earlier outputs untouched. No commit.
+    status: completed_exit0_2026-12-22
+    entry_nf: workflow/Genetics/subworkflows/tmp/v1_1_exon_mac_burden_full_dist.nf
+    job: test_plink
+    mod: v1_1_exon
+    validation: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_1_exon/mac_burden_dist_all_samples/info/v1_1_exon_mac_burden_full.validation.tsv
+    methods: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_1_exon/mac_burden_dist_all_samples/info/v1_1_exon_mac_burden_full.methods.tsv
+    scripts:
+      - src/python/genetics/genomics/variant/v1_1_exon_mac_burden_full.py
+      - src/python/genetics/genomics/variant/v1_1_exon_mac_burden.py
+      - tests/test_v1_1_exon_mac_burden_full.py
+      - workflow/Genetics/subworkflows/tmp/v1_1_exon_mac_burden_full_dist.nf
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/{A,B,D}_test.plink2.psam
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/{A,B,D}_test.plink2.pvar
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/{A,B,D}_test.plink2.pgen
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/analysis_input/{A,B,D}.analysis.bed
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/analysis_input/{A,B,D}.analysis.bim
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/analysis_input/{A,B,D}.analysis.fam
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/sample/assoc.common.keep
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/analysis_input/{A,B,D}.bed.audit.tsv
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_1_exon/info/{A,B,D}.variant_sets.tsv
+    outputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_1_exon/mac_burden_dist_all_samples/info/*.tsv
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_1_exon/mac_burden_dist_all_samples/plots/*.png
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_1_exon/mac_burden_dist_all_samples/logs/*.log
+    nf_cmd_ref: "doc/progress/2026-12-22.md — NF replay: v1_1_exon full-sample MAC burden filter"
+  - folder: 71run_v1_2_mapping
+    summary: >
+      Regenerated v1_2_mapping after correcting the MAF threshold from the
+      mistakenly used 0.1 to MAF >= 0.01 (MAC >= 5 unchanged). Same 5,036
+      corrected AABBDD hexaploids shared by A/B/D/Others as 70run; per-arm
+      PLINK2 --mac 5 --maf 0.01. 44 arms (chr000-chr043) processed; 43 arms
+      publish chrNNN.plink2 pfiles (chr043 has 0 of 194 sites passing and
+      publishes counts/log only). Published files overwrote the 70run dataset
+      in place. Totals: 2,309,360,213 input, 135,235,132 passing and
+      2,174,125,081 removed sites; passing by subgenome A 49,528,248,
+      B 65,026,183, D 19,724,045, Others 956,656; published size 94 GiB.
+      Execution trace 45/45 tasks COMPLETED exit 0; independent geno-counts
+      threshold checks on chr000/chr001/chr005/chr015 confirm all sites
+      MAC >= 5 and MAF >= 0.01.
+    job: test_plink
+    mod: v1_2_mapping
+    entry_nf: workflow/Genetics/subworkflows/tmp/v1_2_mapping.nf
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_2_mapping/
+    status: completed_2026-12-22
+    nf_cmd_ref: "doc/progress/2026-12-22.md — NF replay: v1_2_mapping MAF 0.01 regeneration"
+  - folder: 71run_v1_1_exon_mac_burden_dist
+    summary: >
+      SUPERSEDED for the MAC definition by
+      72run_v1_1_exon_mac_burden_dist_all_samples: this run computed MAC within
+      WAP 1,993 samples only; use 72run for the corrected full-sample MAC
+      analysis. The WAP burden baseline and threshold changes below remain a
+      valid prior WAP-MAC analysis. WAP 1,993-sample A/B/D v1_1_exon
+      coding-mask MAC filters and gene-level
+      burden genotype changes at every integer MAC >= 3 through 100. LoF =
+      coding_mask plof_high; protein-altering = non-LoF coding_mask in
+      {protein_altering, mis_consensus, mis_severe}; groups disjoint. BED A1=ALT
+      verified by the arm audits; variant_sets annotations were joined by ID
+      and reordered to BED order. Baseline unfiltered sites (threshold 0,
+      including MAC 0): LoF 272,946, protein-altering 9,788,480. Retained at
+      MAC >= 3: LoF 45,661 (16.73%), protein-altering 4,130,642 (42.20%); at
+      MAC >= 100: LoF 3,871 (1.42%), protein-altering 222,880 (2.28%).
+      Baseline per-gene x per-sample COUNT burden: LoF 1,522,989 carrier cells
+      and 2,467,565 total dosage; protein-altering 44,627,677 carrier cells
+      and 157,444,431 total dosage. At MAC >= 3, carrier cells lost / total
+      dosage lost: LoF 9.70% / 6.27%, protein-altering 6.39% / 3.15%; at
+      MAC >= 100: LoF 30.66% / 23.33%, protein-altering 45.22% / 26.12%.
+      Published 6 TSV + 4 PNG (MAC overview, MAC 0-100, site retention, burden
+      change) + 4 logs under the new stats/v1_1_exon/mac_burden_dist tree;
+      validation 12/12 passed; zero PDF outputs. No existing outputs, runs,
+      flows, dataset or 69run PDFs were modified; no commit.
+    status: completed_exit0_2026-12-22
+    entry_nf: workflow/Genetics/subworkflows/tmp/v1_1_exon_mac_burden_dist.nf
+    job: test_plink
+    mod: v1_1_exon
+    validation: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_1_exon/mac_burden_dist/info/v1_1_exon_mac_burden.validation.tsv
+    methods: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_1_exon/mac_burden_dist/info/v1_1_exon_mac_burden.methods.tsv
+    scripts:
+      - src/python/genetics/genomics/variant/v1_1_exon_mac_burden.py
+      - tests/test_v1_1_exon_mac_burden.py
+      - workflow/Genetics/subworkflows/tmp/v1_1_exon_mac_burden_dist.nf
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/analysis_input/{A,B,D}.analysis.bed
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/analysis_input/{A,B,D}.analysis.bim
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/analysis_input/{A,B,D}.analysis.fam
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/sample/assoc.common.keep
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/analysis_input/{A,B,D}.bed.audit.tsv
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_1_exon/info/{A,B,D}.variant_sets.tsv
+    outputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_1_exon/mac_burden_dist/info/*.tsv
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_1_exon/mac_burden_dist/plots/*.png
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_1_exon/mac_burden_dist/logs/*.log
+    nf_cmd_ref: "doc/progress/2026-12-22.md — NF replay: v1_1_exon WAP MAC burden filter"
+  - folder: 70run_v1_2_mapping
+    summary: >
+      SUPERSEDED by 71run_v1_2_mapping: the MAF >= 0.1 threshold recorded here
+      was an error; the published dataset was regenerated in place at
+      MAF >= 0.01. Corrected-hexaploid common-marker subset of v1_check_mac. Kept the
+      5,036 corrected AABBDD hexaploids shared by A/B/D/Others (the 13
+      corrected AABB excluded; tetraploid and strangulata samples excluded),
+      then recomputed per-arm PLINK2 MAC >= 5 and MAF >= 0.1 on those samples.
+      44 arms (chr000-chr043) processed; 43 publish chrNNN.plink2 pfiles
+      (chr043 has 0 of 194 sites passing and publishes counts/log only).
+      Totals: 2,309,360,213 input, 47,177,652 passing and 2,262,182,561
+      removed sites; published pfiles 42 GiB. Execution trace 45/45 tasks
+      COMPLETED exit 0; independent geno-counts threshold checks on
+      chr000/chr001/chr005/chr015 all sites have MAC >= 5 and MAF >= 0.1.
+    job: test_plink
+    mod: v1_2_mapping
+    entry_nf: workflow/Genetics/subworkflows/tmp/v1_2_mapping.nf
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_2_mapping/
+    status: superseded_2026-12-22
+    nf_cmd_ref: "doc/progress/2026-12-22.md — NF replay: v1_2_mapping from v1_check_mac"
+  - folder: 69run_v1_check_mac_dist
+    summary: >
+      Full-library chromosome-site-proportional sample of v1_check_mac and
+      three-class MAF/MAC plots. Hamilton largest-remainder allocation from the
+      45 counts TSV rows (44 non-empty pfiles; chr044 empty) to exactly
+      2,200,000 sites; chr043's 194-site quota rounds to target 0 and is
+      recorded as unallocated_zero_quota. PLINK2 --thin-count per chromosome
+      with fixed seed 20261222 + 1009 * chromosome_index, without replacement;
+      all retained source samples kept. 2,200,000 sampled rows; orientable
+      2,145,021; exclusions all_missing 36, MAC0 54,940, equal-frequency 3;
+      MAC1 134,907 and MAC2 257,757 retained; classes Het_only 1,055,546,
+      Mixed 1,023,199, Hom_only 66,276. 20 PNG + 20 editable vector PDF panels
+      and seven TSVs (allocation, per-chromosome, arm summary, bins,
+      exclusions, methods, validation), all 30 validation checks passed; exit
+      0. Independent same-seed chr036 rerun matched the main gcount md5
+      (56b067dc4cbf19d1829ff77a62f3f23a) and two chr043 seeds produced
+      disjoint 10-site samples. No existing source/flow/published output/68run
+      input or dataset was modified; nothing was deleted or committed.
+    status: completed_exit0_2026-12-22
+    entry_nf: workflow/Genetics/subworkflows/tmp/v1_check_mac_dist.nf
+    job: test_plink
+    mod: v1_check_mac_dist
+    report: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_check_mac_dist/info/v1_check_mac_dist.summary.tsv
+    validation: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_check_mac_dist/info/v1_check_mac_dist.validation.tsv
+    scripts:
+      - src/python/genetics/genomics/variant/v1_check_mac_dist.py
+      - tests/test_v1_check_mac_dist.py
+      - workflow/Genetics/subworkflows/tmp/v1_check_mac_dist.nf
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_check_mac/variant/chrNNN.counts.tsv
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_check_mac/chrNNN.plink2.pgen
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_check_mac/chrNNN.plink2.pvar
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_check_mac/chrNNN.plink2.psam
+    outputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_check_mac_dist/info/*.tsv
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_check_mac_dist/plots/v1_check_mac_dist.*.png
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_check_mac_dist/plots/v1_check_mac_dist.*.pdf
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_check_mac_dist/logs/*.log
+    nf_cmd_ref: "doc/progress/2026-12-22.md — NF replay: v1_check_mac_dist full run completion"
+  - folder: 68run_mac_st_timing
+    summary: >
+      Chr001-only read-only timing benchmark of the 67run MAC/ST pipeline on
+      four nested prefixes (100, 1,000, 10,000 and 100,000 sites) of one
+      PLINK2 --thin-count sample from the 81,715,698-variant chr001 pfile.
+      The fixed-seed sampling stage took 22.09 s, 4,714.5 MiB RSS and produced
+      100,000 IDs. Existing mac_st_core.site_test and mac_st_analyze.bh_adjust
+      were reused; N_NULL=999, n_power=0, alpha=0.01, full pfile 5,470 samples
+      and common AABBDD 5,036 samples, all valid AD retained, BH per panel.
+      Measured tier walls were 33.819, 75.864, 372.624 and 2,844.941 s; tier
+      peaks were 6,906.0, 6,933.0, 6,916.5 and 7,150.9 MiB; all exits 0. The
+      100k tier had 78,844 full and 67,069 common MAC>=3/testable sites,
+      2,445.24 s random tabix query with 605,889 MiB I/O, 141.90 s AD parse,
+      114.04 s 16-worker ST and 1.11 s BH/write. Site-linear 1.840bn
+      extrapolation (excluding fixed PLINK pfile scans) is 575.72 days, with
+      10.38 PiB query I/O and 73.2 TiB for both resident int32 arrays; this is
+      an extrapolation, not a whole-library measurement. Benchmark null seed
+      base is 20261222 (67run used 20261221), so p/q are not an exact R1
+      numeric reproduction. The pvar_gt_verify stage is PLINK2 pfile/gcount
+      verification; a full VCF GT cell cross-check was not repeated. Power and
+      batch were not measured. No existing input/source/67run output was
+      modified, nothing was deleted or committed.
+    status: timing_benchmark_complete_2026-12-22
+    report: 20stats.genome/68run_mac_st_timing/results/timing_summary.tsv
+    scripts:
+      - 20stats.genome/68run_mac_st_timing/bench_driver.py
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_check_mac/chr001.plink2.pgen
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_check_mac/chr001.plink2.pvar
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_check_mac/chr001.plink2.psam
+      - /data/home/tusr1/01projects/vmap4/04runScreens/final/VCF/chr001.vcf.gz
+      - /data/home/tusr1/01projects/vmap4/04runScreens/final/VCF/chr001.vcf.gz.tbi
+      - 22popstruct.genome/10run_admixture_v3/v3.sample.popstruct.meta.tsv
+    outputs:
+      - 20stats.genome/68run_mac_st_timing/bench_driver.py
+      - 20stats.genome/68run_mac_st_timing/results/timing_summary.tsv
+      - 20stats.genome/68run_mac_st_timing/results/extrapolation_1.84bn.json
+      - 20stats.genome/68run_mac_st_timing/results/fixed_sampling.json
+      - 20stats.genome/68run_mac_st_timing/results/context.json
+      - 20stats.genome/68run_mac_st_timing/results/run_complete.json
+      - 20stats.genome/68run_mac_st_timing/results/tier_100.json
+      - 20stats.genome/68run_mac_st_timing/results/tier_1000.json
+      - 20stats.genome/68run_mac_st_timing/results/tier_10000.json
+      - 20stats.genome/68run_mac_st_timing/results/tier_100000.json
+      - 20stats.genome/68run_mac_st_timing/results/tier_100_sites.tsv
+      - 20stats.genome/68run_mac_st_timing/results/tier_1000_sites.tsv
+      - 20stats.genome/68run_mac_st_timing/results/tier_10000_sites.tsv
+      - 20stats.genome/68run_mac_st_timing/results/tier_100000_sites.tsv
+      - 20stats.genome/68run_mac_st_timing/logs/bench_driver_r3.stdout
+      - 20stats.genome/68run_mac_st_timing/logs/bench_driver_r3.stderr
+      - 20stats.genome/68run_mac_st_timing/logs/01_pfile_thin_100k.time
+    limitations: >
+      The benchmark covers only chr001 and 100,000 sampled sites (0.00543% of
+      1.840bn); all tiers are nested and channel the same random-tabix random
+      I/O read amplification (the 100k query read about 95% of the 636G chr001
+      VCF). Other chromosomes, sequential whole-library scans, whole-library
+      pfile strategies and windowed whole-library ST were not measured. Host
+      load was 36-67 from unrelated jobs. CPU and peak values for PLINK2 and
+      bcftools stages, and the fixed sampling record, were backfilled from the
+      saved /usr/bin/time files after a parser omission; the data TSVs were
+      not changed.
+  - folder: 67run_mac_segregation_batch
+    summary: >
+      Chr001-only single-pfile segregation review increment (the wider
+      multi-chromosome/21-arm scope was replaced by the user).  PVAR full scan
+      matched all 90 selected keys; all 90 VCF/BED GT site checks had zero
+      discordant cells.  R1 now recounts each panel's MAC first and tests/BH
+      only MAC>=3: full keep 90 tested/0 removed, common AABBDD 74 tested/16
+      removed, with removed sites listed separately.  Common retained p<=0.01
+      and q<=0.05 counts are 38/43; null is ALT-rate homogeneity and power is a
+      carrier-concentrated scenario, not dosage power.  The R1 platform-proxy
+      batch fit used BAM RG PL (n=348, 4 levels) with study source as a
+      covariate, not a batch.  R2 reuses the 400-sample scan and newly scans
+      the remaining 3,308 single-BAM common AABBDD headers (all 3,708 covered,
+      0 failures): 378 samples have any PU, 333 have parsed PU run-lanes and
+      all are ABD; 60 are mixed-run; every exact shared run-lane-set group is
+      a singleton.  Primary single-run groups (mixed excluded, same
+      source/ploidy/platform) contain 218 samples in 91 groups; sensitivity
+      complete-run-set strata contain 235 in 99 groups, retaining 17 mixed
+      samples in their exact sets.  Run is nested in platform, so models are
+      within-platform; R4 de-duplication leaves 9 unique finite run tests and
+      still no q<=0.05 (new family min .232321 primary, .362479 sensitivity;
+      one raw p=.026229 primary).  Guardrail/tests pass 29/29 for the R1+R2 set;
+      VCF/TBI stats unchanged; BAM headers unchanged;
+      multi-BAM common (1,328) was not scanned.  No other arm, no PLINK rerun,
+      no VCF re-extraction, no site-test rerun, no source modification, and no
+      deletion/commit.  Final delta uses only the current 90/74 chr001 sites:
+      new re-counted-MAC bins contain 18/12/15/7/10/12 sites, with p<=.01
+      38 and q<=.05 43 overall; AD-missing is 28,444/372,664 cells (7.6326%)
+      and all AD-present cells are used, including GT non-carriers, with absent
+      AD excluded rather than zero-filled.  B=999 for null and power; BH m=74;
+      largest q<=.05 is .048186 and the next is .062227, with the borderline
+      site two null-exceedance counts from flipping.  R1 batch formula and
+      platform x source table (n=348) are retained.  The new within-ABD platform
+      fallback (n=2,281; platform proxy, not batch) uses 2,666 single-BAM ABD,
+      375 missing platform and 10 multi-SM exclusions; R2 actual run/lane
+      findings are unchanged.  R4 closeout corrects naming and denominators:
+      final primary is run-level; exact lane-combo groups (273, all singletons,
+      0 comparable) are audit-only; platform counts use distinct platform names;
+      ABD ILLUMINA sensitivity denominator is 16/0/0.  AD/GT missing is an exact
+      alias for all 5,036 sample rows and is removed from run/fallback BH;
+      fallback then has 5 unique tests with 3 q<=.05.  R1 power cutpoint is one
+      0.001 p-grid cell too high and the B=999 q boundary is approximate; neither
+      is a primary result.  PLINK cwd 58run and outputs confirmed under 67run.
+      Final tests pass 35/35; no source write, delete or commit.
+    status: reviewable_2026-12-21
+    report: 20stats.genome/67run_mac_segregation_batch/FINAL_R4_AUDIT_REPORT.md
+    scripts:
+      - scripts/mac_st_core.py
+      - scripts/mac_st_extract.py
+      - scripts/mac_st_analyze.py
+      - scripts/mac_st_batch.py
+      - scripts/mac_st_batch_scan_r2.py
+      - scripts/mac_st_batch_run_r2.py
+      - scripts/mac_st_guard.py
+      - scripts/mac_st_final_delta_r3.py
+      - scripts/mac_st_final_r4.py
+    tests:
+      - tests/test_mac_st_core.py
+      - tests/test_mac_st_guards.py
+      - tests/test_mac_st_batch_r2.py
+      - tests/test_mac_st_run_r2.py
+      - tests/test_mac_st_final_delta_r3.py
+      - tests/test_mac_st_final_r4.py
+    inputs:
+      - 20stats.genome/21run_mac_reliability/format_sites.tsv
+      - 20stats.genome/21run_mac_reliability/chr001.bed
+      - 20stats.genome/21run_mac_reliability/chr001.fam
+      - 20stats.genome/21run_mac_reliability/chr001.bim
+      - 22popstruct.genome/10run_admixture_v3/v3.sample.popstruct.meta.tsv
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_check_mac/chr001.plink2.pgen
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_check_mac/chr001.plink2.pvar
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_check_mac/chr001.plink2.psam
+      - /data/home/tusr1/01projects/vmap4/04runScreens/final/VCF/chr001.vcf.gz
+      - /data/home/tusr1/01projects/vmap4/04runScreens/final/VCF/chr001.vcf.gz.tbi
+      - /data/home/tusr1/01projects/vmap4/00data/05taxaBamMap/final.ALL.taxaBamMap.txt
+      - 22popstruct.genome/22run_v4_pca/info/A.pca.scores.tsv
+      - 22popstruct.genome/22run_v4_pca/info/D.pca.scores.tsv
+    outputs:
+      - 20stats.genome/67run_mac_segregation_batch/R1_REPORT.md
+      - 20stats.genome/67run_mac_segregation_batch/pilot_r1_final/chr001_sites_results_r1.tsv
+      - 20stats.genome/67run_mac_segregation_batch/pilot_r1_final/chr001_summary_r1.json
+      - 20stats.genome/67run_mac_segregation_batch/pilot_r1_final/chr001_sample_metrics_all90_r1.tsv
+      - 20stats.genome/67run_mac_segregation_batch/pilot_r1_final/chr001_sample_metrics_macge3_r1.tsv
+      - 20stats.genome/67run_mac_segregation_batch/pilot_r1_final/chr001_category_weights_r1.tsv
+      - 20stats.genome/67run_mac_segregation_batch/pilot_r1_final/chr001_common_removed_mac_lt3_r1.tsv
+      - 20stats.genome/67run_mac_segregation_batch/work/pfile_verify/chr001_pvar_90keys_r1_meta.json
+      - 20stats.genome/67run_mac_segregation_batch/work/pfile_verify/chr001_90_key_gt_checks_r1.tsv
+      - 20stats.genome/67run_mac_segregation_batch/work/pfile_verify/chr001_90_key_gt_summary_r1.json
+      - 20stats.genome/67run_mac_segregation_batch/batch_pilot/fit_platform_norm_r1/batch_pilot_summary.json
+      - 20stats.genome/67run_mac_segregation_batch/batch_pilot/fit_platform_norm_r1/batch_model_tests.tsv
+      - 20stats.genome/67run_mac_segregation_batch/batch_pilot/fit_platform_norm_r1/batch_metric_summary.tsv
+      - 20stats.genome/67run_mac_segregation_batch/logs/tests_r1_final.log
+      - 20stats.genome/67run_mac_segregation_batch/logs/vcf_stat_before.tsv
+      - 20stats.genome/67run_mac_segregation_batch/logs/vcf_stat_after.tsv
+      - 20stats.genome/67run_mac_segregation_batch/FINAL_DELTA_CHR001_REPORT.md
+      - 20stats.genome/67run_mac_segregation_batch/final_delta_r3/chr001_common_mac_bin_summary_r3.tsv
+      - 20stats.genome/67run_mac_segregation_batch/final_delta_r3/chr001_common_mac_bin_sites_r3.tsv
+      - 20stats.genome/67run_mac_segregation_batch/final_delta_r3/chr001_bh_boundary_summary_r3.json
+      - 20stats.genome/67run_mac_segregation_batch/final_delta_r3/chr001_bh_boundary_sites_r3.tsv
+      - 20stats.genome/67run_mac_segregation_batch/final_delta_r3/chr001_ad_definition_r3.json
+      - 20stats.genome/67run_mac_segregation_batch/final_delta_r3/r1_batch_platform_source_crosstab_r3.tsv
+      - 20stats.genome/67run_mac_segregation_batch/final_delta_r3/r1_batch_group_means_r3.tsv
+      - 20stats.genome/67run_mac_segregation_batch/final_delta_r3/full_scan_platform_source_crosstab_r3.tsv
+      - 20stats.genome/67run_mac_segregation_batch/final_delta_r3/within_abd_platform_fallback_summary_r3.json
+      - 20stats.genome/67run_mac_segregation_batch/final_delta_r3/within_abd_platform_fallback_tests.tsv
+      - 20stats.genome/67run_mac_segregation_batch/final_delta_r3/within_abd_platform_fallback_coefficients.tsv
+      - 20stats.genome/67run_mac_segregation_batch/final_delta_r3/within_abd_platform_fallback_group_means.tsv
+      - 20stats.genome/67run_mac_segregation_batch/final_delta_r3/within_abd_platform_source_crosstab_r3.tsv
+      - 20stats.genome/67run_mac_segregation_batch/final_delta_r3/final_delta_summary_r3.json
+      - 20stats.genome/67run_mac_segregation_batch/logs/final_delta_r3.stdout
+      - 20stats.genome/67run_mac_segregation_batch/logs/final_delta_r3.stderr
+      - 20stats.genome/67run_mac_segregation_batch/logs/tests_final_delta_r3_final2.log
+      - 20stats.genome/67run_mac_segregation_batch/RUNLANE_R2_REPORT.md
+      - 20stats.genome/67run_mac_segregation_batch/batch_pilot/scan_full_r2b/batch_availability_r2.json
+      - 20stats.genome/67run_mac_segregation_batch/batch_pilot/scan_full_r2b/sample_batch_map_r2.tsv
+      - 20stats.genome/67run_mac_segregation_batch/batch_pilot/scan_full_r2b/bam_rg_inventory_r2.tsv
+      - 20stats.genome/67run_mac_segregation_batch/batch_pilot/scan_full_r2b/sample_denominators_r2.tsv
+      - 20stats.genome/67run_mac_segregation_batch/batch_pilot/scan_full_r2b/comparable_run_groups_r2.tsv
+      - 20stats.genome/67run_mac_segregation_batch/batch_pilot/run_groups_r2b/run_group_analysis_summary_r2.json
+      - 20stats.genome/67run_mac_segregation_batch/batch_pilot/run_groups_r2b/run_group_denominators_r2.tsv
+      - 20stats.genome/67run_mac_segregation_batch/batch_pilot/run_groups_r2b/run_group_source_platform_denominators_r2.tsv
+      - 20stats.genome/67run_mac_segregation_batch/batch_pilot/run_groups_r2b/sample_run_groups_r2.tsv
+      - 20stats.genome/67run_mac_segregation_batch/batch_pilot/run_groups_r2b/primary_run_groups_r2.tsv
+      - 20stats.genome/67run_mac_segregation_batch/batch_pilot/run_groups_r2b/sensitivity_complete_run_groups_r2.tsv
+      - 20stats.genome/67run_mac_segregation_batch/batch_pilot/run_groups_r2b/exact_run_lane_groups_r2.tsv
+      - 20stats.genome/67run_mac_segregation_batch/batch_pilot/run_groups_r2b/primary_run_model_tests.tsv
+      - 20stats.genome/67run_mac_segregation_batch/batch_pilot/run_groups_r2b/sensitivity_complete_run_model_tests.tsv
+      - 20stats.genome/67run_mac_segregation_batch/batch_pilot/run_groups_r2b/primary_run_group_metric_summary.tsv
+      - 20stats.genome/67run_mac_segregation_batch/batch_pilot/run_groups_r2b/sensitivity_complete_run_group_metric_summary.tsv
+      - 20stats.genome/67run_mac_segregation_batch/logs/tests_r2_final.log
+      - 20stats.genome/67run_mac_segregation_batch/FINAL_R4_AUDIT_REPORT.md
+      - 20stats.genome/67run_mac_segregation_batch/final_r4c/r4_authoritative_audit.tsv
+      - 20stats.genome/67run_mac_segregation_batch/final_r4c/r4_group_platform_audit.tsv
+      - 20stats.genome/67run_mac_segregation_batch/final_r4c/r4_sensitivity_platform_denominators.tsv
+      - 20stats.genome/67run_mac_segregation_batch/final_r4c/r4_deprecated_fields.tsv
+      - 20stats.genome/67run_mac_segregation_batch/final_r4c/r4_run_model_tests_dedup.tsv
+      - 20stats.genome/67run_mac_segregation_batch/final_r4c/r4_run_model_bh_summary.tsv
+      - 20stats.genome/67run_mac_segregation_batch/final_r4c/r4_within_abd_platform_tests_dedup.tsv
+      - 20stats.genome/67run_mac_segregation_batch/final_r4c/r4_within_abd_platform_group_means_with_q.tsv
+      - 20stats.genome/67run_mac_segregation_batch/final_r4c/r4_duplicate_alias_audit.tsv
+      - 20stats.genome/67run_mac_segregation_batch/final_r4c/r4_r1_power_bh_notes.tsv
+      - 20stats.genome/67run_mac_segregation_batch/final_r4c/r4_mac_bin_summary.tsv
+      - 20stats.genome/67run_mac_segregation_batch/final_r4c/r4_provenance.tsv
+      - 20stats.genome/67run_mac_segregation_batch/logs/tests_final_r4_final.log
+  - folder: 21run_mac_reliability
+    summary: >
+      Stratified pre-MAC genotype, read-support, and mapping-risk proxy study;
+      21 selected arms with discovery and held-out homoeologous groups. Same-source
+      FORMAT is not independent truth. Research-only report and decision config.
+    status: completed_2026-12-19
+
+  - folder: 58run_mac_null
+    summary: >
+      Follow-up 21run analysis: fixed-k random-pairing H distribution and
+      all-heterozygote probability, parity constraints, inbreeding-F sensitivity,
+      10 Mb arm-internal block bootstrap, and arm/call-rate standardized external
+      technical proxies for MAC 1 versus 2-4 and 5-10. A read-only AD-depth
+      supplement restricts held-out fixed first carriers to valid heterozygotes and
+      examines total AD depth, the truncated-binomial minor-read reference, and
+      depth/subgenome-standardized minorAD<=1 differences. Reads the 21run 105k GT
+      frame, 2,520 equal-frequency FORMAT subset, and carrier/site tables; no 21run
+      or VCF writes. The R1 revision adds strict frame/FORMAT validation, the
+      complete 47-file input manifest, the explicit H <= 2N-k support bound, and the
+      reused held-out caveat; prior results are retained. The R2 AD-depth revision
+      marks the eight B/D constant-bootstrap rows as degenerate_constant and leaves
+      their intervals missing instead of reporting a zero-width interval.
+    script: scripts/mac_null_analysis.py
+    tests: tests/test_mac_null_analysis.py
+    supplement_script: scripts/mac_null_ad_depth.py
+    supplement_tests: tests/test_mac_null_ad_depth.py
+    revision_script: scripts/mac_null_r1_review.py
+    revision_tests: tests/test_mac_null_r1_review.py
+    ad_ci_revision_script: scripts/mac_null_ad_ci_r2.py
+    inputs:
+      - 20stats.genome/21run_mac_reliability/site_frame_final_v2.tsv
+      - 20stats.genome/21run_mac_reliability/format_sites.tsv
+      - 20stats.genome/21run_mac_reliability/paramask_annotations.tsv
+      - 20stats.genome/21run_mac_reliability/mq_frame_v2
+      - 20stats.genome/21run_mac_reliability/format_all
+      - 20stats.genome/21run_mac_reliability/analysis_supplement/pair_and_gt_rules.tsv
+    outputs:
+      - 20stats.genome/58run_mac_null/results/mac_genotype_summary.tsv
+      - 20stats.genome/58run_mac_null/results/mac_h_distribution.tsv
+      - 20stats.genome/58run_mac_null/results/mac_inbreeding_sensitivity.tsv
+      - 20stats.genome/58run_mac_null/results/mac_technical_standardized.tsv
+      - 20stats.genome/58run_mac_null/REPORT.md
+      - 20stats.genome/58run_mac_null/revision_r1/REPORT.md
+      - 20stats.genome/58run_mac_null/revision_r1/results/mac_r1_input_manifest.tsv
+      - 20stats.genome/58run_mac_null/revision_r1/results/mac_r1_validation_diagnostics.tsv
+      - 20stats.genome/58run_mac_null/revision_r1/results/mac_r1_exclusion_diagnostics.tsv
+      - 20stats.genome/58run_mac_null/revision_r1/results/mac_r1_consistency.tsv
+      - 20stats.genome/58run_mac_null/revision_r1/results/mac_r1_summary_selected.tsv
+      - 20stats.genome/58run_mac_null/revision_r1/results/mac_r1_technical_selected.tsv
+      - 20stats.genome/58run_mac_null/supplement_ad_depth/REPORT.md
+      - 20stats.genome/58run_mac_null/revision_r2/REPORT.md
+      - 20stats.genome/58run_mac_null/revision_r2/results/mac_ad_standardized_r2.tsv
+      - 20stats.genome/58run_mac_null/revision_r2/results/mac_ad_ci_degenerate_increment.tsv
+      - 20stats.genome/58run_mac_null/revision_r2/results/mac_ad_r2_consistency.tsv
+      - 20stats.genome/58run_mac_null/supplement_ad_depth/results/mac_ad_standardized.tsv
+      - 20stats.genome/58run_mac_null/supplement_ad_depth/results/mac_ad_truncated_binomial.tsv
+      - 20stats.genome/58run_mac_null/supplement_ad_depth/results/mac_ad_depth_summary.tsv
+      - 20stats.genome/58run_mac_null/supplement_ad_depth/figures/mac_ad_truncated_binomial.png
+    status: reviewable_2026-12-20
+
+  - folder: 20run_v1_mac_recount
+    summary: Streaming genotype recount and singleton analysis for v1_check_mac.
+    nf_cmd_ref: "doc/progress/2026-12-19.md — NF replay: v1 MAC recount"
+    status: completed_2026-12-19
+
+  - folder: 19run_v1_check_mac
+    summary: >
+      Pre-MAC ACGT SNP panel extracted from main_v1 on the corrected v1 sample
+      sets within the frozen PopDep keep80 intervals. Per-arm PGEN files,
+      sample lists and counts, including counts for empty arms.
+    job: test_plink
+    mod: v1_check_mac
+    entry_nf: workflow/Genetics/subworkflows/tmp/v1_check_mac.nf
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_check_mac/
+    nf_cmd_ref: "doc/progress/2026-12-15.md — NF replay: v1_check_mac from main_v1"
+
+  - folder: 18run_main_v1_mac_pilot
+    summary: >
+      Stratified main_v1 block sample and MAC threshold diagnostics on the
+      v1_filtered keep lists. Run-local exploratory outputs only.
+    job: test_plink
+    mod: main_v1
+    script: 20stats.genome/18run_main_v1_mac_pilot/sample_v2.py
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/main_v1
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_filtered/sample
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_popdep/keep80
+    nf_cmd_ref: "doc/progress/2026-12-15.md — NF replay: main_v1 MAC pilot"
+
+
+
+
+
+  - folder: 01run_test_v2_te_enrichment
+    summary: >
+      Overlap of test_v2 sites dropped by the excess-het filter (P < 1e-6 at
+      F 0.2, 0.4, 0.6, 0.8, 0.9) with the IWGSC v1.0 CLARI-TE GFF. Tables stay
+      in this run folder. Geno-counts are read from
+      test_plink/process/test_v2/variant. The TE GFF is
+      00data/03ref/annotation/iwgsc_v1.0/iwgsc_refseqv1.0_TransposableElements_2017Mar13.gff3.
+    job: test_plink
+    mod: test_v2
+    script: 20stats.genome/01run_test_v2_te_enrichment/te_enrichment.py
+    outputs:
+      - 20stats.genome/01run_test_v2_te_enrichment/test_v2.te_enrichment.p1e-6.tsv
+      - 20stats.genome/01run_test_v2_te_enrichment/test_v2.te_class_enrichment.p1e-6.tsv
+    status: completed_2026-12-08
+  - folder: 02run_test_v2_intact_te
+    summary: >
+      Same test_v2 excess-het drops as 01run, overlapped only with CLARI-TE
+      copies marked status=complete (repeat_region and nested_repeat). Solo-LTR
+      rows are excluded. A second mask keeps complete copies whose compo family
+      has at least two complete copies. Tables stay in this run folder.
+    job: test_plink
+    mod: test_v2
+    script: 20stats.genome/02run_test_v2_intact_te/intact_te_enrichment.py
+    outputs:
+      - 20stats.genome/02run_test_v2_intact_te/test_v2.intact_te_enrichment.p1e-6.tsv
+      - 20stats.genome/02run_test_v2_intact_te/test_v2.intact_te_class_enrichment.p1e-6.tsv
+      - 20stats.genome/02run_test_v2_intact_te/test_v2.intact_vs_all_te.p1e-6.tsv
+    status: completed_2026-12-08
+  - folder: 03run_test_v2_intact_te_profile
+    summary: >
+      Metaplot of test_v2 excess-het drops along intact CLARI-TE copies.
+      X is 2 kb upstream, the scaled body, and 2 kb downstream, strand-oriented.
+      One line per F in 0.2, 0.4, 0.6, 0.8, 0.9 at P < 1e-6.
+    entry_nf: workflow/Genetics/subworkflows/tmp/te_intact_drop_profile.nf
+    job: test_plink
+    mod: test_v2
+    screen: teprof
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_v2/
+    outputs:
+      - test_plink/stats/test_v2/plots/test_v2.intact_te.meta_drop.p1e-6.png
+      - test_plink/stats/test_v2/info/test_v2.intact_te.meta_drop.p1e-6.tsv
+    nf_cmd_ref: "doc/progress/2026-12-08.md — NF replay: intact TE drop profile"
+    status: completed_2026-12-08
+  - folder: 04run_test_v2_breachr_cnv
+    summary: >
+      Overlap of test_v2 sites dropped by the excess-het filter (P < 1e-6 at
+      F 0.2, 0.4, 0.6, 0.8, 0.9) with breachr focal CNV. Focal means deletion
+      or duplication on 1 Mb bins from the cohort segment table; aneuploidy
+      and inter-homoeologue calls are excluded. Recurrence cuts are 1, 10, 83,
+      and 414 samples. Tables stay in this run folder.
+    job: test_plink
+    mod: test_v2
+    script: 20stats.genome/04run_test_v2_breachr_cnv/breachr_cnv_enrichment.py
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/aneuploidy_check/info/breachr_cohort/breachr_segments_all.tsv
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_v2/variant
+    outputs:
+      - 20stats.genome/04run_test_v2_breachr_cnv/breachr_cnv_bin_counts.tsv
+      - 20stats.genome/04run_test_v2_breachr_cnv/test_v2.breachr_cnv_enrichment.p1e-6.tsv
+    status: completed_2026-12-08
+  - folder: 05run_test_v2_te_meta_panels
+    summary: >
+      Metaplots of test_v2 excess-het drops along CLARI-TE copies. One figure
+      uses every repeat_region, nested_repeat, and repeat_fragment at P < 1e-6
+      with one line per F in 0.2, 0.4, 0.6, 0.8, 0.9. Two figures fix F at 0.95
+      and draw one line per P in 1e-12, 1e-10, 1e-8, 1e-6, 1e-3, 0.1, for the
+      intact subset and for every copy. Geometry matches 03run (2 kb flanks,
+      scaled body).
+    entry_nf: workflow/Genetics/subworkflows/tmp/te_drop_profile_panels.nf
+    job: test_plink
+    mod: test_v2
+    screen: teall
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_v2/
+    outputs:
+      - test_plink/stats/test_v2/plots/test_v2.all_te.meta_drop.p1e-6.png
+      - test_plink/stats/test_v2/info/test_v2.all_te.meta_drop.p1e-6.tsv
+      - test_plink/stats/test_v2/plots/test_v2.intact_te.meta_drop.f0.95.png
+      - test_plink/stats/test_v2/info/test_v2.intact_te.meta_drop.f0.95.tsv
+      - test_plink/stats/test_v2/plots/test_v2.all_te.meta_drop.f0.95.png
+      - test_plink/stats/test_v2/info/test_v2.all_te.meta_drop.f0.95.tsv
+    nf_cmd_ref: "doc/progress/2026-12-08.md — NF replay: TE meta drop panels"
+    status: completed_2026-12-08
+  - folder: 06run_test_v2_ltr_cnv
+    summary: >
+      Metaplot of test_v2 excess-het drops (P < 1e-6 at F 0.2, 0.4, 0.6, 0.8,
+      0.9) across the two LTRs of LTR retrotransposons. The folder slug predates
+      the final scope; this run is LTR only, no CNV. The CLARI-TE GFF gives one
+      repeat_region per element, so the terminal direct repeat of each complete
+      RLG/RLC element is detected from the genome sequence (lag scan, identity
+      >= 0.70, LTR 80-3000 bp). 199,005 of 438,006 elements keep a detected
+      LTR pair. Profile blocks are 2 kb upstream, 5' LTR, internal, 3' LTR,
+      2 kb downstream; LTRs and internal region are scaled, flanks in bp.
+    entry_nf: workflow/Genetics/subworkflows/tmp/ltr_element_drop_profile.nf
+    library: src/python/genetics/genomics/variant/ltr_element_profile.py
+    job: test_plink
+    mod: test_v2
+    screen: ltrprof
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_v2/
+    outputs:
+      - test_plink/stats/test_v2/plots/test_v2.ltr_element.meta_drop.p1e-6.png
+      - test_plink/stats/test_v2/info/test_v2.ltr_element.meta_drop.p1e-6.tsv
+      - test_plink/stats/test_v2/info/test_v2.ltr_element.meta_drop.p1e-6.regions.tsv
+    nf_cmd_ref: "doc/progress/2026-12-09.md — NF replay: LTR element drop profile"
+    status: completed_2026-12-09
+  - folder: 07run_test_v2_drop_curves
+    summary: >
+      Pipeline run of the two test_v2 drop-share curves that were previously
+      ad-hoc in 18stats.genome/93run and 94run: percent of tested sites dropped
+      versus F (0-0.99 at P < 1e-6) and versus P (1e-1 to 1e-12 at F 0.95), per
+      subgenome plus a pooled All column. Source is the published
+      {A,B,D,Others}.info.gcount. Replaces the ad-hoc tables with identical
+      values (max abs difference 0.0).
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: test_v2_drop_curves
+    library: src/python/genetics/genomics/variant/mac_het_excess.py
+    job: test_plink
+    mod: test_v2
+    screen: dropc
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_v2/
+    outputs:
+      - test_plink/stats/test_v2/plots/test_v2.f_drop_curve.png
+      - test_plink/stats/test_v2/info/test_v2.f_drop_curve.tsv
+      - test_plink/stats/test_v2/plots/test_v2.p_drop_curve.f0.95.png
+      - test_plink/stats/test_v2/info/test_v2.p_drop_curve.f0.95.tsv
+    nf_cmd_ref: "doc/progress/2026-12-09.md — NF replay: test_v2 drop curves"
+    status: completed_2026-12-09
+  - folder: 08run_test_v2_te_meta_panels_maf
+    summary: >
+      Same three TE metaplots as 05run (all TEs at P < 1e-6 with one line per
+      F; intact and all TEs at F = 0.95 with one line per P), restricted to
+      sites whose within-subgenome MAF is above 0.002. Outputs carry the
+      .maf0.002 suffix so the unfiltered figures stay in place. 710,453 of
+      2,000,000 sites pass the filter.
+    entry_nf: workflow/Genetics/subworkflows/tmp/te_drop_profile_panels.nf
+    library: src/python/genetics/genomics/variant/te_drop_profile.py
+    job: test_plink
+    mod: test_v2
+    screen: temaf
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_v2/
+    outputs:
+      - test_plink/stats/test_v2/plots/test_v2.all_te.meta_drop.p1e-6.maf0.002.png
+      - test_plink/stats/test_v2/info/test_v2.all_te.meta_drop.p1e-6.maf0.002.tsv
+      - test_plink/stats/test_v2/plots/test_v2.intact_te.meta_drop.f0.95.maf0.002.png
+      - test_plink/stats/test_v2/info/test_v2.intact_te.meta_drop.f0.95.maf0.002.tsv
+      - test_plink/stats/test_v2/plots/test_v2.all_te.meta_drop.f0.95.maf0.002.png
+      - test_plink/stats/test_v2/info/test_v2.all_te.meta_drop.f0.95.maf0.002.tsv
+    nf_cmd_ref: "doc/progress/2026-12-09.md — NF replay: TE meta drop panels at MAF 0.002"
+    status: completed_2026-12-09
+  - folder: 09run_test_v2_intact_te_maf0.02
+    summary: >
+      The intact-TE multi-F metaplot (same as 03run, P < 1e-6, F 0.2-0.9)
+      restricted to sites with within-subgenome MAF above 0.02. Output carries
+      the .maf0.02 suffix. 175,766 of 2,000,000 sites pass.
+    entry_nf: workflow/Genetics/subworkflows/tmp/te_intact_drop_profile.nf
+    library: src/python/genetics/genomics/variant/te_drop_profile.py
+    job: test_plink
+    mod: test_v2
+    screen: teint02
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_v2/
+    outputs:
+      - test_plink/stats/test_v2/plots/test_v2.intact_te.meta_drop.p1e-6.maf0.02.png
+      - test_plink/stats/test_v2/info/test_v2.intact_te.meta_drop.p1e-6.maf0.02.tsv
+    nf_cmd_ref: "doc/progress/2026-12-09.md — NF replay: intact TE panel at MAF 0.02"
+    status: completed_2026-12-09
+  - folder: 09run_test_v3_maf_miss_scatter
+    summary: >
+      Smoke/verification folder for the new per-subgenome variant MAF-vs-F_MISS
+      scatter module (genetics.genomics.variant.maf_miss_scatter), run directly
+      on the published test_v3 {A,B,D,Others}.info.{afreq,vmiss}. The production
+      publish came from resuming 18stats.genome/99run_test_v3; this folder only
+      holds local smoke images/tables.
+    job: test_plink
+    mod: test_v3
+    library: src/python/genetics/genomics/variant/maf_miss_scatter.py
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_v3/variant
+    nf_cmd_ref: "doc/progress/2026-12-09.md — NF replay: test_v3 MAF vs missing scatter"
+    status: completed_2026-12-09
+  - folder: 10run_test_v2_ltr_maf0.02
+    summary: >
+      The LTR-element metaplot (same as 06run, P < 1e-6, F 0.2-0.9, 199,005
+      detected LTR pairs) restricted to sites with within-subgenome MAF above
+      0.02. Output carries the .maf0.02 suffix. 175,766 of 2,000,000 sites pass.
+    entry_nf: workflow/Genetics/subworkflows/tmp/ltr_element_drop_profile.nf
+    library: src/python/genetics/genomics/variant/ltr_element_profile.py
+    job: test_plink
+    mod: test_v2
+    screen: ltr02
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_v2/
+    outputs:
+      - test_plink/stats/test_v2/plots/test_v2.ltr_element.meta_drop.p1e-6.maf0.02.png
+      - test_plink/stats/test_v2/info/test_v2.ltr_element.meta_drop.p1e-6.maf0.02.tsv
+      - test_plink/stats/test_v2/info/test_v2.ltr_element.meta_drop.p1e-6.maf0.02.regions.tsv
+    nf_cmd_ref: "doc/progress/2026-12-09.md — NF replay: LTR element panel at MAF 0.02"
+    status: completed_2026-12-09
+  - folder: 10run_test_v3_covmiss
+    summary: >
+      Smoke/verification folder for the new sample coverage-vs-missing QC
+      (genetics.genomics.sample.cov.coverage_vs_missing_scatter) run directly on
+      test_v3 A.info.smiss. The production publish came from resuming
+      18stats.genome/99run_test_v3; local files are the smoke prefix only.
+    job: test_plink
+    mod: test_v3
+    library: src/python/genetics/genomics/sample/cov.py
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_v3/sample
+      - /data/home/tusr1/01projects/vmap4/00data/05taxaBamMap/final.ALL.taxaBamMap.txt
+    nf_cmd_ref: "doc/progress/2026-12-09.md — NF replay: test_v3 sample coverage vs missing"
+    status: completed_2026-12-09
+
+  - folder: 11run_test_v3_covmiss_study
+    summary: >
+      Smoke/verification folder for study-coloured coverage-vs-missing
+      (genetics.germplasm.sample.study_anno + coverage_vs_missing_scatter
+      study_json) run directly on test_v3 A.info.smiss. Production publish came
+      from resuming 18stats.genome/99run_test_v3; local files use smoke_/legendcheck_
+      prefixes.
+    job: test_plink
+    mod: test_v3
+    library: src/python/genetics/genomics/sample/cov.py
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_v3/sample
+      - /data/home/tusr1/01projects/vmap4/00data/05taxaBamMap/final.ALL.taxaBamMap.txt
+      - /data/home/tusr1/01projects/vmap4/00data/07germplasm/anno_merged_layer2_germplasm.json
+    nn_note: >
+      NN=11 is shared with 11run_test_v2_te_context (parallel session). Distinct
+      slugs, both kept; this one holds only smoke figures.
+    outputs:
+      - 20stats.genome/11run_test_v3_covmiss_study/ploidy_override_check.tsv
+    nf_cmd_ref: "doc/progress/2026-12-10.md — NF replay: test_v3 coverage vs missing by study"
+    status: completed_2026-12-10
+
+  - folder: 17run_v4_wap_mac_estimate
+    summary: >
+      How many v4_filtered sites stay polymorphic inside the WAP sub-panel.
+      Per chromosome: plink2 --keep wap.keep --freq counts, MAC =
+      min(ALT_CTS, OBS_CT - ALT_CTS). WAP is population == "WAP" from the layer-2
+      germplasm table (1,723 samples on A/B/chrUn, 1,715 on D). 1,048,313,775 of
+      1,235,272,116 sites keep MAC >= 1 (84.87 %); A 83.85 %, B 83.70 %,
+      D 88.31 %, Others 81.52 %. Adding VMap3+WAP and WAP_SHW raises it by
+      1.6-2.3 pp. Tables stay in the run folder (estimate, not a released dataset).
+    job: test_plink
+    mod: v4_filtered
+    script: 20stats.genome/17run_v4_wap_mac_estimate/summarise_wap_mac.py
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v4_filtered
+      - /data/home/tusr1/01projects/vmap4/00data/07germplasm/anno_merged_layer2_germplasm.json
+    outputs:
+      - 20stats.genome/17run_v4_wap_mac_estimate/wap_mac_by_chr.tsv
+      - 20stats.genome/17run_v4_wap_mac_estimate/wap_mac_by_subgenome.tsv
+      - 20stats.genome/17run_v4_wap_mac_estimate/wap_mac.th.tsv
+    nf_cmd_ref: "doc/progress/2026-12-13.md — NF replay: WAP sub-panel MAC scan on v4_filtered"
+    status: completed_2026-12-13
+
+  - folder: 16run_release_v4_filter
+    summary: >
+      v4 rerun with the corrected AA samples dropped from every panel
+      (--release_v4_drop_ploidies AA) and a MAC >= 1 floor, i.e. sites that turn
+      monomorphic after the sample removal are dropped. Panels A 5,470 / B 5,470 /
+      D 5,270 / Others 5,704. Sites 1,241,313,921 -> 1,235,272,116 (6,041,805
+      dropped, 0.4867 %): 1,470,594 by F_MISS < 0.5 and 4,571,211 by the MAC
+      floor. Published as mod v4b_filtered because the sandbox refused to delete
+      the old v4_filtered tree.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: release_v4_filter
+    library: src/python/genetics/genomics/variant/panel_filter_stats.py
+    job: test_plink
+    mod: v4b_filtered
+    screen: v4b
+    params:
+      release_v4_source_mod: v3_refchr
+      release_v4_max_missing: 0.5
+      release_v4_min_mac: 1
+      release_v4_drop_ploidies: AA
+      release_v4_make_bed: false
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v3_refchr
+      - /data/home/tusr1/01projects/vmap4/00data/07germplasm/anno_merged_layer2_germplasm.json
+    outputs:
+      - test_plink/process/v4b_filtered/{chr1A..chr7D,chrUn}.plink2.*
+      - test_plink/process/v4b_filtered/sample/{A,B,D,Others}.v4_ploidy_absent.info.tsv
+      - test_plink/stats/v4b_filtered/info/v4b_filtered.v4_filter.by_chr.tsv
+      - test_plink/stats/v4b_filtered/info/v4b_filtered.v4_filter.by_subgenome.tsv
+    pending_rename: >
+      Old process/v4_filtered and stats/v4_filtered still exist (the deletion was
+      blocked by a sandbox hook). Once they are removed, v4b_filtered is the
+      v4_filtered definition; only the file prefixes carry the b.
+    nf_cmd_ref: "doc/progress/2026-12-10.md — NF replay: v4 rerun with AA dropped everywhere and MAC >= 1"
+    status: completed_2026-12-10
+
+  - folder: 15run_v4_filter_recount
+    summary: >
+      Repairs the v4_filtered counts without rerunning plink2: n_sites_before is
+      taken from the source arm n_het sums and n_sites_pass is recounted from the
+      published pvars (12 header lines, so wc -l alone overcounts by 11 per
+      chromosome). Result 1,241,313,921 -> 1,239,842,227 (1,471,694 removed,
+      0.1186 %). Rewrites process/v4_filtered/variant/*.counts.tsv and
+      stats/v4_filtered/{info,plots,logs}.
+    entry_nf: workflow/Genetics/subworkflows/tmp/v4_filter_recount.nf
+    library: src/python/genetics/genomics/variant/panel_filter_stats.py
+    job: test_plink
+    mod: v4_filtered
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v4_filtered
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v3_refchr
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v3_filtered/variant
+    nf_cmd_ref: "doc/progress/2026-12-10.md — NF replay: v4_filtered counts recount"
+    status: completed_2026-12-10
+
+  - folder: 14run_release_v4_filter
+    summary: >
+      v4_filtered: v3_refchr with the ploidy-absent samples removed per sub-genome
+      (13 AABBDD->AABB out of D, 5 AABB->AA out of B, read from the layer-2
+      germplasm ploidy_classified) and sites with F_MISS < 0.5 dropped. pgen/pvar
+      only, no bed. 1,241,313,921 -> 1,239,842,227 sites (0.1186 % removed);
+      A/B/D/Others sample panels 5,475/5,470/5,270/5,709. 548 GB published, plus a
+      duplicate in the work dir until it is cleaned. The first run's counts were
+      11 sites per chromosome too high (pvar header lines); 15run_v4_filter_recount
+      rewrote them from the published pfiles.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: release_v4_filter
+    library: src/python/genetics/genomics/variant/panel_filter_stats.py
+    job: test_plink
+    mod: v4_filtered
+    screen: v4filter
+    params:
+      release_v4_source_mod: v3_refchr
+      release_v4_max_missing: 0.5
+      release_v4_make_bed: false
+      release_v4_threads: 8
+      release_v4_max_forks: 4
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v3_refchr
+      - /data/home/tusr1/01projects/vmap4/00data/07germplasm/anno_merged_layer2_germplasm.json
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/meta_data/sample_group.txt
+    outputs:
+      - test_plink/stats/v4_filtered/info/v4_filtered.v4_filter.by_chr.tsv
+      - test_plink/stats/v4_filtered/info/v4_filtered.v4_filter.by_subgenome.tsv
+      - test_plink/stats/v4_filtered/info/v4_filtered.v4_filter.removed_samples.tsv
+      - test_plink/stats/v4_filtered/plots/v4_filtered.v4_filter.by_subgenome.png
+    nn_note: >
+      NN=14 chosen because 13run is the locked/aborted smoke attempt (stale session
+      lock, one Mit + one chr6D run) left in place rather than deleted.
+    nf_cmd_ref: "doc/progress/2026-12-10.md — NF replay: v4_filtered from v3_refchr"
+    status: completed_2026-12-10
+
+  - folder: 12run_test_v3_variant_miss
+    summary: >
+      Smoke/verification folder for the per-site missing-rate distribution
+      (genetics.genomics.variant.miss.ana_variant_missing) run directly on
+      test_v3 A.info.vmiss. Production publish came from resuming
+      18stats.genome/99run_test_v3; local files use the smoke_ prefix.
+    job: test_plink
+    mod: test_v3
+    library: src/python/genetics/genomics/variant/miss.py
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_v3/variant
+    nf_cmd_ref: "doc/progress/2026-12-10.md — NF replay: test_v3 per-site missing-rate distribution"
+    status: completed_2026-12-10
+    also_covers: >
+      variant_missing_ploidy_clean (per-site F_MISS after removing AA from B and
+      AABB from D, overlaid against all samples, plus the F_MISS > 0.6 counts);
+      published from the same 18stats.genome/99run_test_v3 resume.
+  - folder: 11run_test_v2_te_context
+    summary: >
+      TE context of test_v2 excess-het drops. Measures genome TE coverage
+      (86.2%), how much of each intact copy's 2 kb flank is itself in a TE
+      (median 0.9995 per side, 70.8% of copies with at least one flank at
+      >= 90%), the dropped rate inside TE versus outside TE per F, the dropped
+      rate by distance to the nearest TE, and the intact-TE profile with flank
+      assignments limited to TE-free sites.
+    entry_nf: workflow/Genetics/subworkflows/tmp/te_context_check.nf
+    library: src/python/genetics/genomics/variant/te_context_enrichment.py
+    job: test_plink
+    mod: test_v2
+    screen: tecontext
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_v2/
+    outputs:
+      - test_plink/stats/test_v2/info/test_v2.te_context.p1e-6.genome_te_coverage.tsv
+      - test_plink/stats/test_v2/info/test_v2.te_context.p1e-6.flank_te_overlap_summary.tsv
+      - test_plink/stats/test_v2/info/test_v2.te_context.p1e-6.te_vs_non_te.tsv
+      - test_plink/stats/test_v2/info/test_v2.te_context.p1e-6.te_distance_bins.tsv
+      - test_plink/stats/test_v2/info/test_v2.te_context.p1e-6.regions_compare.tsv
+      - test_plink/stats/test_v2/plots/test_v2.te_context.p1e-6.clean_flanks.png
+    nf_cmd_ref: "doc/progress/2026-12-09.md — NF replay: TE context check"
+    status: completed_2026-12-09
+  - folder: 12run_test_v2_triad_identity
+    summary: >
+      Same test_v2 excess-het drops binned by homoeolog CDS identity. The three
+      members of each of the 17,849 mapped triads are aligned with MAFFT on the
+      longest CDS transcript per gene, and the triad is binned by pid_min (the
+      weakest of the AB / AD / BD pairwise identities). Each bin is compared
+      with other HC genes and with intergenic space at MAC-matched odds, plus an
+      exon vs non-exon split inside the bin and a Cochran-Armitage trend across
+      bins. Tables and figures stay in this run folder.
+    job: test_plink
+    mod: test_v2
+    script: 20stats.genome/12run_test_v2_triad_identity/triad_identity_enrichment.py
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_v2/variant
+      - /data/public_data/wheat/00_genome/reference/annotation/gene/v1.1/wheat_v1.1_Lulab.gff3
+      - /data/public_data/wheat/00_genome/reference/annotation/gene/download/iwgsc_refseqv1.1_genes_2017July06/IWGSC_v1.1_HC_20170706_cds.fasta
+      - 20stats.genome/14run_test_v2_homoeolog_triad/test_v2.triad_groups.v1.1.tsv
+    outputs:
+      - 20stats.genome/12run_test_v2_triad_identity/test_v2.triad_cds_identity.tsv
+      - 20stats.genome/12run_test_v2_triad_identity/test_v2.triad_identity_drop.p1e-6.tsv
+      - 20stats.genome/12run_test_v2_triad_identity/test_v2.triad_identity_exon.p1e-6.tsv
+      - 20stats.genome/12run_test_v2_triad_identity/test_v2.triad_identity_trend.p1e-6.tsv
+    nn_note: >
+      Created 2026-12-09 19:52 as NN=08; renumbered to 12 on user request the same
+      evening because a parallel session also took 08
+      (08run_test_v2_te_meta_panels_maf). Scripts and this registry carry the 12
+      prefix.
+    nf_cmd_ref: "doc/progress/2026-12-09.md — NF replay: homoeolog CDS identity and drop rate"
+    status: completed_2026-12-09
+  - folder: 13run_test_v2_triad_allele_match
+    summary: >
+      Direct allele-level test of subgenome mis-mapping. For every tested test_v2
+      site inside a homoeolog-triad CDS, compare the ALT allele with the base of
+      the other two copies at the same MAFFT alignment column. A site is a
+      homoeolog match when ALT equals a differing homoeolog base and differs from
+      its own reference base. Dropped (P < 1e-6 at F) and retained sites are
+      compared per subgenome and F, MAC-stratified. Needs a strand-aware
+      genomic -> CDS index from the GFF CDS rows; 5,744 of 17,849 triads hold a
+      tested CDS site. Tables and figures stay in this run folder.
+    job: test_plink
+    mod: test_v2
+    script: 20stats.genome/13run_test_v2_triad_allele_match/triad_allele_match.py
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_v2/variant
+      - /data/public_data/wheat/00_genome/reference/annotation/gene/v1.1/wheat_v1.1_Lulab.gff3
+      - /data/public_data/wheat/00_genome/reference/annotation/gene/download/iwgsc_refseqv1.1_genes_2017July06/IWGSC_v1.1_HC_20170706_cds.fasta
+      - 20stats.genome/14run_test_v2_homoeolog_triad/test_v2.triad_groups.v1.1.tsv
+      - 20stats.genome/12run_test_v2_triad_identity/test_v2.triad_cds_identity.tsv
+    outputs:
+      - 20stats.genome/13run_test_v2_triad_allele_match/test_v2.triad_allele_match.sites.tsv
+      - 20stats.genome/13run_test_v2_triad_allele_match/test_v2.triad_allele_match.summary.tsv
+    nf_cmd_ref: "doc/progress/2026-12-09.md — NF replay: homoeolog-base allele match"
+    status: completed_2026-12-09
+  - folder: 14run_test_v2_homoeolog_triad
+    summary: >
+      Overlap of the same test_v2 excess-het drops with the IWGSC v1.1
+      homoeolog triads, to test whether the drops come from A/B/D subgenome
+      mis-mapping. Triad set is the Ramirez 2018 expVIP release
+      (HC-only 1:1:1 groups, all three members), mapped v1.0 -> v1.1 through
+      the Lulab GFF previous_id: 17,849 triads, 53,547 genes. Region classes
+      are triad gene vs other HC gene vs intergenic, plus triad exon vs other
+      exon vs non-exon, with MAC-stratified Mantel-Haenszel odds ratios.
+      Tables and figures stay in this run folder.
+    job: test_plink
+    mod: test_v2
+    script: 20stats.genome/14run_test_v2_homoeolog_triad/triad_enrichment.py
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_v2/variant
+      - /data/public_data/wheat/00_genome/reference/annotation/gene/v1.1/wheat_v1.1_Lulab.gff3
+      - /data/home/tusr1/01projects/vmap4/00data/12cs_tpm/ramirez2018_refseq1/wheat.homeolog_groups.release.full_set.csv.gz
+    outputs:
+      - 20stats.genome/14run_test_v2_homoeolog_triad/test_v2.triad_enrichment.p1e-6.tsv
+      - 20stats.genome/14run_test_v2_homoeolog_triad/test_v2.triad_mac_strata.p1e-6.tsv
+      - 20stats.genome/14run_test_v2_homoeolog_triad/test_v2.triad_exon_contrast.p1e-6.tsv
+      - 20stats.genome/14run_test_v2_homoeolog_triad/test_v2.triad_category_rates.p1e-6.tsv
+      - 20stats.genome/14run_test_v2_homoeolog_triad/test_v2.triad_gene_drop_rate.f0.6.tsv
+      - 20stats.genome/14run_test_v2_homoeolog_triad/test_v2.triad_groups.v1.1.tsv
+    nn_note: >
+      Created 2026-12-09 19:45 as NN=07; renumbered to 11 on user request, then to
+      14 the same evening when a third session took 11 (11run_test_v2_te_context).
+      07run_test_v2_drop_curves took 07 in parallel. Scripts, the 12run identity
+      driver and this registry carry the 14 prefix.
+    nf_cmd_ref: "doc/progress/2026-12-09.md — NF replay: homoeolog triad enrichment"
+    status: completed_2026-12-09
+
+  - folder: 15run_test_v2_triad_drop_publish
+    summary: >
+      Publish step for the three homoeolog-triad excess-het analyses. Reads the
+      finished tables from 14run (region enrichment), 12run (CDS identity) and
+      13run (allele match), renames them to the <mod>.<topic> stats convention and
+      publishes through publishDir to stats/test_v2/{plots,info}. No statistic is
+      recomputed; no site set is re-read.
+    entry_nf: workflow/Genetics/subworkflows/tmp/triad_drop_publish.nf
+    library: src/python/genetics/genomics/variant/triad_drop.py
+    job: test_plink
+    mod: test_v2
+    params: {prefix_region: test_v2.triad_region, prefix_identity: test_v2.triad_identity, prefix_allele: test_v2.triad_allele_match}
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_v2/
+    outputs:
+      - test_plink/stats/test_v2/info/test_v2.triad_region.p1e-6.tsv
+      - test_plink/stats/test_v2/info/test_v2.triad_identity.p1e-6.tsv
+      - test_plink/stats/test_v2/info/test_v2.triad_allele_match.tsv
+      - test_plink/stats/test_v2/info/test_v2.triad_allele_match.sites.tsv
+      - test_plink/stats/test_v2/plots/test_v2.triad_region.drop_rate.f0.6.png
+      - test_plink/stats/test_v2/plots/test_v2.triad_identity.mh_odds_ci.f0.6.png
+      - test_plink/stats/test_v2/plots/test_v2.triad_allele_match.mh_odds.png
+    nf_cmd_ref: "doc/progress/2026-12-10.md — NF replay: publish triad drop results"
+    status: completed_2026-12-10
+
+  - folder: 22run_v1_1_exon
+    summary: All-sample exon extraction from v1_check_mac, including chromosome 0.
+    entry_nf: workflow/Genetics/subworkflows/tmp/v1_1_exon_extract.nf
+    job: test_plink
+    mod: v1_1_exon
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/
+    nf_cmd_ref: "doc/progress/2026-12-19.md — NF replay: v1_1_exon extraction startup attempt"
+    status: completed_2026-12-19
+
+  - folder: 23run_v1_1_exon_refchr
+    summary: Merge extracted exon arms and recode to reference chromosome coordinates with site and sample verification.
+    entry_nf: workflow/Genetics/subworkflows/tmp/v1_1_exon_refchr.nf
+    job: test_plink
+    mod: v1_1_exon
+    status: completed_2026-12-19
+
+  - folder: 24run_v1_1_exon_concordance
+    summary: Representative source-to-extract hardcall concordance on chr000, chr001, and chr005.
+    entry_nf: workflow/Genetics/subworkflows/tmp/v1_1_exon_concordance.nf
+    job: test_plink
+    mod: v1_1_exon
+    status: completed_2026-12-19
+
+  - folder: 25run_v1_1_exon_vep
+    summary: Full VEP annotation of the extracted v1_1_exon pfiles; original chrUn annotation requires correction.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    job: test_plink
+    mod: v1_1_exon
+    status: completed_2026-12-19
+
+  - folder: 26run_v1_1_exon_skat_setup
+    summary: Isolated SKAT and BEDMatrix R library for gene-level analysis.
+    job: test_plink
+    mod: v1_1_exon
+    status: setup_completed_2026-12-19
+
+  - folder: 27run_v1_1_exon_cohorts
+    summary: Merged-sample cohort reconciliation and v2 WAP quantitative phenotype preparation.
+    entry_nf: workflow/Genetics/subworkflows/tmp/v1_1_exon_cohorts.nf
+    job: test_plink
+    mod: v1_1_exon
+    status: completed_2026-12-19
+
+  - folder: 28run_v1_1_exon_wap_freq
+    summary: WAP-specific allele frequencies for v1_1_exon.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    job: test_plink
+    mod: v1_1_exon
+    status: completed_2026-12-19
+
+  - folder: 29run_v1_1_exon_pca
+    summary: Shared A-derived WAP principal components for common genotype samples.
+    entry_nf: workflow/Genetics/subworkflows/tmp/v1_1_exon_pca.nf
+    job: test_plink
+    mod: v1_1_exon
+    status: completed_2026-12-19
+
+  - folder: 30run_v1_1_exon_wgs_freq
+    summary: WGS-core-specific allele frequencies for v1_1_exon.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    job: test_plink
+    mod: v1_1_exon
+    status: completed_2026-12-19
+
+  - folder: 31run_v1_1_exon_chrun_vep
+    summary: Failed chrUn annotation diagnostic using incompatible legacy samtools; no corrected output published.
+    entry_nf: workflow/Genetics/subworkflows/tmp/v1_1_exon_chrUn_vep.nf
+    job: test_plink
+    mod: v1_1_exon
+    status: failed_2026-12-19
+
+  - folder: 32run_v1_1_exon_reference_audit
+    summary: Read-only FASTA and reference-reader diagnostic with local symlink and index.
+    status: completed_2026-12-19
+
+  - folder: 33run_v1_1_exon_chrun_vep_fixed
+    summary: chrUn VEP diagnostic using a verified local FASTA alias and modern samtools.
+    entry_nf: workflow/Genetics/subworkflows/tmp/v1_1_exon_chrUn_vep.nf
+    job: test_plink
+    mod: v1_1_exon
+    status: completed_2026-12-19
+
+  - folder: 34run_v1_1_exon_bed
+    summary: Common-WAP packed genotype export with allele and hardcall concordance checks.
+    entry_nf: workflow/Genetics/subworkflows/tmp/v1_1_exon_bed.nf
+    job: test_plink
+    mod: v1_1_exon
+    status: completed_2026-12-19
+
+  - {folder: 35run_v1_1_exon_chrun_bed, summary: Verified supplemental chrUn BED export., status: completed_2026-12-19}
+  - {folder: 36run_v1_1_exon_chrun_sets, summary: Supplemental corrected chrUn coding and rare variant sets., status: completed_2026-12-19}
+  - {folder: 37run_v1_1_exon_bed_reader, summary: Independent chrUn BEDMatrix A1 dosage check., status: completed_2026-12-19}
+  - {folder: 38run_v1_1_exon_chrun_pilot, summary: Twenty-gene quantitative burden and SKAT pilot., status: completed_2026-12-19}
+  - {folder: 39run_v1_1_exon_bed_reader_abd, summary: A/B/D BEDMatrix dosage and allele checks., status: completed_2026-12-19}
+  - {folder: 40run_v1_1_exon_chrun_pilot_liu, summary: Twenty-gene pilot with explicit modified-Liu fallback., status: completed_2026-12-19}
+  - {folder: 41run_v1_1_exon_bed_flip_check, summary: Targeted A/B/D minor-allele flip checks., status: completed_2026-12-19}
+  - {folder: 42run_v1_1_exon_chrun_flip, summary: Targeted chrUn minor-allele flip check., status: completed_2026-12-19}
+  - {folder: 43run_v1_1_exon_liu_direct, summary: Direct SKAT Liu fallback comparison for a real gene and trait., status: completed_2026-12-19}
+  - {folder: 44run_v1_1_exon_chrun_full, summary: Full supplemental chrUn burden and SKAT across v2 WAP traits., status: completed_2026-12-19}
+  - {folder: 45run_v1_1_exon_chrun_validate, summary: Independent chrUn gene-mask-trait coverage and status validation., status: completed_2026-12-19}
+  - {folder: 46run_v1_1_exon_vep_qc, summary: Primary VEP coverage and reference allele validation., status: completed_2026-12-19}
+  - {folder: 47run_v1_1_exon_abd_sets, summary: Primary A/B/D coding masks and rare variant sets; 9 tasks succeeded., status: completed_2026-12-19}
+  - {folder: 48run_v1_1_exon_chrun_receipt, summary: Supplemental chrUn validation and pinned receipt., status: completed_2026-12-19}
+  - {folder: 49run_v1_1_exon_chrun_plots, summary: Supplemental plots rendered but nested publication patterns missed outputs; corrected in run 51., status: publication_incomplete_2026-12-19}
+  - {folder: 50run_v1_1_exon_abd_pilot, summary: Primary D full-metadata pilot and resource measurement., status: completed_2026-12-19}
+  - {folder: 51run_v1_1_exon_chrun_plots_publish, summary: Corrected supplemental plot publication; 168 PNG files and info table., status: completed_2026-12-19}
+  - {folder: 52run_v1_1_exon_abd_full, summary: Primary A/B/D burden and SKAT production; 72 of 72 shards succeeded., status: completed_2026-12-19}
+  - {folder: 53run_v1_1_exon_abd_validate, summary: Three primary validation tasks passed after production and input checks., status: completed_2026-12-19}
+  - {folder: 54run_v1_1_exon_abd_pool, summary: Pooled A/B/D summaries and top associations after validation., status: completed_2026-12-19}
+  - {folder: 55run_v1_1_exon_abd_plots, summary: Validated pooled A/B/D QQ and Manhattan plots; 168 PNG files., status: completed_2026-12-19}
+  - {folder: 56run_v1_1_exon_abd_report, summary: Primary English report and plot index after pooled statistics and plot verification., status: completed_2026-12-19}
+
+  - folder: 57run_v1_1_exon_abd_grm
+    summary: >
+      Genome-wide LD-pruned common-SNP GCTA/PLINK2 GRM for the 1,993 v2 WAP
+      samples, built from the v4 A/B/D common beds with WAP MAF/missingness and
+      LD filters. The earlier launch 20261220T123300635447449 failed at build;
+      the corrected launch 20261220T132922243638149 completed 2/2 tasks;
+      41,462 final markers. The published 148/148 check table uses the authoritative
+      arm-ID mapping from infra.wheat.ref_v1 exactly as v1_1_exon_refchr.nf
+      (for example 2-82978 = chr1A:471386983), including prior-52 exact-mask
+      overlap checks.
+    job: test_plink
+    mod: v1_1_exon
+    entry_nf: workflow/Genetics/subworkflows/tmp/v1_1_exon_grm.nf
+    launch_script: 20stats.genome/57run_v1_1_exon_abd_grm/launch_screen.sh
+    run_script: 20stats.genome/57run_v1_1_exon_abd_grm/run_command.sh
+    input_hash_manifest: 20stats.genome/57run_v1_1_exon_abd_grm/inputs.sha256
+    tests:
+      - tests/test_grm.py
+    inputs:
+      - /data/home/tusr1/01projects/vmap4/22popstruct.genome/19run_v4_admixture/beds
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/analysis_input
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_1_exon/info
+      - /data/home/tusr1/01projects/vmap4/20stats.genome/46run_v1_1_exon_vep_qc/N_codon_rows.tsv
+    outputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/grm
+      - /data/home/tusr1/01projects/vmap4/20stats.genome/57run_v1_1_exon_abd_grm/postqc/authoritative_v1
+    logs:
+      - /data/home/tusr1/01projects/vmap4/20stats.genome/57run_v1_1_exon_abd_grm/logs/launch_20261220T132922243638149
+    nf_cmd_ref: "doc/progress/2026-12-20.md — NF replay: 57run GRM production (attempt 2)"
+    status: completed_2026-12-20
+
+  - folder: 59run_v1_1_exon_abd_lmm
+    summary: >
+      Production LMM gene-test run for the 21 v2 WAP mean traits and the 52run
+      A/B/D rare-variant masks. Launch 20261220T150552902908135 completed all 73
+      LMM tasks (null plus 72 shards) and published 72 result and 72 audit TSVs.
+      R6 matched-finite verification against 52 covered all 84 families and
+      2,962,113 rows; the LMM stage is final. The HTML inflation report is owned
+      separately by H in 60run. The 59 manager's quoted-null k_sha256 handling
+      remains a blocker for that separate HTML step. Launcher deviation recorded:
+      the 15:10:08 screen used system /usr/bin/screen rather than the
+      wrapper-required conda-run screen. No 59 rerun or overwrite was performed.
+    job: test_plink
+    mod: v1_1_exon
+    entry_nf: workflow/Genetics/subworkflows/tmp/v1_1_exon_abd_lmm.nf
+    h_report_nf: workflow/Genetics/subworkflows/tmp/v1_1_exon_lmm_inflation_report.nf
+    manager_script: 20stats.genome/59run_v1_1_exon_abd_lmm/run_lmm_with_report.sh
+    launch_script: 20stats.genome/59run_v1_1_exon_abd_lmm/launch_screen.sh
+    resource_config: 20stats.genome/59run_v1_1_exon_abd_lmm/lmm_72.config
+    prepared_sha256: 20stats.genome/59run_v1_1_exon_abd_lmm/prepared.sha256
+    input_hash_manifest: 20stats.genome/52run_v1_1_exon_abd_full/inputs.before.sha256
+    h_report_sha256: 376afcc4f139f3a904f870744c75a01a37e9e8738e4a40c3d17cfe8796525dee
+    h_report_code_sha256: 537b0ba3e816eabf24ac12580f94c4b497cde96016a0f9b0dbdd6038588e41b3
+    tests:
+      - tests/r/test_gene_association.R
+      - tests/r/test_lmm_association.R
+      - tests/r/test_lmm_bed_analysis.R
+      - tests/r/test_pool_gene_shards.R
+      - tests/r/test_validate_gene_shards.R
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/grm/wap.grm.matrix.tsv
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/grm/wap.grm.sha256
+    outputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/analysis_results/lmm_abd_production
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_1_exon/info/lmm_abd_production
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/analysis_results/abd.lmm.inflation.production
+    logs:
+      - /data/home/tusr1/01projects/vmap4/20stats.genome/59run_v1_1_exon_abd_lmm/logs/launch_20261220T150552902908135
+    launch_id: 20261220T150552902908135
+    lmm_status: completed_73_tasks_2026-12-20
+    lmm_verification: "73/73 COMPLETED exit 0; 72 results and 72 audits; 21 traits; 2,962,113 result rows"
+    lmm_result_row_statuses: "ok=2706487; skat_liu_fallback=251604; no_polymorphic_variants=4022"
+    lmm_null_status: "21 traits; converged TRUE=21; boundary FALSE=21"
+    lmm_null_sha256: c034070e95a889674a132d9a9da5c1bf868efa45fe0df9205c2ea1b0b0b067cb
+    lmm_null_rds_sha256: e073889dba91eba99b68613487b72e23edda2b9a20b6466e6b29e150a9aaee88
+    nextflow_environment: "conda run; Nextflow 25.04.6; session crazy_watson; revision e2a492bae4"
+    screen_executable: "/usr/bin/screen (system)"
+    screen_deviation: "wrapper required /data/home/tusr1/miniconda3/envs/run/bin/screen"
+    h_report_status: html_owned_by_H_60run
+    h_report_owner: H executor (60run)
+    h_report_blocker: "original 59 manager null k_sha256 quote check; H owns HTML-only recovery"
+    r6_status: verified_2026-12-20
+    r6_families: 84
+    r6_matched_rows: 2962113
+    r6_ref: "doc/progress/2026-12-20.md — SUPP — R6 59run numerical verification and final status"
+    nf_cmd_ref: "doc/progress/2026-12-20.md — LMM 59run launch and null hash validation failure"
+    status: completed_2026-12-20
+
+  - folder: 60run_v1_1_exon_abd_lmm_report
+    summary: >
+      HTML-only recovery of the v1_1_exon WAP gene-test inflation report,
+      launched after the 59run LMM stage completed. New run-folder helpers use
+      quote-aware null TSV validation, reverify prior-52, K and H sources, and
+      check 72 result/audit pairs plus 73/73 zero exits before running the H
+      report workflow. Published report HTML, summary TSV, log and a verified
+      151-input manifest; the self-contained HTML passed the local DOM-mock
+      smoke. The 59 LMM files were not modified; the 59 manager's quoted-null
+      hash check remains the recorded reason for this separate recovery.
+    job: test_plink
+    mod: v1_1_exon
+    h_report_nf: workflow/Genetics/subworkflows/tmp/v1_1_exon_lmm_inflation_report.nf
+    h_report_sha256: 376afcc4f139f3a904f870744c75a01a37e9e8738e4a40c3d17cfe8796525dee
+    h_report_code_sha256: 537b0ba3e816eabf24ac12580f94c4b497cde96016a0f9b0dbdd6038588e41b3
+    launch_script: 20stats.genome/60run_v1_1_exon_abd_lmm_report/launch_report_screen.sh
+    manager_script: 20stats.genome/60run_v1_1_exon_abd_lmm_report/run_report_only.sh
+    preflight_script: 20stats.genome/60run_v1_1_exon_abd_lmm_report/report_preflight.sh
+    validation_scripts:
+      - 20stats.genome/60run_v1_1_exon_abd_lmm_report/check_null_hashes.py
+      - 20stats.genome/60run_v1_1_exon_abd_lmm_report/verify_lmm_completion.py
+    prepared_sha256: 20stats.genome/60run_v1_1_exon_abd_lmm_report/prepared.sha256
+    prepared_manifest_sha256: 7446ae7af0a92999d1862978066caf27a893ccfa20da6cab377e0826e01782e0
+    prior_52_manifest: 20stats.genome/52run_v1_1_exon_abd_full/inputs.before.sha256
+    lmm_manifest: 20stats.genome/59run_v1_1_exon_abd_lmm/prepared.sha256
+    upstream_run: 59run_v1_1_exon_abd_lmm
+    upstream_note: "59 LMM stage final and read-only; not modified by 60run"
+    tests:
+      - tests/test_v1_1_exon_lmm_inflation_report.py
+      - tests/check_v1_1_exon_lmm_inflation_report.cjs
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/analysis_results/shards
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/analysis_results/lmm_abd_production
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/analysis_results/pooled/abd.pooled.summary.tsv
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_1_exon/info/lmm_abd_production/abd.lmm.null.tsv
+    outputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/analysis_results/abd.lmm.inflation.production
+    logs:
+      - /data/home/tusr1/01projects/vmap4/20stats.genome/60run_v1_1_exon_abd_lmm_report/logs/launch_20261220T153838989253595
+    launch_id: 20261220T153838989253595
+    screen_session: 60run_report
+    nextflow_environment: "conda run; Nextflow 25.04.6; session boring_poincare; revision 09f7e17b1a"
+    report_status: completed_1_of_1_task_2026-12-20
+    report_manifest_inputs: 151
+    report_manifest_sha256: 94cddaf59644856e8b4620963c154a1c6dd0be077f43e591c50a7362c7664ca9
+    report_html_sha256: a89fa622591770fe38513ac7e208f1a4052fb6aca57201269ab4eaa10d09b265
+    report_summary_sha256: 5967a419518cd8558c5b582087fba765cec9a4fb636b0fb4d5d45d0ac428b5c2
+    report_log_sha256: a99b079a1580fc7cb7e0ba7820ea2c862435b8b949a4af6213e1e0b39e408821
+    report_families: 84
+    report_baseline_rows: 2962113
+    report_lmm_rows: 2962113
+    report_paired_tests: 5916182
+    report_before_only: 0
+    report_after_only: 0
+    report_lambda: "burden median 1.0888 -> 0.9636; SKAT median 1.0553 -> 0.9317"
+    browser_mock: "SMOKE OK via tests/check_v1_1_exon_lmm_inflation_report.cjs; no browser binary"
+    nf_cmd_ref: "doc/progress/2026-12-20.md — 60run HTML-only inflation report recovery"
+    status: completed_2026-12-20
+  - folder: 61run_wap_atlas_ld
+    summary: >
+      WAP Atlas LD extraction and R/r2 matrix-preparation run. The LD extraction
+      and engine teams own the extraction and matrix code; QA owns only the
+      registry/progress record and integration browser tests. At this checkpoint
+      the run folder and input inventory were verified and the extraction code
+      milestone passes focused checks, but processing is pending: no production
+      extraction, matrix computation, benchmark, density build, or publish write
+      was launched. No production will start until notified.
+    job: test_plink
+    mod: v1_1_exon
+    owner: "WAP Atlas LD extraction and engine teams"
+    qa_scope: "registry, progress log, tests/check_wap_atlas_browser*"
+    status: processing_pending_no_production_launched
+    created_at: "2026-12-20 18:28:46 +08:00"
+    prior_highest_run: 60run_v1_1_exon_abd_lmm_report
+    next_free_number_before_creation: 61
+    branch: main
+    head_commit: e0ae33c3f1d2b511ba32a127212df07a0d316604
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_check_mac
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon/sample/assoc.common.keep
+    input_inventory: 20stats.genome/61run_wap_atlas_ld/inventory/INPUT_INVENTORY.md
+    input_inventory_sha256: a588414645d91f16fef2f642bcf602088571eefeb8326ec47bb190268c02f9c5
+    input_arms: 20stats.genome/61run_wap_atlas_ld/inventory/input_arms.tsv
+    input_arms_sha256: bd8e46711fc1800d8cdaa143bc7dbe297eebe508e7eb4103e52a86869a04a2d1
+    input_summary:
+      arms: 42
+      source_chromosomes: chr001..chr042
+      files: 126
+      bytes: 805965609497
+      keep_samples: 1993
+      keep_file_bytes: 15527
+      keep_sha256: 287c455a8f85016cca7133c4b81110e929725446b9d53bb9cc623210acf7957a
+      n_snp_keep80_total: 2291863591
+      input_arms_data_rows: 42
+    baseline_git_status: 20stats.genome/61run_wap_atlas_ld/inventory/git_status_baseline.txt
+    baseline_git_status_sha256: 37943326a7e1fcda5e2a0a30bc9c6b335ba7eacb11015232cc8473efd444c3b8
+    baseline_status_note: "805 porcelain lines at QA start; pre-existing and other-team work is not QA-owned"
+    code_milestone_checks: 20stats.genome/61run_wap_atlas_ld/inventory/code_milestone_checks.txt
+    code_milestone_checks_sha256: 26a634b3857dccfb335dee3316f7b4c1a12a49cb93176155091b98b14fbb8482
+    bed_handoff: 20stats.genome/61run_wap_atlas_ld/inventory/BED_HANDOFF.md
+    bed_handoff_sha256: d0c905448760fab89094d827674a7be0b8ddf8e82f16e040f9c01e249c9c0d7e
+    extraction_code:
+      - scripts/wap_atlas_ld_extract.py
+      - tests/test_wap_atlas_ld_extract.py
+    engine_code:
+      - scripts/atlas_r2.cpp
+      - tests/test_atlas_r2.py
+    code_checks: "after BED handoff update: pytest 6 passed; ruff exit 0; CLI help exit 0"
+    production_launched: false
+    outputs: []
+    publish_status: not_started
+    qa_trial_milestone_20261220_1954:
+      latest_trial_dir: 20stats.genome/61run_wap_atlas_ld/pilot_chr6D_1M_2M_v8
+      preflight_file: 20stats.genome/61run_wap_atlas_ld/pilot_chr6D_1M_2M_v8/preflight.txt
+      preflight_time: "2026-12-20 19:50 +08:00"
+      launch_dir_present: false
+      trial_ld_outputs: 0
+      note: "At 19:54 the only .ld files under 61run were under engine_benchmark/; no pilot .ld outputs were present."
+    qa_ld_benchmark_milestone_20261220:
+      benchmark_dir: 20stats.genome/61run_wap_atlas_ld/engine_benchmark
+      audit_readme: 20stats.genome/61run_wap_atlas_ld/engine_benchmark/audit/README.txt
+      numerical_comparison: 20stats.genome/61run_wap_atlas_ld/engine_benchmark/audit/numerical_comparison.tsv
+      compared_pairs: 18573
+      high_p90_pairs: 14535
+      median_p50_pairs: 3003
+      low_p10_pairs: 1035
+      code_mismatches: 0
+      missing_engine: 0
+      missing_plink2: 0
+      max_abs_byte_error_from_plink2_r2: 0.001968457
+      final_ld_pending_run: 64run_wap_atlas_release
+      note: "Recorded from audit/README.txt; QA did not rerun PLINK2 or the engine."
+    qa_pilot_v13_success_20261220:
+      pilot_dir: 20stats.genome/61run_wap_atlas_ld/pilot_chr6D_1M_2M_v13
+      region: "chr6D:1000000-2000000"
+      pilot_exit: 0
+      exit_file: 20stats.genome/61run_wap_atlas_ld/pilot_chr6D_1M_2M_v13/pilot.exit
+      exit_time: "2026-12-20 20:15:07 +08:00"
+      stage: 20stats.genome/61run_wap_atlas_ld/pilot_chr6D_1M_2M_v13/stage
+      output_count: 6
+      output_files:
+        - {name: chr6D.0.ld, bytes: 2680770}
+        - {name: chr6D.1000.ld, bytes: 22414}
+        - {name: chr6D.5000.ld, bytes: 6732}
+        - {name: chr6D.50000.ld, bytes: 324}
+        - {name: chr6D.100000.ld, bytes: 156}
+        - {name: chr6D.density.tsv, bytes: 11661}
+      log: 20stats.genome/61run_wap_atlas_ld/pilot_chr6D_1M_2M_v13/pilot.nf.log
+      note: "Pilot success recorded from pilot.exit=0 and the six stage/data outputs; still no production or final LD. QA did not launch or modify 61run."
+    qa_pilot_v6resume_1_bed_only_validation_20261220:
+      pilot_dir: 20stats.genome/61run_wap_atlas_ld/pilot_chr6D_1M_2M_v6resume_1
+      region: "chr6D:1000000-2000000"
+      validation_kind: bed_only
+      pilot_exit: 0
+      exit_time: "2026-12-20 20:31:40 +08:00"
+      stage: 20stats.genome/61run_wap_atlas_ld/pilot_chr6D_1M_2M_v6resume_1/stage
+      stage_bfile:
+        bed: 269538845
+        bim: 18370792
+        fam: 37445
+      pgen_pvar_psam_present: false
+      publish: 20stats.genome/61run_wap_atlas_ld/pilot_chr6D_1M_2M_v6resume_1/publish
+      publish_file_count: 6
+      log: 20stats.genome/61run_wap_atlas_ld/pilot_chr6D_1M_2M_v6resume_1/pilot.nf.log
+      log_sha256: c72ac01d9f47a6798f66d20ee3d6206b911d30e7fc0e73b56f04668a1985d9a1
+      note: "New bounded pilot (v6 resume) exited 0 with BED/BIM/FAM-only PLINK/log staging and six LD/density publish files; log states PLINK/log staging only and publish LD/density only. QA did not launch Nextflow."
+
+  - folder: 62run_wap_atlas_burden
+    summary: >-
+      Full burden publication and verification. The full matrix build and 52run
+      audit completed successfully; QA records the owner inventory facts and
+      did not rerun the verification scripts here.
+    job: test_plink
+    mod: v1_1_exon
+    owner: "WAP Atlas burden team"
+    qa_scope: "registry, progress log, browser QA evidence"
+    status: completed_2026-12-20
+    pilot_verification: 20stats.genome/62run_wap_atlas_burden/inventory/PILOT_VERIFICATION.txt
+    pilot_verification_json: 20stats.genome/62run_wap_atlas_burden/inventory/pilot_verification.json
+    pilot_comparisons: 317898
+    pilot_missing: 0
+    pilot_extra: 0
+    full_verification: 20stats.genome/62run_wap_atlas_burden/inventory/FULL_VERIFICATION.txt
+    full_verification_json: 20stats.genome/62run_wap_atlas_burden/inventory/full_verification.json
+    full_launch_started: "2026-12-20 19:26:07 +08:00"
+    full_launch_completed: "2026-12-20 19:32:03 +08:00"
+    full_files: 252
+    full_bc_matrices: 126
+    full_genes_tsv: 126
+    full_matrix_value_bytes: 28035681
+    full_trait_gene_comparisons: 2962113
+    full_mismatches: 0
+    full_publish_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_1_exon/atlas/full/data
+    full_publish_completed: true
+
+  - folder: 63run_wap_atlas_data
+    summary: >-
+      Closed after the 63run dual HTML production (launch 23:33:51; Nextflow
+      exit 0 at 23:38:44). The published light and full pages carry the
+      Architecture-only clone catalogue: 60 unique IDs, 43 GFF-matched, 17
+      unmatched. Inputs were the 64 release (105 .ld + 21 density) and 62run
+      252 burden files; the launch used a 19-entry prepared.sha256 manifest.
+      V4 both-click/hover QA passed on the V4 preview pages; the published
+      pages were checked for existence and Architecture-only clone payload.
+      The earlier 21:32 WAP_Atlas_v2 closure and its no-more-tests/no-launches
+      history are retained in previous_closure and final_verified_deliverable.
+    job: test_plink
+    mod: v1_1_exon
+    owner: "WAP Atlas data/UI teams; QA owns registry/progress and browser QA"
+    qa_scope: "registry, progress log, fresh browser QA, screenshots"
+    status: closed_dual_html_production_exit0_20261220_2338
+    previous_closure:
+      closed_at: "2026-12-20 21:32 +08:00"
+      status: closed_final_deliverable_wap_atlas_v2_r10_browser_verified_20261220_2132
+      final_verified_deliverable: 20stats.genome/63run_wap_atlas_data/WAP_Atlas_v2.html
+      production_launched: false
+      no_more_tests: true
+      no_launches: true
+    nf_cmd_ref: "doc/progress/2026-12-20.md — NF replay: 63run WAP Atlas dual HTML production"
+    final_verified_deliverable:
+      path: 20stats.genome/63run_wap_atlas_data/WAP_Atlas_v2.html
+      bytes: 36859743
+      sha256: 8dd9193c44de088d32cd505cfe9b6b8ab0cd909be233a1688fd037d515440a37
+      mtime: "2026-12-20 21:02:04 +08:00"
+      template_sha256_prefix: 125d1f3e
+      review: R10
+      review_status: passed
+      browser_verified: true
+      verification_source: "user closure message, 2026-12-20 21:32 +08:00"
+      fixes: "export finalWidth variable and QQ lambda/color key in exported figure"
+      closed_at: "2026-12-20 21:32 +08:00"
+      supersedes:
+        - 20stats.genome/63run_wap_atlas_data/presentation/WAP_Atlas.html
+        - 20stats.genome/63run_wap_atlas_data/no_ld_preview/WAP_Atlas.html
+      common_ld_deferred: true
+      common_ld_used_in_html: false
+      density_used_in_html: false
+      production_reference: 64run_wap_atlas_release
+      production_exit_status: 0
+      production_finished_at: "2026-12-20 20:58:01 +08:00"
+      no_more_tests: true
+      no_launches: true
+    pilot_html: 20stats.genome/63run_wap_atlas_data/pilot/WAP_Atlas.html
+    pilot_html_sha256: 58d6e71375f4f7d0b37f3b32eca0b25d61b1ed286895670186172d4e6af2bd8d
+    pilot_html_mtime: "2026-12-20 18:56:13 +08:00"
+    full_qa_html: 20stats.genome/63run_wap_atlas_data/full_qa/WAP_Atlas.html
+    full_qa_html_sha256: 6938a6a9c5eab821da6cae6b324627bac91054c68fa5a879359a454c4bba2dca
+    full_qa_html_bytes: 36847781
+    full_qa_html_mtime: "2026-12-20 19:48:55 +08:00"
+    full_qa_note: "Predates template 7d65c71c...; its UI source still contains the old zoomed Manhattan tick-label mismatch. Rebuild before use."
+    fresh_pilot_assembly: 20stats.genome/63run_wap_atlas_data/browser_qa/pilot_ph_assembled_20261220_1953/WAP_Atlas.html
+    fresh_pilot_assembly_sha256: 85f4df1d136ea3648da3ac295184188cdef90dedf5d8c6d98eaaf316dbef2461
+    fresh_pilot_assembly_bytes: 3941337
+    fresh_pilot_assembly_manifest: 20stats.genome/63run_wap_atlas_data/browser_qa/pilot_ph_assembled_20261220_1953/assembly_manifest.json
+    template_snapshot: /data/home/tusr1/git/script/scripts/wap_atlas.html
+    template_snapshot_time: "2026-12-20 19:52:15 +08:00"
+    template_snapshot_sha256: 7d65c71c2d31489d8d0fa7f63461ec4bd99905165b39e70121711f9ecd535515
+    template_snapshot_bytes: 107738
+    template_snapshot_lines: 2240
+    template_bind_events: true
+    template_bind_placeholder: false
+    tiles_js_sha256: 7e989318a5be8246f52bddddc766101ece4a93cd7f68368a53f4b396c3a54e28
+    pilot_inline_js_sha256: 56f76611102dde490caedf6ff32db664a3f3574b04f1bcb62ec2321294edf42f
+    browser_qa_report: 20stats.genome/63run_wap_atlas_data/browser_qa/pilot_fresh_qa_20261220_1953/fresh_page_report.json
+    browser_qa_report_sha256: 0bbf46a45c405b00375219a27a1ed37d1156d11140eb5d18fbff497666857501
+    browser_qa_test: /data/home/tusr1/git/script/tests/check_wap_atlas_browser_fresh.cjs
+    browser: "Chromium 140.0.7339.0"
+    fresh_page_ready_ms: 1522.7
+    findings:
+      - "Previous zoomed Manhattan NaN labels absent: 0 canvas NaN labels, valid 625.76-625.86Mb labels at 100kb."
+      - "Local 62 pilot bc path loaded 12 files; 1Mb query returned 13 positions, 169 values, 156 finite; r -0.0236 to 0.1496; D rendered."
+      - "480x900 horizontal overflow remains 295px (scrollWidth 775); panelF 763.4px."
+    data_gaps:
+      - "pilot WapData density entries empty"
+      - "pilot WapData embedded lite windows empty"
+      - "no .ld files in the 62 pilot bc directory; 61 trial had no pilot .ld tiles at the snapshot"
+    qa_interim_full_timing_20261220_2006:
+      template_snapshot_time: "2026-12-20 19:58:56 +08:00"
+      template_snapshot_sha256: 304f6365df71e8eb249a903fc5c8ada7b24badb4e5f3a909c474a1d3b2b5e538
+      template_snapshot_bytes: 108377
+      template_snapshot_lines: 2257
+      template_bind_events: true
+      template_bind_placeholder: false
+      interim_full_data_js: 20stats.genome/63run_wap_atlas_data/full_qa/wap_atlas_data.inline.js
+      interim_full_data_js_sha256: 80f2431fc48e1e6d74b72ab5131f4caa786a10a14c2237523577a73f460ae57d
+      assembled_html: 20stats.genome/63run_wap_atlas_data/browser_qa/full_qa_assembled_20261220_2006/WAP_Atlas.html
+      assembled_html_sha256: a8d17669039ec1c41c53608f8c27240e7d2cccf03f04a16b32830c68047f33a1
+      assembled_html_bytes: 36851884
+      assembly_manifest: 20stats.genome/63run_wap_atlas_data/browser_qa/full_qa_assembled_20261220_2006/assembly_manifest.json
+      browser: "Chromium 140.0.7339.0"
+      page_data:
+        version: lite
+        traits: 21
+        families: 84
+        rows: 84
+        density_entries: 0
+        lite_entries: 3
+      load:
+        reps: 3
+        samples_ms: [2563.7, 2518.8, 2755.4]
+        median_ms: 2563.7
+      switch_benchmark:
+        method: "single-select change per family; cold and warm passes"
+        cold:
+          n: 83
+          families_covered: 84
+          median_ms: 832.2
+          p95_ms: 1318.0
+          max_ms: 1438.3
+          data_ready_median_ms: 813.6
+        warm:
+          n: 83
+          families_covered: 84
+          median_ms: 1108.7
+          p95_ms: 1267.4
+          max_ms: 1301.0
+          data_ready_median_ms: 861.2
+      layout:
+        width_1600_overflow_px: 0
+        width_480_overflow_px: 0
+        width_480_panelF_px: 456
+      canvas_nan_labels: 0
+      page_errors: 0
+      blocked_requests: 0
+      report: 20stats.genome/63run_wap_atlas_data/browser_qa/full_timing_qa_20261220_2006/full_timing_report.json
+      report_sha256: d93e444eb3d6ef167005e621110208a2739daccfdaa89b2d2e97a7a19d419a9a
+      test: /data/home/tusr1/git/script/tests/check_wap_atlas_browser_full_timing.cjs
+      note: "Reassembled from latest stable template; the 19:48 full_qa HTML predates those UI fixes. BC/no LD interim page; no LD timing claimed."
+      final_ld_pending_run: 64run_wap_atlas_release
+    qa_interim_bc_matrix_check_20261220_2016:
+      report: 20stats.genome/63run_wap_atlas_data/browser_qa/full_matrix_aligned_20261220_2016/full_matrix_probe.json
+      report_sha256: c1a379e95da6ed270d80f2649a04fdcfcd5d5d2c3975bb387b60ab6e4380c36b
+      test: /data/home/tusr1/git/script/tests/check_wap_atlas_browser_full_matrix.cjs
+      checked_gene: TraesCS2A02G049800
+      window: "chr2A [19075059,19175059]"
+      outcome: "Gene burden r rendered from embedded lite; header Base-pair resolution · Gene burden r; default Common LD r² has no LD cells in the interim page."
+      lite_burden_windows: 59
+      lite_chromosomes: 18
+      screenshot: 20stats.genome/63run_wap_atlas_data/browser_qa/full_matrix_aligned_20261220_2016/full_matrix_kindR_gene_1600x1000.png
+      screenshot_sha256: 4b9582c6db12fa45cdaf5b3aa8703641b74d431a5ee5ffaa145ad0e361182bba
+      page_errors: 0
+      blocked_requests: 0
+    qa_local_chr6d_ld_check_20261220_2032:
+      template_snapshot_time: "2026-12-20 20:26:17 +08:00"
+      template_snapshot_sha256: e9eb0ec1bb9dc282ccf9e90c12111f5363bce1bde4feb2e6c313dff9c3fbf3ad
+      template_snapshot_bytes: 109323
+      template_snapshot_lines: 2278
+      assembled_html: 20stats.genome/63run_wap_atlas_data/browser_qa/full_qa_assembled_20261220_2030/WAP_Atlas.html
+      assembled_html_sha256: dd05b6313fa84309731b4aab9063fcc293206dfb8aa14f5156db46f749668b7f
+      assembled_html_bytes: 36852830
+      assembly_manifest: 20stats.genome/63run_wap_atlas_data/browser_qa/full_qa_assembled_20261220_2030/assembly_manifest.json
+      local_data_dir: /data/home/tusr1/01projects/vmap4/20stats.genome/64run_wap_atlas_release/validation_chr6D_v6/publish/data
+      input_files: 6
+      local_tiles_loaded: 5
+      unrecognized_local_file: chr6D.density.tsv
+      directory_status: "5 local tile files loaded"
+      chrom: chr6D
+      center_bp: 50000000
+      kind: ld
+      views:
+        - label: 100kb
+          zoom_button: zoom100kb
+          source: "Local chr6D.0.ld: LD r2, all-position layer"
+          tile_meta: "Base-pair resolution · Common LD r²"
+          screenshot: 20stats.genome/63run_wap_atlas_data/browser_qa/full_ld_chr6D_20261220_2032/full_ld_chr6D_100kb_1600x1000.png
+          screenshot_sha256: e67f9880214e45b5592aeb026d7110012ed9d6ec1d0e1d2eb80a6c9cbaf1d0ea
+        - label: 1mb
+          zoom_button: zoom1mb
+          source: "Local chr6D.5000.ld: LD r2, 5000 bp layer"
+          tile_meta: "5,000 bp bins · Common LD r²"
+          screenshot: 20stats.genome/63run_wap_atlas_data/browser_qa/full_ld_chr6D_20261220_2032/full_ld_chr6D_1mb_1600x1000.png
+          screenshot_sha256: 195c313e8886b7e673b1835de83c43e60fe59a086acfd7bbbe9e50271d08006b
+        - label: 10mb
+          zoom_button: zoom10mb
+          source: "Local chr6D.50000.ld: LD r2, 50000 bp layer"
+          tile_meta: "50,000 bp bins · Common LD r²"
+          screenshot: 20stats.genome/63run_wap_atlas_data/browser_qa/full_ld_chr6D_20261220_2032/full_ld_chr6D_10mb_1600x1000.png
+          screenshot_sha256: 4465c649897b0a669c4fc995fdcb51b25508e21a927a56a2887ef97ca5d66153
+      center_preserved_across_views: true
+      report: 20stats.genome/63run_wap_atlas_data/browser_qa/full_ld_chr6D_20261220_2032/full_ld_probe.json
+      report_sha256: 0e2d6e7231c9da2963bddb4fb9b7d228802d21a39bb6f78316440e9ab833ba10
+      test: /data/home/tusr1/git/script/tests/check_wap_atlas_browser_full_matrix.cjs
+      browser: "Chromium 140.0.7339.0"
+      page_errors: 0
+      blocked_requests: 0
+      note: "Six validated files were supplied through offline folder selection; WapTiles indexed the five LD .ld files and does not count density.tsv as a local tile. The same focused flow passed on the prior 304f assembly before the 20:26 template update. Final both-page and 84-family timing tests remain pending notification."
+      final_tests_pending: true
+    qa_optimized_template_auto_ld_and_timing_20261220_2040:
+      template_snapshot_time: "2026-12-20 20:31:34 +08:00"
+      template_snapshot_sha256: 4dc0aa877e77b2b9226b7b49d33a2a69861b558efb75dba924183d90338ec193
+      template_snapshot_bytes: 109762
+      template_snapshot_lines: 2287
+      assembled_html: 20stats.genome/63run_wap_atlas_data/browser_qa/full_qa_assembled_20261220_2037/WAP_Atlas.html
+      assembled_html_sha256: 0fb6b80317542ab77caf95898008fc50a6ae0ea46b8dffa8ddb3eb93c9b9fce9
+      assembled_html_bytes: 36853269
+      assembly_manifest: 20stats.genome/63run_wap_atlas_data/browser_qa/full_qa_assembled_20261220_2037/assembly_manifest.json
+      auto_center_ld:
+        auto_center: true
+        auto_center_at_chrom: 236796360
+        data_dir: /data/home/tusr1/01projects/vmap4/20stats.genome/64run_wap_atlas_release/validation_chr6D_v6/publish/data
+        input_files: 6
+        local_tiles_loaded: 5
+        views:
+          - {label: 100kb, center: 236796360, source: "Local chr6D.0.ld: LD r2, all-position layer", zoom_button: zoom100kb}
+          - {label: 1mb, center: 236796360, source: "Local chr6D.5000.ld: LD r2, 5000 bp layer", zoom_button: zoom1mb}
+          - {label: 10mb, center: 236796360, source: "Local chr6D.50000.ld: LD r2, 50000 bp layer", zoom_button: zoom10mb}
+        report: 20stats.genome/63run_wap_atlas_data/browser_qa/full_ld_chr6D_auto_20261220_2039/full_ld_probe.json
+        report_sha256: e5fdd3808eb67a23e98ab748bd00a9527fe3789045853bdb140ce00cc61ef68d
+        screenshot_100kb: 20stats.genome/63run_wap_atlas_data/browser_qa/full_ld_chr6D_auto_20261220_2039/full_ld_chr6D_100kb_1600x1000.png
+        screenshot_100kb_sha256: dc4ad00834b4619cc4c643e41719a82b908320068ea34634b87ef10ed936f8c6
+        page_errors: 0
+        blocked_requests: 0
+      timing:
+        baseline: "304f6365 interim page: load 2563.7 ms, cold 832.2 ms, warm 1108.7 ms"
+        report: 20stats.genome/63run_wap_atlas_data/browser_qa/full_timing_qa_20261220_2040/full_timing_report.json
+        report_sha256: d9741a24016e874ee53642387ae05fcf24c5f60f98e2741cfe5191b4456a0a79
+        reps: 3
+        load_median_ms: 1588.5
+        cold_median_ms: 259.3
+        warm_median_ms: 250.1
+        cold_coverage: 84
+        warm_coverage: 84
+        blockers: []
+        canvas_nan_labels: 0
+        load_reduction_pct: 38.0
+        cold_reduction_pct: 68.8
+        warm_reduction_pct: 77.4
+      note: "Latest optimized template; 84-family timing and automatic chr6D half-base midpoint local LD layers verified. Final both-page tests and final release remain pending."
+    qa_no_ld_bc_fast_check_preparation_20261220_2128:
+      superseded_by_final_deliverable: true
+      priority_change: >-
+        User priority change: no Common SNP LD integration now. Expected page
+        is 20stats.genome/63run_wap_atlas_data/no_ld_preview/WAP_Atlas.html
+        with only BC and panels A-F. No full LD test and no further 64 followup
+        beyond the launch recorded in 64run_wap_atlas_release; the final run
+        waits for the ready notification.
+      test_file: tests/check_wap_atlas_browser_no_ld.cjs
+      test_sha256: 01d2bb578ef6b71f116f5f51c8ed0aa69b8ea10989b1cd54f00f16fbeb5e628a
+      test_bytes: 41895
+      test_lines: 816
+      expected_page: 20stats.genome/63run_wap_atlas_data/no_ld_preview/WAP_Atlas.html
+      expected_page_current_sha256: 0fb6b80317542ab77caf95898008fc50a6ae0ea46b8dffa8ddb3eb93c9b9fce9
+      expected_page_current_bytes: 36853269
+      expected_page_state: >-
+        Stale template at dry-run: no no-LD UI behavior; LD kind visible and
+        pressed; edition embedded windows; panel D Linked LD; export raised
+        finalWidth is not defined.
+      scope: >-
+        Lite BC-only with no Common LD; panels A-F; all 84 analyses reachable;
+        page-load and row timings; QQ lambda; lead BC r/r2; 1 Mb and 100 kb
+        zoom; export; desktop 1600x1000 and narrow 480x900 screenshots.
+      dry_run_expected_page:
+        report: 20stats.genome/63run_wap_atlas_data/browser_qa/no_ld_check_dryrun3_20261220_212503/no_ld_report.json
+        pass: false
+        reachability_rows: 84
+        reachability_passed: 84
+        page_load_ms: 1708
+        row_median_ms: 257.4
+        row_p95_ms: 366.4
+        row_max_ms: 878
+        target: "GW_M_g1000grn_mean / Protein-altering / SKAT, index 39, TraesCS2A02G049800, chr2A [19075059,19175059], 5 positions"
+        qq: "1.978 -> 1.647"
+        issues: >-
+          Expected no-LD UI failures on the stale expected page; export failed
+          with finalWidth is not defined.
+      dry_run_newer_no_ld_candidate:
+        page: 20stats.genome/63run_wap_atlas_data/WAP_Atlas.html
+        page_sha256: ca7ad3a17e014c73a7e3f07c72a8c054ffa68ed3dd1aee8d8ff7440298439866
+        page_bytes: 36859013
+        report: 20stats.genome/63run_wap_atlas_data/browser_qa/no_ld_check_dryrun_root_20261220_212650/no_ld_report.json
+        pass: false
+        no_ld_checks_passed: true
+        reachability_rows: 84
+        reachability_passed: 84
+        only_issue: "Figure export failed: finalWidth is not defined"
+        note: >-
+          All A-F/no-LD, 84-row, QQ, lead BC r/r2, zoom, layout, and screenshot
+          checks passed. The current scripts/wap_atlas.html template has no
+          finalWidth reference.
+      final_run: false
+      final_run_pending: ready notification
+    qa_presentation_no_ld_check_20261220_2130:
+      superseded_by_final_deliverable: true
+      page: 20stats.genome/63run_wap_atlas_data/presentation/WAP_Atlas.html
+      page_sha256: ca7ad3a17e014c73a7e3f07c72a8c054ffa68ed3dd1aee8d8ff7440298439866
+      page_bytes: 36859013
+      page_mtime: "2026-12-20 21:06:21 +08:00"
+      reported_template_sha256_prefix: 5dd0d230
+      template_at_check:
+        path: scripts/wap_atlas.html
+        sha256: a442fd9b5b832e2dc8c5f4a9ac72b5488d4d306374a1e3e830fdd70297355679
+        bytes: 117274
+        final_width_reference_present: false
+      report: 20stats.genome/63run_wap_atlas_data/browser_qa/presentation_no_ld_check_20261220_212902/no_ld_report.json
+      fully_passed: false
+      no_ld_ui_checks_passed: true
+      reachability_rows: 84
+      reachability_passed: 84
+      page_load_ms: 1913
+      row_median_ms: 260.2
+      row_p95_ms: 367.6
+      row_max_ms: 1015.7
+      target: "GW_M_g1000grn_mean / Protein-altering / SKAT, index 39, TraesCS2A02G049800, chr2A [19075059,19175059], 5 positions"
+      qq: "1.978 -> 1.647"
+      interaction_ms:
+        target_row: 265
+        jump: 92
+        r: 63
+        r2: 71
+        zoom1mb: 66
+        zoom100kb: 90
+        export_failed: 281
+      export:
+        passed: false
+        notice: "Figure export failed: finalWidth is not defined"
+        file_produced: false
+      issues:
+        - "figure export failed: Error: Figure export failed: finalWidth is not defined"
+      page_errors: 0
+      blocked_requests: 0
+      page_content_identical_to: 20stats.genome/63run_wap_atlas_data/WAP_Atlas.html
+      screenshots_dir: 20stats.genome/63run_wap_atlas_data/browser_qa/presentation_no_ld_check_20261220_212902
+      screenshots:
+        - name: no_ld_initial_desktop_1600x1000.png
+          width: 1600
+          height: 1000
+        - name: no_ld_initial_desktop_1600x1000_fullpage.png
+          width: 1600
+          height: 1968
+        - name: no_ld_lead_bc_r2_zoom1mb_1600x1000.png
+          width: 1600
+          height: 1000
+        - name: no_ld_lead_bc_r2_100kb_desktop_1600x1000.png
+          width: 1600
+          height: 1000
+        - name: no_ld_lead_bc_r2_100kb_desktop_1600x1000_fullpage.png
+          width: 1600
+          height: 1942
+        - name: no_ld_lead_bc_r2_100kb_narrow_480x900.png
+          width: 480
+          height: 900
+        - name: no_ld_lead_bc_r2_100kb_narrow_480x900_fullpage.png
+          width: 480
+          height: 2572
+      narrow_contains_export_error_notice: true
+      page_usable_for_presentation: true
+      export_usable_for_presentation: false
+      presentation_note: >-
+        The page is suitable for showing the no-LD interface; Export figure is
+        broken. The narrow screenshots were captured after the export attempt
+        and show the export error notice. Current scripts/wap_atlas.html has no
+        finalWidth reference; rebuild the page from a fixed template.
+      clean_narrow_visuals:
+        viewport:
+          file: 20stats.genome/63run_wap_atlas_data/browser_qa/presentation_no_ld_check_20261220_212902/clean_lead_bc_r2_100kb_narrow_480x900.png
+          width: 480
+          height: 900
+          bytes: 77859
+          sha256: efc77b99839eabe57dd419805e612df7759b024f2a8b6812ccc893d7fa1b9b91
+        fullpage:
+          file: 20stats.genome/63run_wap_atlas_data/browser_qa/presentation_no_ld_check_20261220_212902/clean_lead_bc_r2_100kb_narrow_480x900_fullpage.png
+          width: 480
+          height: 2548
+          bytes: 207923
+          sha256: cdccc20ec5b49f2764039e923d8f7f8890c4bdeb2bb17ecc16f32f9c1c38e70c
+        notice: ""
+        overflow_px: 0
+        captured_without_export_attempt: true
+    production_launched: true
+    dual_html_production:
+      status: complete_exit0
+      launch_id: 20261220T233351146536452
+      launch_started_at: "2026-12-20 23:33:51 +08:00"
+      nextflow_started_at: "2026-12-20 23:34:01 +08:00"
+      finished_at: "2026-12-20 23:38:44 +08:00"
+      screen_session: 63run_wap_atlas_data
+      launcher: 20stats.genome/63run_wap_atlas_data/launch_screen.sh
+      launcher_sha256: bd87562c4f1f3aedc948534aeb4cb8272eb35d3860d224f886eebe87fe3cebf1
+      runner: 20stats.genome/63run_wap_atlas_data/run_wap_atlas_data.sh
+      runner_sha256: 1e032d60027fc5a872c07fc63070cae3c281da30adbe16c38848f6fa1e3b9a47
+      conda_env: run
+      launch_dir: 20stats.genome/63run_wap_atlas_data/logs/launch_20261220T233351146536452
+      launch_info: 20stats.genome/63run_wap_atlas_data/logs/launch_20261220T233351146536452/launch.info
+      nextflow_log: 20stats.genome/63run_wap_atlas_data/logs/launch_20261220T233351146536452/nextflow.log
+      exit_file: 20stats.genome/63run_wap_atlas_data/logs/launch_20261220T233351146536452/nextflow.exit
+      exit_status: 0
+      workflow: workflow/Genetics/subworkflows/tmp/wap_atlas_data.nf
+      workflow_sha256: c8a9a56940191836e0fc3eb914704a2c5f04d64aa2a277d6a7397e7ae3b2b747
+      prepared_manifest: 20stats.genome/63run_wap_atlas_data/prepared.sha256
+      prepared_manifest_entries: 19
+      prepared_manifest_sha256: 05932d893377d76fe6cba4948621bdb1915a075b06e6a832da7d16363be6fe16
+      resources:
+        max_cpus: 1
+        max_memory_gb: 24
+        memory_reserve_gb: 64
+        cpu_reserve: 16
+      inputs:
+        release_64: 20stats.genome/64run_wap_atlas_release
+        release_64_exit_status: 0
+        release_64_ld: 105
+        release_64_density: 21
+        burden_62run_files: 252
+        burden_62run_bc: 126
+        burden_62run_genes_tsv: 126
+        published_full_data_files: 378
+      outputs:
+        light: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_1_exon/atlas/WAP_Atlas.html
+        light_bytes: 46525886
+        light_sha256: 78808a13e5b6c25a780c0ff3f8f8913110fbedb704f92384460030408451dda8
+        full: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_1_exon/atlas/full/index.html
+        full_bytes: 46525886
+        full_sha256: c837966beb9dcd17e70dbfa659a4b40a7acd836811bf783dd60965d24bd737ce
+        full_data_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_1_exon/atlas/full/data
+      architecture_only:
+        source: Architecture
+        unique_gene_ids: 60
+        gff_matched_ids: 43
+        gff_unmatched_ids: 17
+        matched_gff_total: 83184
+        audit_tsv: 20stats.genome/63run_wap_atlas_data/plant_architecture_clone_gene_audit.tsv
+        audit_rows: 81
+        audit_unique_ids: 60
+        audit_matched_ids: 43
+        audit_unmatched_ids: 17
+      qa_v4:
+        report: 20stats.genome/63run_wap_atlas_data/browser_qa/v4/preview/run_20261220153012/v4_smoke_report.json
+        report_pass: true
+        pages:
+          - lite
+          - full
+        tested_pages: 20stats.genome/63run_wap_atlas_data/browser_qa/v4/preview
+        both_click_passed: true
+        hover_passed: true
+        target_gene: TraesCS4B02G043100
+        standalone_validation: 20stats.genome/63run_wap_atlas_data/browser_qa/v4/standalone/validation_verified.json
+        standalone_validation_ok: true
+        published_pages_architecture_only_verified: true
+        note: "V4 browser QA used the preview pages; the published pages are distinct hashes and were checked for existence and the 60/43 Architecture-only payload."
+      tests:
+        ui: 46
+        tiles_js: 15
+        tiles_py: 10
+        assembly: 18
+        nf_tests: 7
+    optional_archive:
+      path: 20stats.genome/63run_wap_atlas_data/WAP_Atlas_full.tar.gz
+      observed: true
+      complete_claimed: false
+      note: "Engine-owned optional archive observed at 18,076,532,084 B at the final check; completion is not claimed."
+
+  - folder: 64run_wap_atlas_release
+    summary: >-
+      Closed final WAP Atlas release. Production launched 20:40:06 and exited
+      0 at 20:58:01; the published full/data folder holds 378 files (105 .ld, 21
+      density, 252 burden .bc/.genes.tsv). The user deferred the Common LD
+      package and density; neither is used in the final HTML. The verified
+      deliverable is 20stats.genome/63run_wap_atlas_data/WAP_Atlas_v2.html
+      (R10 passed, browser verified). No more tests and no launches.
+      Subsequently reused by 63run for the final dual HTML production (launch
+      23:33:51, Nextflow exit 0 at 23:38:44), using the 105 .ld + 21 density
+      outputs and the 62run 252 burden files under a 19-entry prepared
+      manifest; the final pages are recorded in the 63run entry.
+    job: test_plink
+    mod: v1_1_exon
+    owner: "WAP Atlas LD release team"
+    qa_scope: "registry, progress log, later final release browser QA"
+    status: closed_production_exit0_common_ld_deferred_wap_atlas_v2_r10_verified_20261220_2132
+    closure:
+      closed_at: "2026-12-20 21:32 +08:00"
+      final_64: true
+      final_html_deliverable: 20stats.genome/63run_wap_atlas_data/WAP_Atlas_v2.html
+      final_html_review: R10
+      final_html_browser_verified: true
+      common_ld_deferred_by_user: true
+      common_ld_used_in_html: false
+      density_used_in_html: false
+      production_exit_status: 0
+      production_finished_at: "2026-12-20 20:58:01 +08:00"
+      no_more_tests: true
+      no_launches: true
+      qa_release_test_superseded: true
+    created_at: "2026-12-20 19:50 +08:00"
+    observed_at: "2026-12-20 21:09 +08:00"
+    launcher: 20stats.genome/64run_wap_atlas_release/production_launch_checked.sh
+    launcher_sha256: 81a98080e2bd2429c24b4d331760bf7654c89d21876361dc890ad005cd40d228
+    resource_config: 20stats.genome/64run_wap_atlas_release/release_resources.config
+    reuse_tsv: 20stats.genome/64run_wap_atlas_release/reuse_chr6D_v6.tsv
+    validation_dir: 20stats.genome/64run_wap_atlas_release/validation_chr6D_v6
+    production_launched: true
+    production_launch:
+      started_at: "2026-12-20 20:40:06 +08:00"
+      status: complete_exit0
+      observed_at: "2026-12-20 21:09 +08:00"
+      screen_session: wap_atlas_release_64
+      launch_info: 20stats.genome/64run_wap_atlas_release/production/release_launch.info
+      log: 20stats.genome/64run_wap_atlas_release/production/release_wap_atlas_release.nf.log
+      nextflow_log: 20stats.genome/64run_wap_atlas_release/production/release_wap_atlas_release.nextflow.log
+      exit_file: 20stats.genome/64run_wap_atlas_release/production/release_wap_atlas_release.exit
+      exit_file_present_at_2044: false
+      exit_file_present: true
+      exit_status: 0
+      finished_at: "2026-12-20 20:58:01 +08:00"
+      workflow_sha256: 8a4f77af6d49d1f2e0905a6382d18f7ab5191217754fe790eb802edd63ead9af
+      inventory_sha256: 8cc0ed9b6a65e92a7b99a63b005684f67488ceb9501fd1b9c27b968f07c17ec9
+      publish_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_1_exon/atlas/full/data
+      publish_file_count: 378
+      publish_counts:
+        ld: 105
+        density: 21
+        burden_bc: 126
+        burden_genes_tsv: 126
+      nf_cmd_ref: "doc/progress/2026-12-20.md — NF replay: 64run WAPAtlas release production"
+    final_ld_outputs: 105
+    downstream_dual_html_production:
+      run: 20stats.genome/63run_wap_atlas_data
+      launch_id: 20261220T233351146536452
+      launch_started_at: "2026-12-20 23:33:51 +08:00"
+      finished_at: "2026-12-20 23:38:44 +08:00"
+      exit_status: 0
+      release_exit_used: 20stats.genome/64run_wap_atlas_release/production/release_wap_atlas_release.exit
+      release_exit_status: 0
+      publish_counts:
+        ld: 105
+        density: 21
+        burden_bc: 126
+        burden_genes_tsv: 126
+        burden_62run_files: 252
+        total_full_data_files: 378
+      prepared_manifest: 20stats.genome/63run_wap_atlas_data/prepared.sha256
+      prepared_manifest_entries: 19
+      prepared_manifest_sha256: 05932d893377d76fe6cba4948621bdb1915a075b06e6a832da7d16363be6fe16
+      final_pages:
+        light: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_1_exon/atlas/WAP_Atlas.html
+        full: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_1_exon/atlas/full/index.html
+      nf_cmd_ref: "doc/progress/2026-12-20.md — NF replay: 63run WAP Atlas dual HTML production"
+      note: "Release data consumed by 63run final dual HTML production; Architecture-only 43/60 clone payload, V4 QA, and final page checks are recorded in the 63run entry."
+    qa_release_check_preparation:
+      superseded_by_closure: true
+      test_file: tests/check_wap_atlas_browser_release.cjs
+      test_sha256: 69662b1432443593aec7c39c5ee982e1a5adc19bed09f4eb672c49586c18f7e4
+      modes:
+        - leads
+        - local
+      local_dry_run: 20stats.genome/63run_wap_atlas_data/browser_qa/release_local_dryrun2_20261220_211223/local_report.json
+      local_dry_run_pass: true
+      leads_dry_run: 20stats.genome/63run_wap_atlas_data/browser_qa/release_test_dryrun2_20261220_211218/leads_report.json
+      leads_dry_run_note: "Interim page had 0 embedded LD windows; 84/84 lead prechecks failed as expected, so no final-page claim."
+      final_pages_run: false
+      final_pages_pending: "superseded by user closure; no further LD release page run"
+    note: "Closed. Final 64 production finished exit 0 at 20:58:01 with 378 published files = 105 .ld + 21 density + 252 burden .bc/.genes.tsv. Common LD and density were deferred by the user and are not used in the final HTML; final verified deliverable is WAP_Atlas_v2.html (R10, browser verified). No more tests or launches. Subsequently reused by 63run for the final dual HTML production; see downstream_dual_html_production."
+
+  - folder: 65run_wap_architecture_hits
+    summary: >-
+      WAP architecture clone-gene hit audit. Existing 65run stats-Python output
+      from analyze_architecture_hits.py on the 63run plant-architecture audit
+      plus the 52/59 raw and 60 summary inputs: 3,612 grid rows, 2,898 valid
+      paired rows, and 714 unavailable rows. Per-family genomewide Bonferroni
+      selected four pre and four post hits; one was retained, with three gained
+      and three lost. All four post hits were WAPO1; 2/3 SKAT via the Liu
+      fallback also pass the all-84 threshold. QC caution: check the TSVs before
+      relying on these hits. No Nextflow run, rerun, or commit accompanied this
+      record.
+    status: completed_2026-12-21
+    script: 20stats.genome/65run_wap_architecture_hits/analyze_architecture_hits.py
+    outputs:
+      - 20stats.genome/65run_wap_architecture_hits/architecture_hits_full_grid.tsv
+      - 20stats.genome/65run_wap_architecture_hits/architecture_hits_group_summary.tsv
+      - 20stats.genome/65run_wap_architecture_hits/architecture_hits_post_significant.tsv
+      - 20stats.genome/65run_wap_architecture_hits/architecture_hits_pre_significant.tsv
+
+  - folder: 66run_wap21_gene_pairs
+    summary: >-
+      Completed WAP21 gene-pair association screen. Nextflow attempt
+      20261221T062524Z_3407348 finished SUCCESS with 193 succeeded tasks (96
+      gene_shard, 96 lmm_shard, 1 lmm_null), and results.verify.txt passed with
+      480 baseline, 192 LMM and 2 null files. The final report under report/final
+      adds the Target_138 scope and corrects the SKAT fallback hit flag;
+      coverage_summary.tsv uses actual eligible masks and one A/B/D panel per
+      gene (ALL 98,406 models, 168,701 pairs, 3,542,721 expected cells; S1_809
+      28,140 cells; Target_138 and Exact_90 3,276 cells each; cross_panel_rows
+      0), correcting the earlier theoretical 3-panel/126-cells-per-gene count.
+      The BC verifier panel-filename fix is confirmed by the V2 receipt. The
+      Atlas v66 archive and both pages were built, and the materialized full/data
+      directory has 378 regular files. Actual webkitdirectory browser QA passed
+      both editions 19/19 and parity 13/13; earlier full-page symlink-input
+      timeouts and the flat-file fallback are recorded as harness history, not
+      product failures.
+    status: completed_2026-12-21
+    run_path: /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs
+    immutable_source: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_1_exon
+    phenotype_path: /data/home/tusr1/01projects/vmap4/20stats.genome/63run_wap_atlas_data/v8_audit/sample_reconciliation/wap_v2_merged_mean.pheno.tsv
+    counts: "1998/1986"
+    counts_definition: "1,998 common A/B/D/Others genotype IDs / 1,986 merged-mean phenotype rows"
+    nf_cmd_ref: "doc/progress/2026-12-21.md — NF replay: WAP66 21-gene-pair launch attempt 20261221T062524Z_3407348"
+    nf:
+      attempt: 20261221T062524Z_3407348
+      attempt_dir: /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/launch/attempts/20261221T062524Z_3407348
+      status: SUCCESS
+      exit_code: 0
+      finished_utc: "2026-12-21T07:56:19Z"
+      succeeded_tasks: 193
+      tasks:
+        gene_shard: 96
+        lmm_shard: 96
+        lmm_null: 1
+      results_verify: /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/launch/attempts/20261221T062524Z_3407348/results.verify.txt
+      results_status: PASS
+      results_files:
+        baseline: 480
+        lmm: 192
+        null: 2
+      note: "Nonfatal lmm_null publishDir null-variable warning; both null outputs were published and verified."
+    final_report:
+      dir: /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/report/final
+      wrapper: /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/report/final/make_wap21_final.py
+      workbook: /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/report/final/WAP21_summary.xlsx
+      coverage_summary: /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/report/final/coverage_summary.tsv
+      checksums: /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/report/final/SHA256SUMS.txt
+      corrections: "Adds Target_138 scope and corrects the SKAT fallback hit flag."
+      coverage_summary_correction: >-
+        Actual eligible gene-mask pairs and one subgenome panel per gene. ALL:
+        98,406 models, 168,701 pairs, 3,542,721 expected cells. Target_138: 138
+        models, 90 eligible, 48 ineligible, 156 pairs, 3,276 cells. S1_809: 809
+        models, 761 eligible, 48 ineligible, 1,340 pairs, 28,140 cells. Exact_90:
+        90 models, 90 eligible, 156 pairs, 3,276 cells. cross_panel_rows is 0.
+        This replaces the earlier theoretical 3-panel/126-cells-per-gene count
+        (101,934 for S1_809) and does not multiply genes by three subgenome
+        panels.
+    bc_panel_filename_fix:
+      verifier: /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/bc/verify_burden.py
+      detail: "Reads panel-prefixed audit paths {A,B,D}.sample_subsets.tsv; the unprefixed sample_subsets.tsv read was removed and the prepared pin refreshed."
+      v2_receipt: /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/bc/v2/RECEIPT.tsv
+      v2_status: VERIFY_OK
+      panel_audits: "A, B, D PASS"
+      note: "V2 verified all 252 files without modifying original scripts or outputs."
+    archive:
+      path: /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/atlas/WAP_Atlas_v66_complete.tar.gz
+      bytes: 17303239479
+      sha256: "e89a78ac44553f05bfef1b69910529ee026982f6c671880808e95a87d8c841a2"
+      regular_files: 380
+      data_files: 378
+      directory_members: 0
+      fixed_ld_density_members_verified: 126
+    outputs:
+      - /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/report/final/WAP21_summary.xlsx
+      - /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/report/final/coverage_summary.tsv
+      - /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/atlas/WAP_Atlas.html
+      - /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/atlas/full/index.html
+      - /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/atlas/WAP_Atlas_v66_complete.tar.gz
+      - /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/browserqa/run_20261221_170517/report.json
+    browser_qa:
+      harness: /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/browserqa/wap66_browser_qa.cjs
+      harness_sha256: "ad82986ef17866d381126125265d8b4eba73b29d6be92fd07874eb93fbf08a96"
+      harness_freeze: "SHA-256 unchanged before and after the run."
+      mode: "actual webkitdirectory input with explicit --full-data"
+      full_data: /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/atlas/full/data
+      result: PASS
+      run: /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/browserqa/run_20261221_170517
+      report: /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/browserqa/run_20261221_170517/report.json
+      report_sha256: "99d208bd46dd8069531bce403aa111e4ae2681f62f5d60d18aa4ac30f8970850"
+      summary: /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/browserqa/run_20261221_170517/summary.txt
+      summary_sha256: "205069be3e49de1c63ffdc705317080f80ccd356447645a622bdc9bd67e3df96"
+      compact_checks: "19/19"
+      full_checks: "19/19"
+      parity: "13/13"
+      full_local_input: "directory; 378 files; 0 symlinks"
+      preflight:
+        result: PASS
+        membership: "126 fixed + 252 BC = 378; no missing, extra, duplicates, or overlap; manifest SHA pins confirmed."
+        sizes: "378/378 match the runtime allowlist; 27,924,998,024 bytes; no mismatches."
+        file_types: "378 regular; 0 symlinks; all link count 1."
+        runtime_allowlist: "378 symlinks; exact expected names."
+        fixed_manifest_sha256: "c6b35cb8c04885ffe8fbe28f1efea5e8ce820e4e43381736a0fe5073c4bfad82"
+        bc_manifest_sha256: "e46751058782a22ff6ec3a2d35b3c132adc13f840fce8697a9ff828af9b4ff0e"
+        materialization_readback: "Materialization copy plus independent readback SHA-256 matched the fixed 126 and BC 252 manifests (atlas/README.md receipt)."
+      prior_runs:
+        - run: /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/browserqa/run_20261221_163749
+          result: FAIL
+          detail: "Full-page setInputFiles timed out at 30 s on symlink-only runtime_full_data; compact 19/19; parity 0/13."
+        - run: /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/browserqa/run_20261221_163925
+          result: FAIL
+          detail: "Full-page setInputFiles timed out at 180,000 ms on symlink-only runtime_full_data; compact 19/19; parity 0/13."
+        - run: /data/home/tusr1/01projects/vmap4/20stats.genome/66run_wap21_gene_pairs/browserqa/run_20261221_165008
+          result: PASS_WITH_HARNESS_FALLBACK
+          detail: "Full-page pass used flat-file-list with webkitdirectory removed; 19/19 and parity 13/13, not actual folder-picker proof."
+      note: "The final run uses the regular materialized full/data directory only; no flat-file upload or DOM mutation."

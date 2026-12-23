@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline'">
+<title>Wheat Atlas · v4</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#202326;--muted:#64696e;--hot:#bf391b}
+body{margin:0;background:white;color:var(--ink);font:13px/1.35 Arial,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(420px,1fr);gap:3vw;padding:2vh 2.5vw;max-width:2048px;margin:auto}
+section{min-width:0}
+.plots{display:grid;grid-template-rows:auto auto auto auto;align-content:start}
+.line,.tools,nav{display:flex;align-items:center;gap:10px}
+.line,.tools{min-height:34px}
+.letter{font:bold 22px Arial,sans-serif;margin-right:6px}
+button,select,input{font:inherit;color:inherit;border:0;background:transparent;border-radius:0;padding:3px;min-width:0}
+select,input{color:var(--muted);border-bottom:1px solid #ccd0d3}
+button,select{cursor:pointer}
+button:disabled{opacity:.28;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:1px solid var(--hot);outline-offset:-1px}
+nav button{font-size:14px;color:var(--muted);padding:2px 5px;border-bottom:2px solid transparent}
+nav button[aria-pressed=true]{font-weight:bold;color:var(--ink);border-color:currentColor}
+button:hover:not(:disabled){color:var(--hot)}
+#identity{margin-left:auto;color:var(--hot);font-weight:bold}
+canvas{display:block;width:100%;min-width:0}
+#tree{height:clamp(300px,38vh,480px);min-height:0;cursor:crosshair}
+.geo{position:relative;margin-top:16px}
+.geo .letter{position:absolute;left:0;top:0}
+.geoGrid{display:grid;grid-template-columns:minmax(0,1fr) 16%;align-items:center;gap:2%;padding-left:21px}
+#world{aspect-ratio:2.2}
+#donut{width:100%;max-width:116px;aspect-ratio:1;margin:auto}
+.detailPie{text-align:center;font-size:12px}
+#country{font-weight:bold;overflow-wrap:anywhere}
+.pca{position:relative;margin-top:10px}
+.pca .letter{position:absolute;left:0;top:0}
+.pcaWrap{padding-left:21px}
+#pcaPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2%}
+#pca12,#pca13{aspect-ratio:1.65}
+#pcaVarNote{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+#pcaNote{display:block;color:var(--hot);font-size:12px}
+#pcaNote:empty{display:none}
+.directory{min-height:0;display:flex;flex-direction:column;border-bottom:1px solid var(--ink)}
+.tools{gap:6px;font-size:12px}
+#search{flex:1}
+#classFilter{max-width:32%}
+#notice{color:var(--hot)}
+#notice:empty{display:none}
+.cols{display:grid;grid-template-columns:1fr 1.5fr .98fr 1.32fr;gap:8px;align-items:center;width:100%;padding:0 6px}
+.cols span,.cols small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.cols small{display:block;font-size:11px;color:var(--muted)}
+.labels{font-size:12px;font-weight:bold;border-top:1.4px solid currentColor;border-bottom:1px solid #888;padding-block:7px;margin-top:5px}
+#scroll{flex:1;overflow:auto;position:relative;scrollbar-width:thin;overscroll-behavior:contain}
+#list{position:relative}
+.item{position:absolute;left:0;height:44px;font-size:12px;border-bottom:1px solid #eee}
+.item:hover{background:#f7f7f7}
+.item[aria-pressed=true]{background:#fff1e9;color:#982c13;border-block:1px solid #d68b70}
+.sample{font-weight:bold}
+@media(min-width:861px){.directory{height:max(90vh,calc(425px + 20vw))}}
+@media(max-width:860px){main{grid-template-columns:1fr;gap:18px}.plots{grid-template-rows:auto max(330px,40vh) auto auto}.directory{height:65vh}#tree{height:100%}.tools,.line{gap:4px}.cols{gap:4px;padding-inline:2px}.item,.labels{font-size:11px}}
+@media(max-width:420px){#pca12,#pca13{min-height:84px}}
+@media print{@page{size:landscape;margin:8mm}main{padding:0;grid-template-columns:1.25fr 1fr;gap:6mm}.plots{height:auto;min-height:0}.directory{height:182mm;min-height:0}#tree{height:60mm}.tools>*:not(.letter),#zoom,nav button[aria-pressed=false]{display:none}select{appearance:none;border:0}*{print-color-adjust:exact}}
+details{max-width:2048px;margin:0 auto 1rem;padding:0 2.5vw;font-size:12px}
+summary{cursor:pointer;padding:6px 0;border-top:1px solid #aaa;font-weight:bold}
+.keyrow{display:grid;grid-template-columns:75px 1fr;padding:7px 0;border-top:1px solid #eee}
+.keyrow div{display:flex;flex-wrap:wrap;gap:6px 16px}
+.keyrow span{display:inline-flex;align-items:center;gap:5px;overflow-wrap:anywhere}
+.keyrow i{width:12px;height:12px;flex:none}
+@media print{details:not([open]){display:none}details[open]{break-before:page}}
+</style>
+<main>
+<section class="plots">
+<div class="line"><b class="letter">a</b><nav class="row" aria-label="亚基因组"><button data-s="A">A</button><button data-s="B">B</button><button data-s="D">D</button></nav>
+<select id="k" aria-label="ADMIXTURE K"><option value="10">K = 10</option><option value="5">K = 5</option></select>
+<button id="identity" title="定位选中样本"></button><select id="zoom" aria-label="树的局部放大"><option value="121">局部</option><option value="31">放大</option><option value="0">全树</option></select></div>
+<canvas id="tree" aria-label="FastTree，选定叶到显示根的路径及对应的 ADMIXTURE 柱和四行分类条"></canvas>
+<div class="geo"><b class="letter">b</b>
+<div class="geoGrid"><canvas id="world" aria-label="国家采样位置与祖源饼图"></canvas><div class="detailPie"><div id="country"></div><canvas id="donut" aria-label="选定国家的放大饼图"></canvas><div id="fraction"></div></div></div></div>
+<div class="pca"><b class="letter">c</b>
+<div class="pcaWrap"><div id="pcaPair"><canvas id="pca12" aria-label="当前亚基因组 PC1 与 PC2 散点"></canvas><canvas id="pca13" aria-label="当前亚基因组 PC1 与 PC3 散点"></canvas></div><small id="pcaVarNote">占前 20 个 PC 方差</small><small id="pcaNote" role="status"></small></div></div>
+</section>
+<section class="directory">
+<div class="head"><div class="tools"><b class="letter">d</b><input id="search" type="search" placeholder="样本 ID、名称、国家或群体" aria-label="搜索样本"><select id="classFilter" aria-label="演化分类"></select><button id="prev" aria-label="上一份样本">↑</button><button id="next" aria-label="下一份样本">↓</button><button id="reset">清空</button></div>
+<small id="notice" role="status"></small></div>
+<div class="cols labels"><span>样本 ID</span><span>演化分类</span><span>群体</span><span>区域 / 国家</span></div>
+<div id="scroll"><div id="list"></div></div>
+</section>
+</main>
+<details><summary>图例</summary><div id="keys"></div></details>
+<script id="payload" type="application/json">WHEAT_DATA</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id),data=JSON.parse($("payload").textContent),colors=data.colors;
+const esc=s=>String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
+const pct=x=>x>0&&x<.0005?"<0.05%":(x*100).toFixed(1)+"%";
+const hue=(field,v)=>colors[field][v]||"#cbd3d6";
+const ink="#103541",hot="#d5330d",tau=2*Math.PI;
+let sg="B",p,chosen=0,indices=[],nodes=[],leaf=[],positions=[],frame=0;
+const rowH=44,tracks=[["status","生物学状态"],["evo","演化分类"],["pop","群体来源"],["area","区域"]];
+const margin=64;
+function legend(){
+ const swatch=(color,label)=>'<span><i style="background:'+color+'"></i>'+esc(label)+'</span>';
+ const row=(name,items)=>'<div class="keyrow"><b>'+name+'</b><div>'+items.join("")+'</div></div>';
+ let html=row("群体结构",p.clusters.map((v,j)=>swatch(colors.q[j],"Q"+(j+1)+" · C"+v)));
+ for(const [key,title] of tracks){
+  const used=new Set(p.ids.map(id=>data.samples[id][key]));
+  if(key==="area")for(const [,area] of data.world)if(area)used.add(area);
+  html+=row(title,Object.keys(colors[key]).filter(x=>used.has(x)).map(x=>swatch(hue(key,x),x)));
+ }
+ $("keys").innerHTML=html+row("历史地区",["虚线圈为历史地名示意点，保留原始名称，未推断现代采集国。"])+row("底图",["Natural Earth 1:10m · 中国视角 · 简化边界，饼图为国家汇总。"]);
+}
+function trackColor(key,i,j){
+ const counts=new Map();
+ let best=0,value="";
+ for(let t=i;t<j;t++){
+  const v=data.samples[p.ids[t]][key],n=(counts.get(v)||0)+1;
+  counts.set(v,n);if(n>best){best=n;value=v}
+ }
+ return hue(key,value);
+}
+function context(id){
+ const canvas=$(id),w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(2,window.devicePixelRatio||1);
+ canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
+ const c=canvas.getContext("2d");c.scale(d,d);return {c,w,h};
+}
+function prepare(){
+ leaf=[];nodes=p.nodes.map(([parent,i,sh],j)=>({parent,i,sh,j,kids:[],depth:0}));
+ for(const n of nodes){
+  if(n.parent>=0){const a=nodes[n.parent];a.kids.push(n);n.depth=a.depth+1}
+  if(n.i>=0)leaf[n.i]=n;
+ }
+ for(let j=nodes.length-1;j>=0;j--){
+  const n=nodes[j];n.rank=n.i>=0?n.i:n.kids.reduce((a,b)=>a+b.rank,0)/n.kids.length;
+ }
+}
+function renderTree(){
+ const {c,w,h}=context("tree"),count=p.ids.length,focus=+$("zoom").value;
+ const low=Math.max(0,Math.min(count-focus,chosen-Math.floor(focus/2))),end=low+focus;
+ const left=low ? .14 : 0,right=end<count ? .14 : 0;
+ function x(i){
+  const f=i+.5;
+  let u=f/count;
+  if(focus)u=f<low?left*f/low:f>end?1-right*(count-f)/(count-end):left+(f-low)/focus*(1-left-right);
+  return margin+u*(w-margin-6);
+ }
+ const step=15,bottom=h-6-tracks.length*step,bar=bottom-56,floor=bar-9;
+ c.font="11px Arial, sans-serif";c.fillStyle=ink;
+ c.fillText("群体结构",1,bar+31);
+ tracks.forEach(([,label],r)=>c.fillText(label,1,bottom+step*r+13));
+ const depth=nodes.reduce((a,n)=>Math.max(a,n.depth),1);
+ for(const n of nodes){n.x=x(n.rank);n.y=n.i>=0?floor:16+(floor-23)*n.depth/depth}
+ positions=leaf.map(n=>n.x);
+ const tip=leaf[chosen],root=nodes[0];
+ if(focus){c.fillStyle="#f7f7f7";c.fillRect(x(low-.5),8,x(end-.5)-x(low-.5),h-12)}
+ c.beginPath();
+ for(const n of nodes){
+  if(n.parent<0)continue;
+  const a=nodes[n.parent];c.moveTo(n.x,n.y);c.lineTo(n.x,a.y);c.lineTo(a.x,a.y)
+ }
+ c.strokeStyle="#34393b";c.globalAlpha=.72;c.lineWidth=.8;c.stroke();c.globalAlpha=1;
+ const path=[];c.beginPath();c.moveTo(tip.x,bar);
+ for(let n=tip;n;n=nodes[n.parent]){
+  path.push(n.j);c.lineTo(n.x,n.y);
+  if(n.parent>=0)c.lineTo(n.x,nodes[n.parent].y)
+ }
+ c.lineJoin="round";c.strokeStyle="#fff";c.lineWidth=4.4;c.stroke();c.strokeStyle=hot;c.lineWidth=2.2;c.stroke();
+ c.fillStyle=hot;c.beginPath();c.arc(root.x,root.y,4,0,tau);c.fill();
+
+ let i=0;
+ while(i<count){
+  let j=i+1;const sum=p.q[i].slice();
+  while(j<count&&Math.floor(positions[j])===Math.floor(positions[i])){
+   for(let q=0;q<sum.length;q++)sum[q]+=p.q[j][q];j++;
+  }
+  const a=i?(positions[i-1]+positions[i])/2:margin,b=j<count?(positions[j-1]+positions[j])/2:w-5;
+  let y=bottom;
+  sum.forEach((v,q)=>{const height=(bottom-bar)*v/(j-i);c.fillStyle=colors.q[q];c.fillRect(a,y-height,b-a+.35,height);y-=height});
+  tracks.forEach(([key],r)=>{
+   c.fillStyle=trackColor(key,i,j);c.fillRect(a,bottom+4+step*r,b-a+.35,step-3)
+  });
+  i=j;
+ }
+ const width=Math.max(5,Math.min(24,x(chosen+.5)-x(chosen-.5)));
+ let y=bottom;
+ p.q[chosen].forEach((v,j)=>{const height=(bottom-bar)*v;c.fillStyle=colors.q[j];c.fillRect(tip.x-width/2,y-height,width,height);y-=height});
+ const selectedColors=tracks.map(([key],r)=>{
+  const color=hue(key,data.samples[p.ids[chosen]][key]);
+  c.fillStyle=color;c.fillRect(tip.x-width/2,bottom+4+step*r,width,step-3);
+  return color;
+ });
+ $("tree").dataset.strips=selectedColors.join(",");
+ $("tree").dataset.selectedX=tip.x;
+ c.strokeStyle="white";c.lineWidth=4;c.strokeRect(tip.x-width/2-1,bar-1,width+2,h-bar-4);
+ c.strokeStyle=hot;c.lineWidth=2;c.strokeRect(tip.x-width/2-1,bar-1,width+2,h-bar-4);
+ const parent=nodes[tip.parent];
+ $("tree").title=p.ids[chosen]+" · SH-like "+(parent.sh==null?"—":parent.sh.toFixed(3));
+ $("tree").dataset.path=path.join(",");$("tree").dataset.sample=p.ids[chosen];
+}
+function pie(c,x,y,r,values,emphasis=-1,hole=0){
+ let angle=-Math.PI/2;
+ const arcs=values.map((v,j)=>{const start=angle;angle+=tau*v;return {j,start,end:angle}});
+ for(const {j,start,end} of arcs.sort((a,b)=>(a.j===emphasis)-(b.j===emphasis))){
+  if(end<=start)continue;
+  const active=j===emphasis,rr=active?r*1.12:r;
+  c.beginPath();c.arc(x,y,rr,start,end);
+  if(hole)c.arc(x,y,hole,end,start,true);else c.lineTo(x,y);
+  c.closePath();c.globalAlpha=emphasis<0||active?1:.5;c.fillStyle=colors.q[j];c.fill();
+  if(active){c.strokeStyle=ink;c.lineWidth=1.6;c.stroke()}
+ }
+ c.globalAlpha=1;
+}
+function historyRing(c,x,y,r){
+ c.setLineDash([3,2]);c.strokeStyle=ink;c.lineWidth=1.2;
+ c.beginPath();c.arc(x,y,r,0,tau);c.stroke();c.setLineDash([]);
+}
+let mapCache=null;
+function drawLand(c,w,h,X,Y,country){
+ const key=[w,h].join("/");
+ const cacheable=typeof Path2D!=="undefined";
+ if(!mapCache||mapCache.key!==key){
+  const shapes=data.world.map(([names,area,rings])=>{
+   const path=cacheable?new Path2D():null;
+   function trace(target){
+    for(const points of rings){
+     for(let i=0;i<points.length;i++){
+      const [lon,lat]=points[i];
+      if(i)target.lineTo(X(lon),Y(lat));else target.moveTo(X(lon),Y(lat));
+     }
+     target.closePath();
+    }
+   }
+   if(path)trace(path);
+   return {names,area,path,trace};
+  });
+  mapCache={key,shapes};
+ }
+ c.lineJoin="round";
+ for(const active of [false,true]){
+  for(const {names,area,path,trace} of mapCache.shapes){
+   if(names.includes(country)!==active)continue;
+   c.fillStyle=active?"#ffe3a2":hue("area",area);
+   c.strokeStyle=active?hot:"#526268";c.lineWidth=active ? 1.25 : .5;
+   if(!path){c.beginPath();trace(c)}
+   c.globalAlpha=active?1:.8;
+   if(path)c.fill(path,"evenodd");else c.fill("evenodd");
+   c.globalAlpha=active?1:.7;
+   if(path)c.stroke(path);else c.stroke();
+  }
+ }
+ c.globalAlpha=1;
+}
+function geography(sample,q){
+ const {c,w,h}=context("world"),country=sample.country,selected=p.pies[country];
+ const X=lon=>(lon+180)*w/360,Y=lat=>(86-lat)*h/150;
+ drawLand(c,w,h,X,Y,country);
+ const outlined=data.world.some(([names])=>names.includes(country));
+ const entries=Object.entries(p.pies).sort((a,b)=>b[1][2]-a[1][2]),max=entries[0][1][2];
+ for(const [key,[lon,lat,n,values]] of entries){
+  const x=X(lon),y=Y(lat),r=2+Math.log(n)/Math.log(max)*w*.017;
+  if(country!==key){pie(c,x,y,r,values);if(data.historical.includes(key))historyRing(c,x,y,r+1.5)}
+ }
+ const detail=context("donut"),d=detail.c,mid=detail.w/2;
+ $("country").textContent=data.historical.includes(country)?country+" · 历史":country||sample.raw||"国家未记录";
+ $("country").title=sample.raw+(selected?" · n="+selected[2]:"");
+ $("world").dataset.country=selected||outlined?country:"";$("donut").dataset.component="";
+ if(selected){
+  const [lon,lat,n,values]=selected,x=X(lon),y=Y(lat),r=Math.max(8,w*.025);
+  c.beginPath();c.arc(x,y,r+4,0,tau);c.fillStyle="white";c.fill();c.lineWidth=2;c.strokeStyle=hot;c.stroke();
+  if(data.historical.includes(country))historyRing(c,x,y,r+7);
+  pie(c,x,y,r,values,q);
+  pie(d,mid,mid,mid*.83,values,q,mid*.52);
+  d.fillStyle=ink;d.textAlign="center";d.font="bold 12px Arial";d.fillText("Q"+(q+1),mid,mid+4);
+  $("fraction").textContent=pct(values[q]);
+  $("donut").dataset.component=q+1;
+ }else{
+  $("fraction").textContent="无对应饼图";
+ }
+}
+function pcaAxisLabel(axis,index){
+ const values=(data.pcaVariance||{})[sg];
+ const value=Array.isArray(values)?values[index]:undefined;
+ return Number.isFinite(value)?axis+" ("+value.toFixed(2)+"%)":axis;
+}
+function renderPcaPlot(id,yAxis,yVarianceIndex,yPointIndex,points,sample,sel,x0,x1){
+ const canvas=$(id),{c,w,h}=context(id);
+ c.clearRect(0,0,w,h);
+ const xLabel=pcaAxisLabel("PC1",0),yLabel=pcaAxisLabel(yAxis,yVarianceIndex);
+ canvas.dataset.sample=sample;
+ canvas.dataset.points=String(points.length);
+ canvas.dataset.pc=sel?sel[1].toFixed(6)+","+sel[yPointIndex].toFixed(6):"";
+ canvas.dataset.xRange=x0.toFixed(6)+","+x1.toFixed(6);
+ canvas.dataset.xLabel=xLabel;canvas.dataset.yLabel=yLabel;
+ canvas.dataset.ring="";canvas.dataset.ringX="";canvas.dataset.ringY="";
+ if(!points.length)return;
+ const padL=34,padR=10,padT=8,padB=26,plotW=w-padL-padR,plotH=h-padT-padB;
+ const fontSize=Math.max(8,Math.min(11,Math.min(w/28,h/10)));
+ const ys=points.map(v=>v[yPointIndex]);
+ let y0=Math.min(...ys),y1=Math.max(...ys);
+ if(y1-y0<1e-9){y0-=1;y1+=1}
+ const X=v=>padL+(v-x0)/(x1-x0)*plotW,Y=v=>padT+plotH-(v-y0)/(y1-y0)*plotH;
+ c.strokeStyle="#8c9499";c.lineWidth=1;
+ c.beginPath();c.moveTo(padL,padT);c.lineTo(padL,padT+plotH);c.lineTo(padL+plotW,padT+plotH);c.stroke();
+ c.fillStyle=ink;c.font=fontSize+"px Arial, sans-serif";c.textAlign="center";
+ c.fillText(xLabel,padL+plotW/2,h-7);
+ c.save();c.translate(10,padT+plotH/2);c.rotate(-Math.PI/2);c.fillText(yLabel,0,0);c.restore();
+ c.globalAlpha=.55;
+ for(const point of points){
+  if(point[0]===sample)continue;
+  c.beginPath();c.arc(X(point[1]),Y(point[yPointIndex]),1.2,0,tau);c.fillStyle=hue("evo",data.samples[point[0]].evo);c.fill();
+ }
+ c.globalAlpha=1;
+ if(sel){
+  const x=X(sel[1]),y=Y(sel[yPointIndex]);
+  c.beginPath();c.arc(x,y,6.4,0,tau);c.lineWidth=3;c.strokeStyle="#fff";c.stroke();
+  c.lineWidth=2;c.strokeStyle=hot;c.stroke();
+  c.beginPath();c.arc(x,y,3.2,0,tau);c.fillStyle=hue("evo",data.samples[sample].evo);c.fill();
+  canvas.dataset.ring="2";canvas.dataset.ringX=x.toFixed(3);canvas.dataset.ringY=y.toFixed(3);
+ }
+}
+function renderPca(){
+ const table=((data.pca||{})[sg])||{};
+ const points=[];
+ for(const id of p.ids){
+  const xy=table[id];
+  if(Array.isArray(xy)&&xy.length>=3&&xy.slice(0,3).every(Number.isFinite))points.push([id,xy[0],xy[1],xy[2]]);
+ }
+ const sample=p.ids[chosen],sel=points.find(v=>v[0]===sample);
+ $("pcaNote").textContent=points.length?(sel?"":"本样本无 PCA 坐标"):"本亚基因组无 PCA 坐标";
+ let x0=0,x1=1;
+ if(points.length){
+  const xs=points.map(v=>v[1]);
+  x0=Math.min(...xs);x1=Math.max(...xs);
+  if(x1-x0<1e-9){x0-=1;x1+=1}
+ }
+ renderPcaPlot("pca12","PC2",1,2,points,sample,sel,x0,x1);
+ renderPcaPlot("pca13","PC3",2,3,points,sample,sel,x0,x1);
+}
+function show(){
+ const name=p.ids[chosen],s=data.samples[name],q=p.dominant[chosen],v=p.q[chosen];
+ $("identity").textContent=name;
+ $("identity").title=["定位选中样本",s.material,s.detail,...v.map((x,j)=>"Q"+(j+1)+" "+pct(x))].filter(Boolean).join(" · ");
+ renderTree();renderPca();geography(s,q);renderList();
+}
+function renderList(){
+ const start=Math.max(0,Math.floor($("scroll").scrollTop/rowH)-3);
+ const stop=Math.min(indices.length,start+Math.ceil($("scroll").clientHeight/rowH)+7);
+ let html="";
+ for(let j=start;j<stop;j++){
+  const i=indices[j],id=p.ids[i],s=data.samples[id],q=p.dominant[i];
+  const sub=(a,b)=>'<span title="'+esc(a)+' · '+esc(b)+'">'+esc(a||"—")+'<small>'+esc(b||"—")+'</small></span>';
+  html+='<button class="cols item" style="top:'+j*rowH+'px" data-index="'+i+'" aria-pressed="'+(i===chosen)+'">'+
+    '<span class="sample" title="'+esc(id)+'">'+esc(id)+'<small>'+esc(s.ploidy)+'</small></span>'+
+    sub(s.evo,s.status)+sub(s.pop,"C"+p.clusters[q]+" · "+pct(p.q[i][q]))+sub(s.area,s.raw||s.country)+'</button>';
+ }
+ $("list").innerHTML=html;
+ const j=indices.indexOf(chosen);
+ $("prev").disabled=j<=0;$("next").disabled=j>=indices.length-1;
+}
+function positionList(){
+ const j=indices.indexOf(chosen);
+ if(j>=0)$("scroll").scrollTop=Math.max(0,(j+.5)*rowH-$("scroll").clientHeight/2);
+}
+function select(i,center=true){
+ if(i<0||i>=p.ids.length)return;
+ chosen=i;$("notice").textContent="";
+ if(center)positionList();
+ show();
+}
+function filter(){
+ const term=$("search").value.trim().toLowerCase(),label=$("classFilter").value;
+ indices=[];
+ p.ids.forEach((name,i)=>{
+  const s=data.samples[name];
+  if((!label||label===s.evo)&&(!term||[name,s.material,s.evo,s.pop,s.area,s.country,s.raw].some(x=>x&&x.toLowerCase().includes(term))))indices.push(i)
+ });
+ $("list").style.height=indices.length*rowH+"px";$("scroll").scrollTop=0;
+ $("notice").textContent=indices.length?"":"无匹配样本，左图保留上次选中项";
+ renderList();
+}
+function reset(){$("search").value="";$("classFilter").value="";filter();positionList();renderList()}
+function change(next,id){
+ sg=next;p=data.panels[sg+$("k").value];prepare();legend();
+ document.querySelectorAll("[data-s]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===sg));
+ $("classFilter").innerHTML='<option value="">全部演化分类</option>'+[...new Set(p.ids.map(x=>data.samples[x].evo))].sort().map(x=>'<option>'+esc(x)+'</option>').join("");
+ const index=p.ids.indexOf(id);
+ chosen=index>=0?index:0;reset();show();
+ if(index<0)$("notice").textContent=id+" 不在本亚基因组，已切换至首行";
+}
+$("scroll").onscroll=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(renderList)};
+$("list").onclick=e=>{const b=e.target.closest("button");if(b)select(+b.dataset.index,false)};
+$("search").oninput=filter;$("classFilter").onchange=filter;
+$("search").onkeydown=e=>{if(e.key==="Enter"&&indices.length){const j=indices.find(i=>p.ids[i].toLowerCase()===$("search").value.trim().toLowerCase());select(j??indices[0])}};
+ $("identity").onclick=$("reset").onclick=reset;
+$("prev").onclick=()=>select(indices[indices.indexOf(chosen)-1]??-1);
+$("next").onclick=()=>select(indices[indices.indexOf(chosen)+1]??-1);
+$("zoom").onchange=()=>{renderTree();renderPca()};
+$("tree").onclick=e=>{if(e.offsetX<margin)return;let i=0;while(i+1<positions.length&&(positions[i]+positions[i+1])/2<e.offsetX)i++;if(!indices.includes(i))reset();select(i)};
+$("k").onchange=()=>change(sg,p.ids[chosen]);
+document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>change(b.dataset.s,p.ids[chosen]));
+change("B","DE091A");
+const resizeObserver=new ResizeObserver(()=>{renderTree();renderPca();geography(data.samples[p.ids[chosen]],p.dominant[chosen]);renderList()});
+resizeObserver.observe($("tree"));resizeObserver.observe($("pca12"));resizeObserver.observe($("pca13"));
+</script></html>

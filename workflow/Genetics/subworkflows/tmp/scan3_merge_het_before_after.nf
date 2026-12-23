@@ -2,9 +2,11 @@
 /*
  * Heterozygosity change of merged germplasms: before merge vs after merge.
  *
- * "Before" is the pre-merge pfile of the same chromosome (every source taxon as
- * its own sample, main_raw/chr006.plink2 published as chr006_all). "After" is
- * the scan3 pfile for the same library (one sample per final taxon, chr006_final).
+ * "Before" is the pre-merge pfile of the same chromosome (every source taxon
+ * as its own sample; for chr6, main_raw/chr006.plink2 published as
+ * chr006_all). "After" is the scan3 pfile for the same library (one sample per
+ * final taxon, e.g. chr006_final). Inputs are staged as before.* / after.* so
+ * the entry works for any chromosome, not only chr6.
  * PLINK2 --het runs on both, then each merged germplasm's heterozygosity is
  * compared with the median of its own sources, which removes the between-sample
  * coverage spread that dominates a merged-vs-unmerged comparison.
@@ -48,8 +50,10 @@ process scan3_merge_het_before_after {
     publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/logs", mode: 'copy', pattern: "*.log"
 
     input:
-    tuple path(all_pgen), path(all_pvar), path(all_psam), \
-          path(final_pgen), path(final_pvar), path(final_psam), path(merge_map)
+    tuple path(all_pgen, stageAs: 'before.pgen'), path(all_pvar, stageAs: 'before.pvar'), \
+          path(all_psam, stageAs: 'before.psam'), \
+          path(final_pgen, stageAs: 'after.pgen'), path(final_pvar, stageAs: 'after.pvar'), \
+          path(final_psam, stageAs: 'after.psam'), path(merge_map)
 
     output:
     path("*.info.tsv"), emit: info
@@ -59,9 +63,9 @@ process scan3_merge_het_before_after {
     script:
     """
     set -euo pipefail
-    plink2 --pfile chr006_all --het --threads ${task.cpus} --memory 110000 \
+    plink2 --pfile before --het --threads ${task.cpus} --memory 110000 \
         --out het_all > het_all.log 2>&1
-    plink2 --pfile chr006_final --het --threads ${task.cpus} --memory 110000 \
+    plink2 --pfile after --het --threads ${task.cpus} --memory 110000 \
         --out het_final > het_final.log 2>&1
 
     cat > run_check.py <<'PY'

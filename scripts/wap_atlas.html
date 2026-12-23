@@ -1,0 +1,4060 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WAP Association Atlas</title>
+<style>
+:root{--ink:#192227;--muted:#5b6871;--rule:#d4dade;--before:#2868a8;--after:#ad371f;--lead:#b58a00;--accent:#2f6f9f;--accent-soft:#edf4f9}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:#fff;color:var(--ink)}
+body{font:13px/1.32 Arial,Helvetica,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1880px;margin:0 auto;padding:12px 24px 28px}
+.edition{font-size:11px;color:var(--muted);white-space:nowrap}
+.controls,.filters,.figureToolbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;border-bottom:1px solid var(--rule);padding:6px 0;font-size:12px}
+.controls{gap:5px 8px;padding:6px 0}
+.figureToolbar{gap:5px 10px;padding:4px 0}
+.figureToolbar .seg button{font-size:11px;padding:2px 6px}
+.figureToolbar .pager{margin-left:0}
+.controlGroup{display:flex;flex-wrap:wrap;align-items:center;gap:4px 7px;min-width:0;padding:2px 0;border:0;border-radius:0;background:transparent}
+.controlGroup+.controlGroup{border-left:1px solid var(--rule);padding-left:10px}
+.groupLabel{font-size:9px;line-height:1;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-right:1px}
+.controls .meta{margin-left:0}
+.controls .seg button{font-size:11px;padding:2px 6px}
+label{color:var(--muted);display:inline-flex;align-items:center;gap:4px}
+select,input,button{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--rule);border-radius:2px;padding:2px 5px}
+button{cursor:pointer;padding:3px 7px}
+button:hover{border-color:#8c9ba5;background:#f6f8f9}
+select:hover,input:hover{border-color:#a8b5bf}
+button[aria-pressed="true"],button.active{background:var(--accent-soft);border-color:#6f95b3;color:#123f5c;box-shadow:inset 0 -2px 0 var(--accent);font-weight:700}
+button[aria-pressed="true"]:hover,button.active:hover{background:#e5eff7}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #7ea3bf;outline-offset:1px}
+th button[aria-sort="ascending"],th button[aria-sort="descending"]{background:var(--accent-soft);color:#123f5c}
+input[type=number]{width:100px}input[type=search]{width:140px}
+#notice{min-height:0;font-size:12px;color:var(--after);padding:4px 0}
+#notice:empty{display:none}
+.figure{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);column-gap:28px;row-gap:0;align-items:start;min-width:0;max-width:100%}
+.panel{padding:6px 0 7px;border-top:1px solid var(--rule);min-width:0;max-width:100%}
+.panel:first-child{border-top:0}
+#panelDetails{border-top:1px solid var(--rule)}
+.panelHead{display:flex;align-items:center;gap:8px;min-height:20px;flex-wrap:wrap}
+.plots,.side{display:contents}
+#panelA,#panelB{border-top:0;align-self:stretch}
+#panelA{grid-column:1;grid-row:1}#panelB{grid-column:2;grid-row:1}
+#panelC{grid-column:1;grid-row:2}#panelDetails{grid-column:2;grid-row:2}
+#panelD{grid-column:1;grid-row:3}
+.lower{display:contents}
+#panelE{grid-column:2;grid-row:3;width:100%;max-width:none}
+#panelF{grid-column:1 / -1;grid-row:4}
+.topPanel .panelHead{height:30px;gap:6px;flex-wrap:nowrap;overflow:hidden}
+.topPanel .panelHead .meta{font-size:10px}
+.topPanel .panelFoot{min-height:0;max-height:none;overflow:visible;padding-top:1px}
+.qqMini{display:inline-flex;align-items:baseline;gap:6px;margin-left:auto;white-space:nowrap;flex-shrink:0}
+.miniStat{display:inline-flex;align-items:baseline;gap:3px;height:24px}
+.miniStat span{font-size:8px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.miniStat span .lambda{text-transform:none}
+.miniStat b{font-size:14px;font-weight:400}
+.letter{font:700 20px Georgia,"Times New Roman",serif;margin-right:2px}
+h2{font-size:13px;font-weight:700;margin:0;letter-spacing:.015em}
+.meta{margin-left:auto;font-size:11px;color:var(--muted)}
+.seg{display:inline-flex;gap:0}
+.seg button{border-radius:0;margin-left:-1px}
+.seg button:first-child{border-radius:2px 0 0 2px;margin-left:0}
+.seg button:last-child{border-radius:0 2px 2px 0}
+canvas{display:block;width:100%;height:auto;background:#fff}
+#manhattan,#qq{height:290px}#genes{height:120px}#heatmap{height:340px}
+#lambdaScatter{width:100%;height:auto;aspect-ratio:1/1}
+.pager{display:inline-flex;align-items:center;gap:3px;margin-left:8px}
+.pager button{padding:0 5px;line-height:18px}
+.pager span{font-size:10px;color:var(--muted);min-width:24px;text-align:center}
+.axisNote,.tileNote{font-size:11px;color:var(--muted);min-height:15px;padding-top:3px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--muted);padding:4px 0 0}
+.printContext{display:none;margin-left:auto;font-size:8px;font-weight:400;color:var(--muted);white-space:nowrap}
+.scaleBar{width:120px;height:8px;border:1px solid var(--rule)}
+.legendText{display:flex;justify-content:space-between;width:120px;font-size:10px}
+.scaleGroup{display:flex;flex-direction:column;gap:2px;width:120px}
+.selected{display:grid;grid-template-columns:110px minmax(0,1fr);gap:4px 10px;font-size:12px;margin-top:4px}
+.selected dt{color:var(--muted)}.selected dd{margin:0}
+.legendKey{display:inline-flex;align-items:center;gap:4px}
+.lambdaKey{font-size:10px;line-height:1;margin-right:3px}
+.cloneSymbol{font-size:10px;line-height:1}
+.cloneLegend{padding-top:2px}
+.geneChooser{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;padding:4px 0;font-size:11px;color:var(--muted)}
+.geneChooser button{font-size:11px;padding:2px 6px}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.dash{display:inline-block;width:14px;border-top:1px dashed var(--muted)}
+.tableWrap{max-height:380px;max-width:100%;min-width:0;overflow-x:auto;overflow-y:auto;border-top:1px solid var(--rule)}
+table{width:100%;border-collapse:collapse;font-size:11px}
+th{text-align:left;position:sticky;top:0;background:#fff;border-bottom:1px solid var(--rule);padding:0;z-index:1}
+th button{border:0;border-radius:0;width:100%;text-align:left;padding:4px 4px;font-weight:700;font-size:10px;white-space:nowrap}
+td{padding:3px 4px;border-bottom:1px solid #eef1f3;white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis}
+tr[data-family]{cursor:pointer}tbody tr:hover{background:#f5f7f8}tbody tr.sel{background:#f1efe9;font-weight:700}
+.filePick{position:relative;color:var(--ink);border:1px solid var(--rule);padding:2px 6px;border-radius:2px}
+.filePick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+#tip{position:fixed;z-index:10;pointer-events:none;background:#fff;border:1px solid #87949d;padding:5px 7px;font-size:11px;max-width:320px;white-space:pre-line;overflow-wrap:anywhere;box-shadow:2px 2px 0 #e6eaed}
+#tip[hidden]{display:none}
+.tableFilters{display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:4px 0}
+.tableFilters select{max-width:140px}
+@media(max-width:1050px){
+.figure{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;width:100%;min-width:0;max-width:100%}
+#panelA,#panelB,#panelC,#panelD,#panelDetails{align-self:auto;grid-column:1;min-width:0}
+#panelA{order:1;grid-row:1}#panelB{order:2;grid-row:2}#panelDetails{order:3;grid-row:3}#panelC{order:4;grid-row:4}#panelD{order:5;grid-row:5}
+.lower{display:grid;grid-column:1;grid-row:6;order:6;grid-template-columns:minmax(0,1fr);min-width:0}
+#panelE{grid-column:auto;grid-row:auto;order:1;max-width:420px}
+#panelF{grid-column:auto;grid-row:auto;order:2}
+.topPanel .panelHead{height:auto;flex-wrap:wrap;overflow:visible}
+.topPanel .panelFoot{min-height:0;max-height:none}
+}
+@media(max-width:650px){main{padding:10px 12px}.controlGroup{flex:1 1 100%}.controlGroup+.controlGroup{border-left:0;padding-left:0}.figureToolbar .controlGroup{flex:0 1 auto}.controls .seg{flex-wrap:wrap;gap:2px}.figureToolbar .seg{flex-wrap:wrap;gap:2px}.controls .seg button{border-radius:2px;margin-left:0}.figureToolbar .seg button{border-radius:2px;margin-left:0}#manhattan,#qq{height:230px}#heatmap{height:270px}.selected{grid-template-columns:95px minmax(0,1fr)}#panelA .panelHead{height:auto;flex-wrap:wrap}}
+@media print{
+@page{size:A4 landscape;margin:9mm}
+html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+main{max-width:none;padding:0}
+.controls,.filters,.figureToolbar,.tableFilters,.pager,#tip,.filePick,#notice,#cloneLegend,#panelF{display:none!important}
+.figure{display:grid;grid-template-columns:3fr 1fr;column-gap:6mm;row-gap:0}
+.plots,.side,.lower{display:contents}
+#panelA,#panelB,#panelC,#panelD,#panelDetails,#panelE,#panelF{align-self:auto;min-width:0;order:0}
+#panelA{grid-column:1;grid-row:1;border-top:0}#panelB{grid-column:2;grid-row:1;border-top:0}
+#panelC{grid-column:1;grid-row:2}#panelDetails{grid-column:2;grid-row:2}
+#panelD{grid-column:1;grid-row:3}#panelE{grid-column:2;grid-row:3;width:100%;max-width:none}
+#panelA .panelHead,#panelB .panelHead{height:30px;flex-wrap:nowrap;overflow:hidden}
+.panel{padding:3px 0 4px;break-inside:avoid}
+#manhattan,#qq{height:200px}
+#genes{height:90px}
+#heatmap{height:200px}
+.printContext{display:inline}
+.tableWrap{max-height:none;overflow:visible}body{font-size:10px}
+}
+</style>
+</head>
+<body>
+<main id="app" aria-label="WAP Association Atlas">
+<div class="edition" id="edition" hidden></div>
+<div class="controls" aria-label="Atlas controls">
+<div class="controlGroup" role="group" aria-label="Analysis">
+<span class="groupLabel">Analysis</span>
+<label>Trait<select id="traitSelect" aria-label="Trait"></select></label>
+<label>Mask<select id="maskSelect" aria-label="Variant mask"><option value="plof">Loss of function (LoF)</option><option value="protein">Protein-altering</option></select></label>
+<label>Test<select id="testSelect" aria-label="Association test"><option value="burden">Burden</option><option value="skat">SKAT (kernel)</option></select></label>
+</div>
+<div class="controlGroup" role="group" aria-label="View">
+<span class="groupLabel">View</span>
+<label>Chromosome<select id="chromSelect" aria-label="Chromosome"></select></label>
+<label>Center (bp)<input id="centerInput" type="number" min="1" step="1" aria-label="Center in base pairs"></label>
+<span class="seg" role="group" aria-label="Zoom presets">
+<button id="zoomGenome" title="Genome-wide view">Genome</button><button id="zoomChr" title="Whole chromosome">Chromosome</button><button id="zoom100mb">100 Mb</button><button id="zoom10mb">10 Mb</button><button id="zoom1mb">1 Mb</button><button id="zoom100kb">100 kb</button><button id="zoom10kb">10 kb</button>
+</span>
+<span class="seg" role="group" aria-label="Pan">
+<button id="panLeft" aria-label="Pan left" title="Pan left">◀</button><button id="panRight" aria-label="Pan right" title="Pan right">▶</button>
+</span>
+</div>
+<div class="controlGroup" role="group" aria-label="Gene">
+<span class="groupLabel">Gene</span>
+<label>Search<input id="geneSearch" type="search" list="geneList" placeholder="Gene ID or name" aria-label="Search genes"><datalist id="geneList"></datalist></label>
+<button id="jumpLead" title="Jump to lead gene ±50 kb">Lead gene ±50 kb</button>
+</div>
+<div class="controlGroup" role="group" aria-label="Data and export">
+<span class="groupLabel">Data</span>
+<label class="filePick" id="directoryLabel"><span id="directoryLabelText">Load full data folder</span><input id="directory" type="file" webkitdirectory multiple aria-label="Select full data folder"></label>
+<span id="dirStatus" class="meta"></span>
+<button id="printButton">Print</button><button id="exportButton">Export figure</button><button id="resetButton">Reset</button>
+</div>
+</div>
+<div class="figureToolbar" id="figureToolbar" role="group" aria-label="Figure controls">
+<div class="controlGroup" role="group" aria-label="Model">
+<span class="groupLabel">Model</span>
+<span class="seg" role="group" aria-label="Model display"><button id="modelBefore">Before</button><button id="modelAfter">After</button><button id="modelBoth">Both</button></span>
+</div>
+<div class="controlGroup" role="group" aria-label="Matrix">
+<span class="groupLabel">Matrix</span>
+<span class="seg" role="group" aria-label="Matrix kind"><button id="kindLd">Common LD r²</button><button id="kindR">Gene burden r</button><button id="kindR2">Gene burden r²</button></span>
+</div>
+<span class="pager" id="genePager" aria-label="Gene pages" hidden><button id="genePrev" aria-label="Previous genes" title="Previous genes">‹</button><span id="genePage"></span><button id="geneNext" aria-label="Next genes" title="Next genes">›</button></span>
+</div>
+<div id="notice" role="status" aria-live="polite"></div>
+<div id="geneChooser" class="geneChooser" role="group" aria-label="Plant architecture search matches" hidden></div>
+<div class="figure">
+<section class="plots" aria-label="Genomic views">
+<article class="panel topPanel" id="panelA">
+<div class="panelHead"><h2 aria-label="A Gene-based Manhattan"><span class="letter">A</span></h2>
+<span class="meta" id="manMeta" hidden></span></div>
+<canvas id="manhattan" role="img" aria-label="Manhattan plot of gene-based association signals"></canvas>
+<div class="panelFoot"><div class="legend"><span class="legendKey"><i class="dot" style="background:var(--before)"></i>Before</span><span class="legendKey"><i class="dot" style="background:var(--after)"></i>After</span><span class="legendKey" id="thresholdLegend"></span><span class="legendKey" id="cloneLegendA" hidden><span class="cloneSymbol" style="color:#008b8b">◆</span>Plant architecture</span><span class="printContext" id="printContext"></span></div><div class="axisNote" id="manNote" hidden></div></div>
+</article>
+<article class="panel" id="panelC">
+<div class="panelHead"><h2 aria-label="C Gene browser"><span class="letter">C</span></h2>
+<span class="meta" id="geneMeta"></span></div>
+<canvas id="genes" role="img" aria-label="Gene browser aligned to the genomic axis"></canvas>
+<div class="legend cloneLegend" id="cloneLegend" hidden><span class="legendKey"><span class="cloneSymbol" style="color:#008b8b">◆</span>Plant architecture</span></div>
+</article>
+<article class="panel" id="panelD">
+<div class="panelHead"><h2 id="panelDTitle" aria-label="D Association matrix"><span class="letter">D</span></h2>
+<span class="meta" id="tileMeta"></span></div>
+<canvas id="heatmap" role="img" aria-label="Inverted triangular linkage disequilibrium or gene-burden heatmap"></canvas>
+<div class="legend" id="heatLegend"></div>
+<div class="tileNote" id="heatNote"></div>
+</article>
+</section>
+<aside class="side" aria-label="Selection and analyses">
+<section class="panel" id="panelDetails">
+<dl class="selected">
+<dt>Gene</dt><dd id="detailsGene">—</dd>
+<dt>Position</dt><dd id="detailsPosition">—</dd>
+<dt>Change</dt><dd id="detailsChange">—</dd>
+<dt>Before</dt><dd id="detailsBefore">—</dd>
+<dt>After</dt><dd id="detailsAfter">—</dd>
+</dl>
+</section>
+<article class="panel topPanel" id="panelB">
+<div class="panelHead"><h2 aria-label="B QQ plot"><span class="letter">B</span></h2>
+<div class="qqMini">
+<span class="miniStat" id="qqBeforeStats"><span><span class="lambda">λ</span> before</span><b id="qqBefore">—</b></span>
+<span class="miniStat" id="qqAfterStats"><span><span class="lambda">λ</span> after</span><b id="qqAfter">—</b></span>
+</div></div>
+<canvas id="qq" role="img" aria-label="Paired quantile-quantile plot for baseline and LMM"></canvas>
+<div class="panelFoot"><div class="axisNote" id="qqNote"></div></div>
+</article>
+</aside>
+<section class="lower" aria-label="Lambda calibration and all analyses">
+<article class="panel" id="panelE">
+<div class="panelHead"><h2 aria-label="E Lambda calibration"><span class="letter">E</span></h2><span class="seg lambdaMask" role="group" aria-label="Lambda mask filter"><button id="lambdaLoF" aria-label="Show LoF lambda analyses" aria-pressed="false"><span class="lambdaKey" style="color:#2868a8" aria-hidden="true">●</span>LoF</button><button id="lambdaProtein" aria-label="Show protein-altering lambda analyses" aria-pressed="false"><span class="lambdaKey" style="color:#ad371f" aria-hidden="true">◆</span>Protein-altering</button><button id="lambdaBoth" aria-label="Show both lambda masks" aria-pressed="true">Both</button></span></div>
+<canvas id="lambdaScatter" role="img" aria-label="Scatterplot of lambda before against lambda after for filtered analyses"></canvas>
+</article>
+<article class="panel" id="panelF">
+<div class="panelHead"><h2 aria-label="F All analyses"><span class="letter">F</span></h2><span class="meta" id="tableCount"></span></div>
+<div class="tableFilters" role="group" aria-label="Table filters">
+<select id="filterTrait" aria-label="Filter by trait"><option value="">All traits</option></select>
+<select id="filterMask" aria-label="Filter by mask"><option value="">Both</option><option value="plof">Loss of function (LoF)</option><option value="protein">Protein-altering</option></select>
+<select id="filterTest" aria-label="Filter by test"><option value="">All tests</option><option value="burden">Burden</option><option value="skat">SKAT (kernel)</option></select>
+<input id="analysisFilter" type="search" placeholder="Filter analyses" aria-label="Filter analyses">
+</div>
+<div class="tableWrap">
+<table aria-label="All paired analyses">
+<thead><tr>
+<th><button id="sortTrait" data-sort="trait">Trait</button></th>
+<th><button id="sortMask" data-sort="mask">Mask</button></th>
+<th><button id="sortMethod" data-sort="method">Test</button></th>
+<th><button id="sortSamples" data-sort="n">N samples</button></th>
+<th><button id="sortGenes" data-sort="count">Genes</button></th>
+<th><button id="sortLambdaBefore" data-sort="lambdaBefore">λ before</button></th>
+<th><button id="sortLambdaAfter" data-sort="lambdaAfter">λ after</button></th>
+<th><button id="sortHitsBefore" data-sort="hitsBefore">Hits before</button></th>
+<th><button id="sortHitsAfter" data-sort="hitsAfter">Hits after</button></th>
+<th><button id="sortLead" data-sort="lead">Lead</button></th>
+</tr></thead>
+<tbody id="analysisRows"></tbody>
+</table>
+</div>
+</article>
+</section>
+</div>
+</main>
+<div id="tip" hidden></div>
+<script>
+/*__WAP_TILES__*/
+</script>
+<script>
+/*__WAP_DATA__*/
+</script>
+<script>
+(async function () {
+"use strict";
+const $ = (id) => document.getElementById(id);
+const MASK_LABEL = { plof: "LoF", protein: "Protein-altering" };
+const METHOD_LABEL = { burden: "Burden", skat: "SKAT" };
+const MODEL_LABEL = { before: "Before", after: "After", both: "Both" };
+const ZOOM_SPAN = { "100Mb": 100000000, "10Mb": 10000000, "1Mb": 1000000, "100kb": 100000, "10kb": 10000 };
+const MARGIN = { left: 56, right: 16, top: 14, bottom: 26 };
+const PALETTE = {
+  before: "#2868a8", beforeLight: "#84afd6", after: "#ad371f", afterLight: "#dba08d",
+  ink: "#192227", muted: "#5b6871", rule: "#d4dade", lead: "#b58a00",
+};
+const CLONE_COLOR = "#008b8b";
+const CLONE_SYMBOL = "◆";
+let DATA = null;
+const state = {
+  chroms: [], chromLength: new Map(), genesByChrom: new Map(), geneById: new Map(),
+  families: [], traits: [], family: null, familyKey: "",
+  points: null, pointsByChrom: new Map(), paintedSizes: {}, pointsCache: new Map(), pointToken: 0,
+  gene: null, model: "both", kind: "ld", hasCommonLd: false, liteCoverage: null, view: null, center: 1, genePage: 0, genePageCount: 1, geneFollow: false, heatCollapsed: false, dMode: "genome", resizeAfterTiles: false,
+  sort: { key: "lambdaAfter", dir: "desc" }, analysisFilter: "",
+  qqCache: new Map(), tiles: null, tileToken: 0, localFiles: 0, genomeLdCache: new Map(),
+  genomeBurdenCache: new Map(), genomeBurdenPending: new Map(), genomeBurdenErrors: new Map(), genomeBurdenEpoch: 0,
+  genomeBurdenToken: 0, genomeBurdenContext: "", genomeBurdenRenderQueued: false,
+  tableTrait: "", tableMask: "", tableMethod: "",
+  clones: new Map(), cloneGenes: [], cloneMode: "Architecture", cloneLabel: "Plant architecture",
+  cloneAnchors: new Map(), cloneAnchorsByChrom: new Map(),
+};
+function clamp(value, low, high) { return Math.max(low, Math.min(high, value)); }
+function finiteNumber(value) { return typeof value === "number" && Number.isFinite(value); }
+function fmtInt(value) {
+  return finiteNumber(value) ? Math.round(value).toLocaleString("en-US") : "—";
+}
+function fmtLambda(value) { return finiteNumber(value) ? Number(value).toFixed(3) : "—"; }
+function fmtBp(value) { return finiteNumber(value) ? fmtInt(value) + " bp" : "—"; }
+function fmtP(value) {
+  if (!finiteNumber(value)) return "—";
+  const p = Math.pow(10, -Math.min(value, 300));
+  return `−log10 p = ${value.toFixed(2)} (p = ${p.toExponential(1)})`;
+}
+function escapeHtml(value) {
+  return String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[ch]));
+}
+const WAP_COMMON_LD_N = 1993;
+const GENOME_BURDEN_MAX_DISTANCE = 10000000;
+const GENOME_BURDEN_WIDTH = 192;
+function matrixKindLabel(kind) {
+  return (COLOR_SCALES[kind || state.kind] || COLOR_SCALES.ld).label;
+}
+function dSampleLabel(kind) {
+  return (kind || state.kind) === "ld"
+    ? `WAP n=${fmtInt(WAP_COMMON_LD_N)}`
+    : `trait n=${fmtInt(Number(state.family && state.family.n) || 0)}`;
+}
+function dTriangleTitle(kind) {
+  return `${matrixKindLabel(kind)} triangle · ${dSampleLabel(kind)}`;
+}
+function isGenomeOverview() {
+  return Boolean(state.view && state.view.mode === "Genome" && (state.kind !== "ld" || state.hasCommonLd));
+}
+function dPanelTitle(kind) {
+  if (isGenomeOverview()) {
+    return kind === "ld" ? `Common LD r² · ${dSampleLabel("ld")}` : `${matrixKindLabel(kind)} · ${dSampleLabel(kind)}`;
+  }
+  return dTriangleTitle(kind);
+}
+function updateKindPresentation() {
+  const kind = state.kind;
+  const overview = isGenomeOverview();
+  const title = dPanelTitle(kind);
+  const panel = $("panelDTitle");
+  if (panel) {
+    panel.innerHTML = '<span class="letter">D</span>';
+    panel.setAttribute("aria-label", `D ${title}`);
+  }
+  const heatmap = $("heatmap");
+  if (!heatmap) return;
+  heatmap.setAttribute("title", title);
+  heatmap.setAttribute("aria-label", overview
+    ? kind === "ld"
+      ? title
+      : `Per-chromosome gene-burden ${kind === "r" ? "r" : "r²"} overview · ${dSampleLabel(kind)}`
+    : kind === "ld"
+      ? "Inverted triangular common LD r² heatmap"
+      : kind === "r"
+        ? "Inverted triangular gene-burden r heatmap"
+        : "Inverted triangular gene-burden r² heatmap");
+}
+function needsFullDataFolder() {
+  return Boolean(DATA && DATA.version === "full" && state.localFiles === 0
+    && typeof location !== "undefined" && location && location.protocol === "file:");
+}
+function fullDataFolderInstruction() {
+  return "On file://, load the full data folder to view LD and burden tiles.";
+}
+function familyKey(family) { return `${family.trait}|${family.mask}|${family.method}`; }
+function atlasHasCommonLd(data) {
+  if (!data) return false;
+  if (data.version === "full") return true;
+  const lite = data.lite;
+  if (lite && Array.isArray(lite.ld) && lite.ld.length) return true;
+  const chromosomes = lite && lite.chromosomes;
+  if (!chromosomes || typeof chromosomes !== "object") return false;
+  return Object.values(chromosomes).some((info) => info && Array.isArray(info.ld) && info.ld.length > 0);
+}
+const POINTS_CACHE_LIMIT = 4;
+function cachedFamilyPoints(key) {
+  if (!state.pointsCache.has(key)) return null;
+  const points = state.pointsCache.get(key);
+  state.pointsCache.delete(key);
+  state.pointsCache.set(key, points);
+  return points;
+}
+function cacheFamilyPoints(key, points) {
+  state.pointsCache.delete(key);
+  state.pointsCache.set(key, points);
+  while (state.pointsCache.size > POINTS_CACHE_LIMIT) {
+    state.pointsCache.delete(state.pointsCache.keys().next().value);
+  }
+}
+function chromSortValue(name) {
+  const match = /^chr(\d+)([A-Za-z]+)?$/.exec(String(name));
+  return match ? [Number(match[1]), String(match[2] || "")] : [999, String(name)];
+}
+function compareChrom(a, b) {
+  const [an, as] = chromSortValue(a), [bn, bs] = chromSortValue(b);
+  return an - bn || as.localeCompare(bs);
+}
+function normalizeStrand(value) {
+  const text = String(value == null ? "" : value).trim();
+  if (text === "+" || text === "1" || text.toLowerCase() === "forward") return "+";
+  if (text === "-" || text === "-1" || text.toLowerCase() === "reverse") return "-";
+  return "?";
+}
+function familyLabel(family) {
+  return `${family.trait} · ${MASK_LABEL[family.mask] || family.mask} · ${METHOD_LABEL[family.method] || family.method}`;
+}
+function printContextLabel() {
+  if (!state.family) return "";
+  const region = !state.view || state.view.mode === "Genome"
+    ? "Genome-wide"
+    : `${state.view.chrom}:${fmtInt(Number(state.view.start))}–${fmtInt(Number(state.view.end))}`;
+  return `${familyLabel(state.family)} · ${region}`;
+}
+function initData() {
+  state.chroms = DATA.chroms.map((item) => ({ chrom: String(item.chrom), length: Number(item.length) }))
+    .sort((a, b) => compareChrom(a.chrom, b.chrom));
+  state.chromLength = new Map(state.chroms.map((item) => [item.chrom, item.length]));
+  state.families = (Array.isArray(DATA.families) ? DATA.families : []).map((family, index) => Object.assign({ index }, family));
+  state.traits = Array.isArray(DATA.traits) ? DATA.traits.map(String) : [...new Set(state.families.map((f) => String(f.trait)))];
+  for (const { chrom } of state.chroms) {
+    const rows = (DATA.genes && DATA.genes[chrom]) || [];
+    const genes = rows.map((row) => ({
+      id: String(row[0]), chrom, start: Number(row[1]), end: Number(row[2]), strand: normalizeStrand(row[3]),
+    })).filter((gene) => Number.isFinite(gene.start) && Number.isFinite(gene.end)).sort((a, b) => a.start - b.start);
+    state.genesByChrom.set(chrom, genes);
+    for (const gene of genes) if (!state.geneById.has(gene.id)) state.geneById.set(gene.id, gene);
+  }
+  initClones();
+}
+function preferredFamily() {
+  return state.families.find((f) => f.trait === "PH_M_cm_mean" && f.mask === "protein" && f.method === "skat")
+    || state.families.find((f) => f.mask === "protein" && f.method === "skat")
+    || state.families.find((f) => f.method === "skat") || state.families[0];
+}
+function fillOptions(select, entries) {
+  select.innerHTML = entries.map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join("");
+}
+function initControls() {
+  fillOptions($("traitSelect"), state.traits.map((trait) => [trait, trait]));
+  fillOptions($("filterTrait"), [["", "All traits"]].concat(state.traits.map((trait) => [trait, trait])));
+  fillOptions($("chromSelect"), [["", "All chromosomes"]].concat(state.chroms.map((item) => [
+    item.chrom,
+    String(item.chrom).replace(/^chr/i, "Chromosome "),
+  ])));
+  $("maskSelect").value = "protein";
+  $("testSelect").value = "skat";
+  const family = preferredFamily();
+  if (!family) throw new Error("WAP Atlas data has no analyses");
+  state.family = family;
+  state.familyKey = familyKey(family);
+  state.traitValue = family.trait;
+  $("traitSelect").value = family.trait;
+  $("maskSelect").value = family.mask;
+  $("testSelect").value = family.method;
+  $("modelBoth").setAttribute("aria-pressed", "true");
+  $("kindLd").setAttribute("aria-pressed", String(state.kind === "ld"));
+  $("edition").textContent = DATA.version === "full"
+    ? "Full edition · paired LMM atlas"
+    : state.hasCommonLd ? "Lite edition · embedded windows" : "Lite edition · embedded gene burden";
+  state.view = { mode: "Genome", chrom: null, start: 1, end: null, zoom: "Genome" };
+  const lead = family.lead == null ? null : state.geneById.get(String(family.lead));
+  state.gene = lead || null;
+  state.center = Number(family.leadPosition) || (state.chroms[0] ? Math.min(1, state.chroms[0].length) : 1);
+  updateKindPresentation();
+}
+function initPresentation() {
+  const panelA = $("panelA");
+  for (const id of ["cloneLegend", "cloneLegendA"]) {
+    const cloneLegend = $(id);
+    if (!cloneLegend) continue;
+    const show = state.clones.size > 0
+      && (id === "cloneLegendA" || !panelA || panelA.hidden);
+    cloneLegend.hidden = !show;
+    cloneLegend.innerHTML = show
+      ? `<span class="legendKey"><span class="cloneSymbol" style="color:${CLONE_COLOR}">${CLONE_SYMBOL}</span>${state.cloneLabel}</span>`
+      : "";
+  }
+  const hasLd = state.hasCommonLd;
+  $("kindLd").hidden = !hasLd;
+  $("kindLd").disabled = !hasLd;
+  $("kindLd").textContent = hasLd ? "Common LD r²" : "";
+  $("directoryLabelText").textContent = hasLd ? "Load full data folder" : "Load burden .bc folder (optional)";
+  $("directory").setAttribute("aria-label", hasLd ? "Select full data folder" : "Select optional burden .bc data folder");
+  updateKindPresentation();
+}
+function syncLambdaMaskControls() {
+  const mask = state.tableMask || "";
+  const select = $("filterMask");
+  if (select) select.value = mask;
+  for (const [id, value] of [["lambdaLoF", "plof"], ["lambdaProtein", "protein"], ["lambdaBoth", ""]]) {
+    const button = $(id);
+    if (button) button.setAttribute("aria-pressed", String(mask === value));
+  }
+}
+function renderFilteredViews() {
+  syncLambdaMaskControls();
+  renderTable();
+  renderLambdaScatter();
+  hideTip();
+}
+function updateControls() {
+  $("traitSelect").value = state.family.trait;
+  $("maskSelect").value = state.family.mask;
+  $("testSelect").value = state.family.method;
+  $("modelBefore").setAttribute("aria-pressed", String(state.model === "before"));
+  $("modelAfter").setAttribute("aria-pressed", String(state.model === "after"));
+  $("modelBoth").setAttribute("aria-pressed", String(state.model === "both"));
+  $("kindLd").hidden = !state.hasCommonLd;
+  $("kindLd").disabled = !state.hasCommonLd;
+  $("kindLd").setAttribute("aria-pressed", String(state.kind === "ld"));
+  $("kindR").setAttribute("aria-pressed", String(state.kind === "r"));
+  $("kindR2").setAttribute("aria-pressed", String(state.kind === "r2"));
+  $("chromSelect").value = state.view.mode === "Genome" ? "" : state.view.chrom;
+  $("centerInput").value = Math.round(state.center);
+  $("centerInput").disabled = state.view.mode === "Genome";
+  $("panLeft").disabled = state.view.mode === "Genome";
+  $("panRight").disabled = state.view.mode === "Genome";
+  const zoom = state.view.zoom || (state.view.mode === "Genome" ? "Genome" : "Chr");
+  for (const id of ["zoomGenome", "zoomChr", "zoom100mb", "zoom10mb", "zoom1mb", "zoom100kb", "zoom10kb"]) {
+    $(id).setAttribute("aria-pressed", "false");
+  }
+  const zoomIds = {
+    Genome: "zoomGenome", Chr: "zoomChr", "100Mb": "zoom100mb", "10Mb": "zoom10mb",
+    "1Mb": "zoom1mb", "100kb": "zoom100kb", "10kb": "zoom10kb",
+  };
+  const zoomId = zoomIds[zoom];
+  if (zoomId) $(zoomId).setAttribute("aria-pressed", "true");
+  syncLambdaMaskControls();
+  updateKindPresentation();
+}
+function thresholdY(family) {
+  const threshold = Number(family && family.threshold);
+  return Number.isFinite(threshold) && threshold > 0 ? -Math.log10(threshold) : null;
+}
+function getPointsIndex(points) {
+  const index = new Map();
+  const genes = points && Array.isArray(points.genes) ? points.genes : [];
+  for (let i = 0; i < genes.length; i += 1) {
+    const id = String(genes[i]);
+    if (!index.has(id)) index.set(id, i);
+  }
+  return index;
+}
+function pointIndexFor(geneId, chrom) {
+  if (!state.points || !state.pointIndex) return -1;
+  const candidates = state.pointIndex.get(String(geneId));
+  if (candidates == null) return -1;
+  if (Array.isArray(candidates)) {
+    for (const index of candidates) {
+      if (!chrom || !state.points.chroms || String(state.points.chroms[index]) === chrom) return index;
+    }
+    return candidates[0];
+  }
+  return candidates;
+}
+function setPoints(points) {
+  state.points = points;
+  state.pointIndex = new Map();
+  state.pointsByChrom = new Map();
+  const genes = points && Array.isArray(points.genes) ? points.genes : [];
+  const chroms = points && Array.isArray(points.chroms) ? points.chroms : [];
+  for (let i = 0; i < genes.length; i += 1) {
+    const id = String(genes[i]);
+    const current = state.pointIndex.get(id);
+    if (current == null) state.pointIndex.set(id, i);
+    else if (Array.isArray(current)) current.push(i);
+    else state.pointIndex.set(id, [current, i]);
+    const chrom = String(chroms[i]);
+    if (state.pointsByChrom.has(chrom)) state.pointsByChrom.get(chrom).push(i);
+    else state.pointsByChrom.set(chrom, [i]);
+  }
+  state.qqCache.delete(state.familyKey);
+}
+function updateQQStats() {
+  const family = state.family;
+  const genes = state.points && state.points.positions ? state.points.positions.length : Number(family.count) || 0;
+  $("qqBefore").textContent = fmtLambda(family.lambdaBefore);
+  $("qqAfter").textContent = fmtLambda(family.lambdaAfter);
+  $("qqNote").textContent = `${fmtInt(family.n)} samples · ${fmtInt(genes)} matched genes`;
+}
+function updateDetails() {
+  const gene = state.gene;
+  if (!gene) {
+    $("detailsGene").textContent = "No gene selected";
+    $("detailsPosition").textContent = "—";
+    $("detailsChange").textContent = "—";
+    $("detailsBefore").textContent = "—";
+    $("detailsAfter").textContent = "—";
+    return;
+  }
+  $("detailsGene").textContent = gene.id;
+  $("detailsPosition").textContent = `${gene.chrom}:${fmtInt(gene.start)}–${fmtInt(gene.end)} ${gene.strand}`;
+  const index = pointIndexFor(gene.id, gene.chrom);
+  if (index < 0 || !state.points) {
+    $("detailsBefore").textContent = "not in this family";
+    $("detailsAfter").textContent = "not in this family";
+    $("detailsChange").textContent = "—";
+    return;
+  }
+  const before = Number(state.points.before[index]);
+  const after = Number(state.points.after[index]);
+  $("detailsBefore").textContent = fmtP(before);
+  $("detailsAfter").textContent = fmtP(after);
+  $("detailsChange").textContent = Number.isFinite(before) && Number.isFinite(after)
+    ? `${after - before >= 0 ? "+" : ""}${(after - before).toFixed(2)} −log10 p` : "—";
+}
+function sortFamilyValue(family, key) {
+  if (key === "n") return Number(family.n);
+  if (key === "count") return Number(family.count);
+  if (key === "hitsBefore") return Number(family.hitsBefore);
+  if (key === "hitsAfter") return Number(family.hitsAfter);
+  if (key === "lambdaBefore") return Number(family.lambdaBefore);
+  if (key === "lambdaAfter") return Number(family.lambdaAfter);
+  if (key === "trait" || key === "mask" || key === "method" || key === "lead") return String(family[key] == null ? "" : family[key]).toLowerCase();
+  return 0;
+}
+function tableRows() {
+  const search = state.analysisFilter.trim().toLowerCase();
+  const rows = state.families.filter((family) => {
+    if (state.tableTrait && family.trait !== state.tableTrait) return false;
+    if (state.tableMask && family.mask !== state.tableMask) return false;
+    if (state.tableMethod && family.method !== state.tableMethod) return false;
+    if (!search) return true;
+    return [family.trait, family.mask, family.method, family.lead, MASK_LABEL[family.mask], METHOD_LABEL[family.method]]
+      .some((value) => String(value == null ? "" : value).toLowerCase().includes(search));
+  });
+  const { key, dir } = state.sort;
+  rows.sort((a, b) => {
+    const av = sortFamilyValue(a, key), bv = sortFamilyValue(b, key);
+    let order;
+    if (typeof av === "number" && typeof bv === "number") order = av - bv;
+    else order = String(av).localeCompare(String(bv));
+    return dir === "asc" ? order : -order;
+  });
+  return rows;
+}
+function renderTable() {
+  const rows = tableRows();
+  $("tableCount").textContent = `${rows.length} ${rows.length === 1 ? "analysis" : "analyses"}`;
+  $("analysisRows").innerHTML = rows.map((family) => {
+    const selected = family.index === state.family.index ? ' class="sel"' : "";
+    return `<tr data-family="${family.index}"${selected}>` +
+      `<td title="${escapeHtml(family.trait)}">${escapeHtml(family.trait)}</td>` +
+      `<td>${escapeHtml(MASK_LABEL[family.mask] || family.mask)}</td>` +
+      `<td>${escapeHtml(METHOD_LABEL[family.method] || family.method)}</td>` +
+      `<td>${fmtInt(family.n)}</td>` +
+      `<td>${fmtInt(family.count)}</td>` +
+      `<td>${fmtLambda(family.lambdaBefore)}</td>` +
+      `<td>${fmtLambda(family.lambdaAfter)}</td>` +
+      `<td>${family.hitsBefore == null ? "—" : fmtInt(family.hitsBefore)}</td>` +
+      `<td>${family.hitsAfter == null ? "—" : fmtInt(family.hitsAfter)}</td>` +
+      `<td>${escapeHtml(family.lead == null ? "—" : family.lead)}</td></tr>`;
+  }).join("");
+  for (const [id, key] of [["sortTrait", "trait"], ["sortMask", "mask"], ["sortMethod", "method"],
+    ["sortSamples", "n"], ["sortGenes", "count"],
+    ["sortLambdaBefore", "lambdaBefore"], ["sortLambdaAfter", "lambdaAfter"],
+    ["sortHitsBefore", "hitsBefore"], ["sortHitsAfter", "hitsAfter"], ["sortLead", "lead"]]) {
+    const button = $(id);
+    if (!button) continue;
+    const active = state.sort.key === key;
+    button.setAttribute("aria-sort", active ? (state.sort.dir === "asc" ? "ascending" : "descending") : "none");
+    if ("textContent" in button && button.textContent) {
+      const base = button.textContent.replace(/\s*[▲▼]$/, "");
+      button.textContent = active ? `${base} ${state.sort.dir === "asc" ? "▲" : "▼"}` : base;
+    }
+  }
+}
+async function loadFamily(family, options) {
+  const opts = options || {};
+  const token = ++state.pointToken;
+  state.family = family;
+  state.genePage = 0;
+  state.geneFollow = true;
+  state.familyKey = familyKey(family);
+  state.tiles = null;
+  state.tileToken += 1;
+  state.center = Number.isFinite(Number(family.leadPosition)) ? Number(family.leadPosition) : state.center;
+  if (opts.selectLead !== false) {
+    state.gene = family.lead == null ? null : (state.geneById.get(String(family.lead)) || null);
+  }
+  updateControls();
+  renderTable();
+  $("notice").textContent = "";
+  let points = cachedFamilyPoints(state.familyKey);
+  if (!points) {
+    $("notice").textContent = "Loading matched gene points…";
+    try {
+      points = await WapData.points(family);
+    } catch (error) {
+      if (token !== state.pointToken) return;
+      state.points = null;
+      state.pointIndex = null;
+      updateDetails();
+      updateQQStats();
+      $("notice").textContent = `Unable to load ${familyLabel(family)}: ${error && error.message ? error.message : error}`;
+      renderAll();
+      return;
+    }
+    if (token !== state.pointToken) return;
+    cacheFamilyPoints(state.familyKey, points);
+  }
+  if (token !== state.pointToken) return;
+  setPoints(points);
+  $("notice").textContent = "";
+  if (opts.initial !== true && state.view.mode !== "Genome") {
+    centerOnLead(state.gene || family.leadPosition);
+  }
+  updateDetails();
+  updateQQStats();
+  renderAll();
+  queryTiles();
+}
+function areaFor(frame, top, bottom) {
+  const topPad = top == null ? MARGIN.top : top;
+  const bottomPad = bottom == null ? MARGIN.bottom : bottom;
+  const x0 = MARGIN.left, x1 = Math.max(MARGIN.left + 10, frame.width - MARGIN.right);
+  const y0 = topPad, y1 = Math.max(topPad + 10, frame.height - bottomPad);
+  return { x0, x1, y0, y1, width: x1 - x0, height: y1 - y0 };
+}
+function prepareCanvas(id, options) {
+  const canvas = $(id);
+  const width = Math.max(1, Math.round(canvas.clientWidth || canvas.width || 600));
+  const height = options && options.square
+    ? width
+    : Math.max(1, Math.round(canvas.clientHeight || canvas.height || 200));
+  state.paintedSizes[id] = `${width}x${height}`;
+  const dpr = Math.min(2, Math.max(1, Number(window.devicePixelRatio) || 1));
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, height);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = PALETTE.rule;
+  ctx.fillStyle = PALETTE.ink;
+  return { canvas, ctx, width, height, dpr };
+}
+function genomeMap(area) {
+  const gap = state.chroms.length > 1 ? clamp(area.width * 0.008, 4, 14) : 0;
+  const total = state.chroms.reduce((sum, item) => sum + (Number(item.length) || 0), 0) || 1;
+  const usable = Math.max(10, area.width - gap * Math.max(0, state.chroms.length - 1));
+  let x = area.x0;
+  const segments = [];
+  for (const item of state.chroms) {
+    const width = Math.max(1, usable * (Number(item.length) || 0) / total);
+    segments.push({ chrom: item.chrom, x0: x, x1: x + width, length: item.length });
+    x += width + gap;
+  }
+  const segmentMap = new Map(segments.map((item) => [item.chrom, item]));
+  return {
+    segments,
+    segment(chrom) { return segmentMap.get(chrom) || null; },
+    x(chrom, position) {
+      const segment = segmentMap.get(chrom);
+      if (!segment) return Number.NaN;
+      return segment.x0 + clamp(Number(position) / Math.max(1, Number(segment.length) || 1), 0, 1) * (segment.x1 - segment.x0);
+    },
+  };
+}
+function zoomMap(area) {
+  const view = state.view;
+  const length = state.chromLength.get(view.chrom) || 1;
+  const start = Number(view.start), end = Number(view.end);
+  return {
+    x(position) { return area.x0 + (Number(position) - start) / (end - start) * area.width; },
+    invert(px) { return start + (px - area.x0) / area.width * (end - start); },
+    start, end, length,
+  };
+}
+function viewXMap(area) {
+  return state.view.mode === "Genome" ? { mode: "Genome", map: genomeMap(area) } : { mode: "Zoom", map: zoomMap(area) };
+}
+function text(ctx, value, x, y, align, baseline, font, color) {
+  ctx.font = font || "11px Arial, Helvetica, sans-serif";
+  ctx.textAlign = align || "left";
+  ctx.textBaseline = baseline || "alphabetic";
+  ctx.fillStyle = color || PALETTE.ink;
+  ctx.fillText(String(value), x, y);
+}
+function tickValue(value, step) {
+  const abs = Math.abs(value);
+  const unit = abs >= 1e9 ? 1e9 : abs >= 1e6 ? 1e6 : abs >= 1e3 ? 1e3 : 1;
+  const suffix = unit === 1e9 ? "Gb" : unit === 1e6 ? "Mb" : unit === 1e3 ? "kb" : "";
+  if (unit === 1) return String(Math.round(value));
+  const increment = Math.abs(Number(step) || unit) / unit;
+  const decimals = increment > 0 ? Math.max(0, Math.min(6, Math.ceil(-Math.log10(increment)))) : 0;
+  return (value / unit).toFixed(decimals).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") + suffix;
+}
+function drawXAxis(ctx, frame, area, map, labels) {
+  ctx.strokeStyle = PALETTE.rule;
+  ctx.beginPath();
+  ctx.moveTo(area.x0, area.y1 + 0.5);
+  ctx.lineTo(area.x1, area.y1 + 0.5);
+  ctx.stroke();
+  if (labels === false) return;
+  if (map.mode === "Genome") {
+    const mapData = map.map;
+    for (const segment of mapData.segments) {
+      text(ctx, segment.chrom.replace(/^chr/, ""), (segment.x0 + segment.x1) / 2, area.y1 + 14, "center", "alphabetic", "10px Arial, Helvetica, sans-serif", PALETTE.muted);
+    }
+  } else {
+    const ticks = 5;
+    const start = Number(state.view.start), end = Number(state.view.end);
+    const step = (end - start) / ticks;
+    const tickFont = "10px Arial, Helvetica, sans-serif";
+    ctx.font = tickFont;
+    for (let i = 0; i <= ticks; i += 1) {
+      const value = start + step * i;
+      const px = area.x0 + area.width * (i / ticks);
+      ctx.beginPath();
+      ctx.moveTo(px, area.y1);
+      ctx.lineTo(px, area.y1 + 4);
+      ctx.stroke();
+      const label = tickValue(value, step);
+      const half = ctx.measureText(label).width / 2;
+      const labelX = clamp(px, area.x0 + half, area.x1 - half);
+      text(ctx, label, labelX, area.y1 + 14, "center", "alphabetic", tickFont, PALETTE.muted);
+    }
+  }
+}
+function centerOnLead(target) {
+  const position = typeof target === "number" ? target
+    : target && Number.isFinite(Number(target.start)) ? Number(target.start) : null;
+  if (position == null) return;
+  state.center = position;
+  if (state.view.mode !== "Genome") {
+    const chrom = target && typeof target === "object" && target.chrom ? target.chrom : state.view.chrom;
+    const previousSpan = Math.max(1, state.view.end - state.view.start);
+    if (chrom && chrom !== state.view.chrom && state.chromLength.has(chrom)) {
+      state.view.chrom = chrom;
+      if (state.view.zoom === "Chr") state.view.zoom = "Chr";
+    }
+    const length = state.chromLength.get(state.view.chrom) || 1;
+    const span = Math.min(previousSpan, length);
+    let start = position - span / 2;
+    start = clamp(start, 1, Math.max(1, length - span));
+    state.view.start = start;
+    state.view.end = Math.min(length, start + span);
+    state.view.center = (start + state.view.end) / 2;
+    state.center = state.view.center;
+    state.view.mode = "Zoom";
+    state.view.zoom = "Custom";
+  }
+  updateControls();
+}
+function renderAll() {
+  if (!DATA || !state.family) return;
+  renderManhattan();
+  renderGenes();
+  renderHeatmap();
+  renderQQ();
+  renderLambdaScatter();
+  renderLegend();
+}
+function tileQueryInterval(view, length) {
+  const startPosition = Number(view.start);
+  const endPosition = Number(view.end);
+  const span = endPosition - startPosition;
+  const start = clamp(Math.floor(startPosition), 1, length);
+  if (Number.isFinite(span) && span >= 1 && Math.abs(span - Math.round(span)) < 1e-6) {
+    return { start, end: clamp(start + Math.round(span), start, length) };
+  }
+  return { start, end: clamp(Math.ceil(endPosition), start, length) };
+}
+function queryTiles() {
+  if (!state.family) return;
+  if (state.view.mode === "Genome") {
+    state.tileToken += 1;
+    state.tiles = null;
+    state.tilesPending = false;
+    state.resizeAfterTiles = false;
+    state.tileNote = "";
+    state.tileError = "";
+    return;
+  }
+  const view = state.view;
+  const token = ++state.tileToken;
+  state.tiles = null;
+  state.tilesPending = true;
+  state.resizeAfterTiles = false;
+  state.tileNote = "";
+  state.tileError = "";
+  renderHeatmap();
+  const length = state.chromLength.get(view.chrom) || 1;
+  const interval = tileQueryInterval(view, length);
+  const request = {
+    chrom: view.chrom, start: interval.start, end: interval.end, kind: state.kind,
+    mask: state.family.mask, n: Math.max(1, Math.round(Number(state.family.n) || 1981)),
+    width: Math.max(100, Math.min(1200, Math.round($("heatmap").clientWidth || 850))),
+    lite: DATA.lite || null,
+  };
+  if (state.kind === "ld") request.fineLd = true;
+  const reader = typeof WapTiles !== "undefined" ? WapTiles : null;
+  if (!reader || typeof reader.query !== "function") {
+    state.tilesPending = false;
+    state.resizeAfterTiles = false;
+    state.tileError = state.kind === "ld"
+      ? "LD tile reader is not installed in this edition."
+      : "Gene-burden tile reader is not installed in this edition.";
+    renderHeatmap();
+    return;
+  }
+  Promise.resolve().then(() => reader.query(request)).then((result) => {
+    if (token !== state.tileToken) return;
+    state.tiles = result;
+    state.tilesPending = false;
+    state.tileNote = result && result.note ? String(result.note) : "";
+    renderHeatmap();
+    if (state.resizeAfterTiles) {
+      state.resizeAfterTiles = false;
+      queryTiles();
+    }
+  }).catch((error) => {
+    if (token !== state.tileToken) return;
+    state.tilesPending = false;
+    state.resizeAfterTiles = false;
+    state.tileError = `Tile query failed: ${error && error.message ? error.message : error}`;
+    renderHeatmap();
+  });
+}
+function applyViewWindow(chrom, start, end, zoom, options) {
+  const length = state.chromLength.get(chrom) || 1;
+  const maxStart = Math.max(1, length - 1);
+  let from = clamp(Number(start) || 1, 1, maxStart);
+  let to = clamp(Number(end) || from + 1, from + 1, length);
+  if (to <= from) to = Math.min(length, from + 1);
+  state.view = { mode: "Zoom", chrom, start: from, end: to, zoom: zoom || "Custom" };
+  state.genePage = 0;
+  state.geneFollow = true;
+  state.center = (from + to) / 2;
+  updateControls();
+  renderManhattan();
+  renderGenes();
+  if (!options || options.query !== false) queryTiles();
+  else renderHeatmap();
+}
+function applyCenteredSpan(chrom, span, center, zoom) {
+  const length = state.chromLength.get(chrom) || 1;
+  const width = Math.min(Math.max(1, Number(span) || 100000), length);
+  const anchor = clamp(Number.isFinite(Number(center)) ? Number(center) : length / 2, 1, length);
+  let start = anchor - width / 2;
+  start = clamp(start, 1, Math.max(1, length - width));
+  let end = Math.min(length, start + width);
+  if (end - start < width) start = Math.max(1, end - width);
+  applyViewWindow(chrom, start, end, zoom);
+}
+function preferredChrom() {
+  if (state.view.mode === "Zoom" && state.chromLength.has(state.view.chrom)) return state.view.chrom;
+  if (state.gene && state.chromLength.has(state.gene.chrom)) return state.gene.chrom;
+  if (state.family && state.chromLength.has(state.family.leadChrom)) return state.family.leadChrom;
+  return state.chroms.length ? state.chroms[0].chrom : null;
+}
+function preferredCenter(chrom) {
+  if (state.gene && state.gene.chrom === chrom) return (state.gene.start + state.gene.end) / 2;
+  if (state.family && state.family.leadChrom === chrom && finiteNumber(Number(state.family.leadPosition))) return Number(state.family.leadPosition);
+  return (state.chromLength.get(chrom) || 1) / 2;
+}
+function setZoomPreset(name, centerOverride) {
+  if (name === "Genome") {
+    state.view = { mode: "Genome", chrom: null, start: 1, end: null, zoom: "Genome" };
+    state.genePage = 0;
+    if (state.family && finiteNumber(Number(state.family.leadPosition))) state.center = Number(state.family.leadPosition);
+    if (state.kind !== "ld") retryGenomeBurdenErrors();
+    updateControls();
+    renderManhattan();
+    renderGenes();
+    renderHeatmap();
+    queryTiles();
+    return;
+  }
+  const chrom = preferredChrom();
+  if (!chrom) return;
+  if (name === "Chr") {
+    applyViewWindow(chrom, 1, state.chromLength.get(chrom) || 1, "Chr");
+    return;
+  }
+  const span = ZOOM_SPAN[name];
+  if (!span) return;
+  const center = centerOverride != null ? Number(centerOverride)
+    : state.view.mode === "Zoom" ? state.center : preferredCenter(chrom);
+  applyCenteredSpan(chrom, span, center, name);
+}
+function changeChrom(value) {
+  if (!value) {
+    setZoomPreset("Genome");
+    return;
+  }
+  if (!state.chromLength.has(value)) return;
+  if (state.view.mode === "Genome") {
+    applyViewWindow(value, 1, state.chromLength.get(value) || 1, "Chr");
+    return;
+  }
+  const length = state.chromLength.get(value) || 1;
+  const span = state.view.end - state.view.start;
+  const center = state.gene && state.gene.chrom === value ? (state.gene.start + state.gene.end) / 2
+    : state.family && state.family.leadChrom === value ? Number(state.family.leadPosition) : length / 2;
+  applyCenteredSpan(value, state.view.zoom === "Chr" ? length : span, center, state.view.zoom === "Chr" ? "Chr" : state.view.zoom);
+}
+function panView(direction) {
+  if (state.view.mode !== "Zoom") return;
+  const span = state.view.end - state.view.start;
+  const center = clamp(state.center + direction * span * 0.25, 1, state.chromLength.get(state.view.chrom) || 1);
+  applyCenteredSpan(state.view.chrom, span, center, state.view.zoom);
+}
+function centerView(value) {
+  if (state.view.mode !== "Zoom") return;
+  if (!finiteNumber(Number(value))) return;
+  applyCenteredSpan(state.view.chrom, state.view.end - state.view.start, Number(value), state.view.zoom);
+}
+function cloneNameTokens(value) {
+  return String(value == null ? "" : value).split(/[,;/|]+/).map((token) => token.trim()).filter(Boolean);
+}
+function rawCloneText(value) {
+  return value == null || String(value) === "" ? "—" : String(value);
+}
+function cloneSourceLabel() {
+  return state.cloneMode === "AllTraits" ? "cloned gene" : "plant architecture";
+}
+function cloneRecordRank(record, needle, exactOnly) {
+  if (!record || typeof record !== "object") return 0;
+  const query = String(needle == null ? "" : needle).trim().toLowerCase();
+  if (!query) return 0;
+  const allTraits = record.source === "AllTraits";
+  const fields = [];
+  if (allTraits) fields.push({ value: String(record.mapped_name || ""), exact: 1, partial: 4 });
+  fields.push({ value: String(record.gene || ""), exact: allTraits ? 2 : 1, partial: allTraits ? 5 : 3 });
+  let best = 0;
+  for (const field of fields) {
+    const raw = field.value.trim().toLowerCase();
+    if (!raw) continue;
+    const tokens = cloneNameTokens(raw).map((token) => token.toLowerCase());
+    let rank = 0;
+    if (raw === query || tokens.includes(query)) rank = field.exact;
+    else if (!exactOnly && (raw.includes(query) || tokens.some((token) => token.includes(query)))) rank = field.partial;
+    if (rank && (!best || rank < best)) best = rank;
+  }
+  return best;
+}
+function cloneGeneRank(gene, needle, exactOnly) {
+  if (!gene || !gene.id) return 0;
+  let best = 0;
+  for (const record of state.clones.get(gene.id) || []) {
+    const rank = cloneRecordRank(record, needle, exactOnly);
+    if (rank && (!best || rank < best)) best = rank;
+  }
+  if (state.cloneMode === "AllTraits") {
+    const query = String(needle == null ? "" : needle).trim().toLowerCase();
+    const id = String(gene.id).toLowerCase();
+    let rank = 0;
+    if (id === query) rank = 3;
+    else if (!exactOnly && query && id.includes(query)) rank = 6;
+    if (rank && (!best || rank < best)) best = rank;
+  }
+  return best;
+}
+function cloneNameGenes(query, exactOnly) {
+  const needle = String(query == null ? "" : query).trim().toLowerCase();
+  if (!needle || !state.clones.size) return [];
+  const pick = (exact) => {
+    const ranked = state.cloneGenes
+      .map((gene) => ({ gene, rank: cloneGeneRank(gene, needle, exact) }))
+      .filter((item) => item.rank > 0);
+    if (!ranked.length) return [];
+    const top = Math.min(...ranked.map((item) => item.rank));
+    return ranked.filter((item) => item.rank === top).map((item) => item.gene);
+  };
+  const exact = pick(true);
+  if (exactOnly || exact.length) return exact;
+  return pick(false);
+}
+function cloneGeneNames(gene) {
+  const groups = [];
+  const mapped = [];
+  for (const record of state.clones.get(gene.id) || []) {
+    const group = String(record && record.gene != null ? record.gene : "").trim();
+    if (group && !groups.includes(group)) groups.push(group);
+    const alias = String(record && record.mapped_name != null ? record.mapped_name : "").trim();
+    if (alias && !mapped.includes(alias)) mapped.push(alias);
+  }
+  return { group: groups.join(" / "), mapped: mapped.join(" / ") };
+}
+function cloneGeneCaption(gene) {
+  const names = cloneGeneNames(gene);
+  const parts = [gene.id];
+  if (names.group) parts.push(names.group);
+  if (names.mapped) parts.push(names.mapped);
+  return parts.join(" · ");
+}
+function hideGeneChooser() {
+  const chooser = $("geneChooser");
+  if (!chooser) return;
+  chooser.hidden = true;
+  chooser.innerHTML = "";
+}
+function showGeneChooser(genes, query) {
+  const chooser = $("geneChooser");
+  if (!chooser) return;
+  const buttons = genes.map((gene) => (
+    `<button type="button" data-gene-id="${escapeHtml(gene.id)}">${escapeHtml(cloneGeneCaption(gene))}</button>`
+  )).join("");
+  const noun = state.cloneMode === "AllTraits" ? "cloned gene loci" : "plant architecture loci";
+  chooser.innerHTML = `<span>${genes.length} ${noun} match “${escapeHtml(query)}”:</span>${buttons}`;
+  chooser.hidden = false;
+}
+function populateCloneMenu() {
+  const list = $("geneList");
+  if (!list) return;
+  if (!state.clones.size) { list.innerHTML = ""; return; }
+  const seen = new Set();
+  const options = [];
+  const add = (value, caption) => {
+    const text = String(value == null ? "" : value).trim();
+    if (!text || seen.has(text)) return;
+    seen.add(text);
+    options.push(`<option value="${escapeHtml(text)}" label="${escapeHtml(caption)}"></option>`);
+  };
+  const sourceLabel = cloneSourceLabel();
+  for (const gene of state.cloneGenes) {
+    const records = state.clones.get(gene.id) || [];
+    const names = cloneGeneNames(gene);
+    add(gene.id, names.group || names.mapped ? cloneGeneCaption(gene) : `${gene.id} · ${sourceLabel}`);
+    for (const record of records) {
+      if (state.cloneMode === "AllTraits") {
+        const alias = String(record && record.mapped_name != null ? record.mapped_name : "").trim();
+        if (alias) {
+          add(alias, `${alias} · ${gene.id}`);
+          for (const token of cloneNameTokens(alias)) add(token, `${token} · ${alias}`);
+        }
+      }
+      const raw = String(record && record.gene != null ? record.gene : "").trim();
+      if (!raw) continue;
+      add(raw, `${raw} · ${sourceLabel}`);
+      for (const token of cloneNameTokens(raw)) add(token, `${token} · ${raw}`);
+    }
+  }
+  list.innerHTML = options.join("");
+}
+function cloneAnchorGene(id, records) {
+  const valid = [];
+  for (const record of records) {
+    const chrom = String(record && record.chrom != null ? record.chrom : "");
+    const length = state.chromLength.get(chrom);
+    const start = Number(record && record.start);
+    const end = Number(record && record.end);
+    if (!length || !Number.isInteger(start) || !Number.isInteger(end)) continue;
+    if (start < 1 || end < start || end > length) continue;
+    valid.push({ id, chrom, start, end, strand: normalizeStrand(record.strand) });
+  }
+  if (!valid.length) return null;
+  valid.sort((a, b) => a.start - b.start || a.end - b.end || String(a.id).localeCompare(String(b.id)));
+  return valid[0];
+}
+function initClones() {
+  state.clones = new Map();
+  state.cloneGenes = [];
+  state.cloneMode = "Architecture";
+  state.cloneLabel = "Plant architecture";
+  state.cloneAnchors = new Map();
+  state.cloneAnchorsByChrom = new Map();
+  const raw = typeof window !== "undefined" && window.WapClones && typeof window.WapClones === "object" && !Array.isArray(window.WapClones)
+    ? window.WapClones : null;
+  const ids = raw ? Object.keys(raw) : [];
+  const hasAllTraits = ids.some((id) => Array.isArray(raw[id])
+    && raw[id].some((record) => record && typeof record === "object" && record.source === "AllTraits"));
+  if (hasAllTraits) {
+    state.cloneMode = "AllTraits";
+    state.cloneLabel = "Cloned genes";
+  }
+  if (raw) {
+    for (const id of ids) {
+      if (!Array.isArray(raw[id])) continue;
+      const records = raw[id].filter((record) => record && typeof record === "object" && record.source === state.cloneMode);
+      if (!records.length) continue;
+      let gene = state.geneById.get(id) || null;
+      if (!gene) {
+        if (state.cloneMode !== "AllTraits") continue;
+        gene = cloneAnchorGene(id, records);
+        if (!gene) continue;
+        state.cloneAnchors.set(id, gene);
+      }
+      state.clones.set(id, records);
+      state.cloneGenes.push(gene);
+    }
+  }
+  state.cloneAnchors = new Map([...state.cloneAnchors.entries()].sort((a, b) => (
+    compareChrom(a[1].chrom, b[1].chrom) || a[1].start - b[1].start
+    || a[1].end - b[1].end || String(a[1].id).localeCompare(String(b[1].id))
+  )));
+  for (const gene of state.cloneAnchors.values()) {
+    const list = state.cloneAnchorsByChrom.get(gene.chrom) || [];
+    list.push(gene);
+    state.cloneAnchorsByChrom.set(gene.chrom, list);
+  }
+  for (const list of state.cloneAnchorsByChrom.values()) {
+    list.sort((a, b) => a.start - b.start || a.end - b.end || String(a.id).localeCompare(String(b.id)));
+  }
+  state.cloneGenes.sort((a, b) => (
+    compareChrom(a.chrom, b.chrom) || a.start - b.start || a.end - b.end || String(a.id).localeCompare(String(b.id))
+  ));
+  populateCloneMenu();
+  hideGeneChooser();
+  const chooser = $("geneChooser");
+  if (chooser) {
+    chooser.setAttribute("aria-label", state.cloneMode === "AllTraits"
+      ? "Cloned genes search matches" : "Plant architecture search matches");
+  }
+}
+function cloneEvidenceText(record) {
+  const raw = String(record && record.evidence != null ? record.evidence : "").trim();
+  if (!raw) return "—";
+  const normalized = raw.toLowerCase();
+  const caution = String(record && record.caution != null ? record.caution : "").toLowerCase();
+  const validated = String(record && record.validated_in != null ? record.validated_in : "").trim();
+  if (/no[_ ]functional/.test(normalized) || /unvalidated/.test(normalized)
+    || /no[_ ]functional/.test(caution)) return `${raw} · unvalidated`;
+  if (validated) return `${raw} · validated in ${validated}`;
+  return `${raw} · validation host not specified`;
+}
+function cloneLocationTentative(record) {
+  const status = String(record && record.location_status != null ? record.location_status : "").toLowerCase();
+  return status.split(/[;,]/).map((token) => token.trim()).some((token) => (
+    token === "symbol_candidate" || token === "symbol_hint_unverified"
+  ));
+}
+function cloneLocationText(record) {
+  let text = rawCloneText(record && record.location_status);
+  const confidence = String(record && record.model_confidence != null ? record.model_confidence : "").trim();
+  if (confidence) text += ` · ${confidence}`;
+  if (cloneLocationTentative(record)) text += " · tentative";
+  return text;
+}
+function cloneAssociationText(gene) {
+  const index = pointIndexFor(gene.id, gene.chrom);
+  if (index < 0) return "Association: not in this family";
+  const before = Number(state.points.before[index]);
+  const after = Number(state.points.after[index]);
+  return `−log10 p  before ${Number.isFinite(before) ? before.toFixed(2) : "—"}  after ${Number.isFinite(after) ? after.toFixed(2) : "—"}`;
+}
+function architectureHoverText(id, association) {
+  const records = state.clones && state.clones.get(id);
+  if (!records || !records.length) return "";
+  if (state.cloneMode === "AllTraits") {
+    const lines = ["Clone catalogue: AllTraits", `ID: ${id}`];
+    const shown = records.slice(0, 4);
+    shown.forEach((record, index) => {
+      if (index) lines.push("");
+      lines.push(`Gene group: ${rawCloneText(record.gene)} · Mapped name: ${rawCloneText(record.mapped_name)}`);
+      lines.push(`Category: ${rawCloneText(record.category)} · Phenotype: ${rawCloneText(record.phenotype)}`);
+      lines.push(`Evidence: ${cloneEvidenceText(record)} · Location: ${cloneLocationText(record)}`);
+      lines.push(`DOI: ${rawCloneText(record.doi)}`);
+      if (record.caution != null && String(record.caution) !== "") {
+        lines.push(`Caveat: ${rawCloneText(record.caution)}`);
+      }
+    });
+    if (records.length > shown.length) lines.push(`+${records.length - shown.length} more records`);
+    if (association) lines.push(association);
+    return lines.join("\n");
+  }
+  const lines = ["Clone catalogue: Architecture"];
+  records.forEach((record, index) => {
+    if (index) lines.push("");
+    lines.push(`Gene group: ${rawCloneText(record.gene)}`);
+    lines.push(`ID: ${id}`);
+    lines.push(`Category: ${rawCloneText(record.category)}`);
+    lines.push(`Relevance: ${rawCloneText(record.relevance)}`);
+    lines.push(`Phenotype: ${rawCloneText(record.phenotype)}`);
+    lines.push(`Evidence: ${rawCloneText(record.evidence)}`);
+    lines.push(`DOI: ${rawCloneText(record.doi)}`);
+    if (record.caution != null && String(record.caution) !== "") {
+      lines.push(`Caveat: ${rawCloneText(record.caution)}`);
+    }
+  });
+  if (association) lines.push(association);
+  return lines.join("\n");
+}
+function geneForId(id) {
+  return state.geneById.get(String(id)) || state.cloneAnchors.get(String(id)) || null;
+}
+function selectGene(gene, locate) {
+  if (!gene) return;
+  hideGeneChooser();
+  state.gene = gene;
+  state.geneFollow = true;
+  updateDetails();
+  if (locate) {
+    const chrom = gene.chrom;
+    const length = state.chromLength.get(chrom) || 1;
+    const sameChrom = state.view.mode === "Zoom" && state.view.chrom === chrom;
+    const span = sameChrom ? state.view.end - state.view.start : Math.min(100000, length);
+    applyCenteredSpan(chrom, span, (gene.start + gene.end) / 2, sameChrom ? state.view.zoom : "100kb");
+  } else {
+    renderManhattan();
+    renderGenes();
+  }
+}
+function searchGene(query) {
+  const text = String(query || "").trim();
+  if (!text) { hideGeneChooser(); return; }
+  hideGeneChooser();
+  const lower = text.toLowerCase();
+  const showCloneMatches = (named) => {
+    if (named.length === 1) {
+      $("notice").textContent = "";
+      selectGene(named[0], true);
+      return true;
+    }
+    if (named.length > 1) {
+      $("notice").textContent = "";
+      showGeneChooser(named, text);
+      return true;
+    }
+    return false;
+  };
+  const directGene = () => {
+    let gene = state.geneById.get(text) || null;
+    if (!gene) gene = [...state.geneById.values()].find((candidate) => candidate.id.toLowerCase() === lower) || null;
+    return gene;
+  };
+  if (state.cloneMode !== "AllTraits") {
+    const gene = directGene();
+    if (gene) {
+      $("notice").textContent = "";
+      selectGene(gene, true);
+      return;
+    }
+    if (showCloneMatches(cloneNameGenes(text))) return;
+  } else {
+    if (showCloneMatches(cloneNameGenes(text, true))) return;
+    const gene = directGene();
+    if (gene) {
+      $("notice").textContent = "";
+      selectGene(gene, true);
+      return;
+    }
+    if (showCloneMatches(cloneNameGenes(text))) return;
+  }
+  const candidates = [...state.geneById.values()];
+  let matches = candidates.filter((candidate) => candidate.id.toLowerCase().startsWith(lower));
+  if (!matches.length) matches = candidates.filter((candidate) => candidate.id.toLowerCase().includes(lower));
+  const gene = matches.find((candidate) => candidate.chrom === state.view.chrom) || matches[0] || null;
+  if (!gene) {
+    $("notice").textContent = `No gene matches “${text}”.`;
+    return;
+  }
+  $("notice").textContent = "";
+  selectGene(gene, true);
+}
+function liteLeadWindow(family, chrom, position, kind) {
+  const lite = DATA.lite;
+  if (!lite || !lite.chromosomes) return null;
+  const info = lite.chromosomes[chrom];
+  if (!info) return null;
+  const windows = [];
+  const wantLd = !kind || kind === "ld";
+  const wantBurden = !kind || kind !== "ld";
+  if (wantLd) for (const window of info.ld || []) windows.push(window);
+  const burden = wantBurden && info.burden && info.burden[family.mask];
+  const list = burden && burden[String(family.n)];
+  if (Array.isArray(list)) for (const window of list) windows.push(window);
+  return windows.filter((window) => {
+    const start = Number(window.start), end = Number(window.end);
+    return Number.isFinite(start) && Number.isFinite(end) && start <= position && end >= position
+      && Math.abs((end - start) - 100000) <= 1;
+  }).sort((a, b) => (b.end - b.start) - (a.end - a.start) || a.start - b.start)[0] || null;
+}
+function liteBurdenCoverage() {
+  const keys = new Set();
+  let covered = 0;
+  for (const family of state.families) {
+    const window = liteLeadWindow(family, family.leadChrom, Number(family.leadPosition), "r");
+    if (!window) continue;
+    covered += 1;
+    keys.add([family.mask, String(family.n), Number(window.start), Number(window.end)].join("|"));
+  }
+  return { covered, total: state.families.length, windows: keys.size };
+}
+function jumpLeadView() {
+  const family = state.family;
+  if (!family) return;
+  let chrom = state.chromLength.has(family.leadChrom) ? family.leadChrom : state.view.chrom;
+  if (!chrom) chrom = preferredChrom();
+  if (!chrom) return;
+  const length = state.chromLength.get(chrom) || 1;
+  let center = Number(family.leadPosition);
+  if (!finiteNumber(center)) {
+    const lead = family.lead == null ? null : state.geneById.get(String(family.lead));
+    center = lead ? (lead.start + lead.end) / 2 : length / 2;
+  }
+  const lite = liteLeadWindow(family, chrom, center, state.kind);
+  let start, end;
+  if (lite) {
+    start = Number(lite.start);
+    end = Number(lite.end);
+  } else {
+    const width = Math.min(100000, length);
+    start = clamp(center - width / 2, 1, Math.max(1, length - width));
+    end = Math.min(length, start + width);
+    if (end - start < width) start = Math.max(1, end - width);
+  }
+  if (family.lead != null && state.geneById.has(String(family.lead))) {
+    state.gene = state.geneById.get(String(family.lead));
+    updateDetails();
+  }
+  applyViewWindow(chrom, start, end, "100kb");
+}
+function localPoint(event, id) {
+  const element = $(id);
+  if (!element) return null;
+  const rect = element.getBoundingClientRect ? element.getBoundingClientRect() : { left: 0, top: 0 };
+  let x = Number(event && event.clientX), y = Number(event && event.clientY);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    x = Number(event && event.offsetX); y = Number(event && event.offsetY);
+  } else {
+    x -= Number(rect.left) || 0; y -= Number(rect.top) || 0;
+  }
+  return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
+}
+function showTip(text, event) {
+  const tip = $("tip");
+  if (!tip) return;
+  tip.textContent = text;
+  tip.hidden = false;
+  const x = Number(event && event.clientX), y = Number(event && event.clientY);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  const viewportWidth = Number(window.innerWidth)
+    || (document.documentElement && Number(document.documentElement.clientWidth)) || 0;
+  const viewportHeight = Number(window.innerHeight)
+    || (document.documentElement && Number(document.documentElement.clientHeight)) || 0;
+  const maxWidth = viewportWidth > 0 ? Math.max(0, Math.min(320, viewportWidth - 8)) : 0;
+  const maxHeight = viewportHeight > 0 ? Math.max(0, viewportHeight - 8) : 0;
+  if (viewportWidth > 0) tip.style.maxWidth = `${maxWidth}px`;
+  if (viewportHeight > 0) {
+    tip.style.maxHeight = `${maxHeight}px`;
+    tip.style.overflowY = "auto";
+  }
+  const rect = tip.getBoundingClientRect ? tip.getBoundingClientRect() : null;
+  const rawWidth = Number(rect && rect.width) || 0;
+  const rawHeight = Number(rect && rect.height) || 0;
+  const width = viewportWidth > 0 ? Math.min(rawWidth, maxWidth) : rawWidth;
+  const height = viewportHeight > 0 ? Math.min(rawHeight, maxHeight) : rawHeight;
+  let left = Math.max(4, x + 12);
+  let top = Math.max(4, y + 12);
+  if (viewportWidth > 0) left = Math.min(left, Math.max(4, viewportWidth - width - 4));
+  if (viewportHeight > 0) top = Math.min(top, Math.max(4, viewportHeight - height - 4));
+  tip.style.left = `${left}px`;
+  tip.style.top = `${top}px`;
+}
+function hideTip() {
+  const tip = $("tip");
+  if (tip) tip.hidden = true;
+}
+function selectFamily(family) {
+  if (!family || !state.family) return Promise.resolve();
+  if (family.index === state.family.index) {
+    updateControls();
+    return Promise.resolve();
+  }
+  return loadFamily(family, { selectLead: true }).catch((error) => {
+    $("notice").textContent = `Unable to select ${familyLabel(family)}: ${error && error.message ? error.message : error}`;
+  });
+}
+function numberField(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+function nearestManhattanPoint(point) {
+  const geom = state.manGeom;
+  if (!geom || !state.points) return null;
+  const series = activeManhattanSeries();
+  if (!series.length) return null;
+  const candidates = geom.genome ? null : state.pointsByChrom.get(geom.viewChrom) || [];
+  const count = state.points.genes.length;
+  let best = null, bestDistance = 100;
+  for (const active of series) {
+    for (let at = 0; at < (candidates ? candidates.length : count); at += 1) {
+      const index = candidates ? candidates[at] : at;
+      const chrom = String(state.points.chroms[index]);
+      const position = Number(state.points.positions[index]);
+      if (!geom.visible(chrom, position)) continue;
+      const value = Number(active.values[index]);
+      if (!Number.isFinite(value)) continue;
+      const x = geom.xFor(chrom, position), y = geom.yFor(value);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      const distance = (x - point.x) * (x - point.x) + (y - point.y) * (y - point.y);
+      if (distance < bestDistance) { bestDistance = distance; best = { index, x, y }; }
+    }
+  }
+  let cloneBest = null, cloneDistance = Infinity;
+  for (const marker of geom.clonePoints || []) {
+    const dx = marker.x - point.x, dy = marker.y - point.y;
+    const inside = marker.shape === "diamond"
+      ? Math.abs(dx) + Math.abs(dy) <= 2.9
+      : dx * dx + dy * dy <= 2.5 * 2.5;
+    if (!inside) continue;
+    const distance = dx * dx + dy * dy;
+    if (distance < cloneDistance) { cloneDistance = distance; cloneBest = marker; }
+  }
+  return cloneBest ? { index: cloneBest.index, x: cloneBest.x, y: cloneBest.y } : best;
+}
+function manhattanHoverText(match) {
+  const id = String(state.points.genes[match.index]);
+  const gene = state.geneById.get(id);
+  const before = Number(state.points.before[match.index]);
+  const after = Number(state.points.after[match.index]);
+  const association = `−log10 p  before ${Number.isFinite(before) ? before.toFixed(2) : "—"}  after ${Number.isFinite(after) ? after.toFixed(2) : "—"}`;
+  const architecture = architectureHoverText(id, association);
+  if (architecture) return architecture;
+  const place = gene ? ` · ${gene.chrom}:${fmtInt(gene.start)}–${fmtInt(gene.end)} ${gene.strand}` : "";
+  return `${familyLabel(state.family)}\n${id}${place}\n${association}\nClick to inspect`;
+}
+function nearestLambdaPoint(point) {
+  const geom = state.lambdaGeom;
+  if (!geom) return null;
+  let best = null, bestDistance = 100;
+  for (const entry of geom.points) {
+    const distance = (entry.x - point.x) * (entry.x - point.x) + (entry.y - point.y) * (entry.y - point.y);
+    if (distance < bestDistance) { bestDistance = distance; best = entry; }
+  }
+  return best;
+}
+function nearestGeneAtPoint(point) {
+  const geom = state.geneGeom;
+  if (!geom || !geom.rows) return null;
+  if (point.x < geom.area.x0 - 2 || point.x > geom.area.x1 + 2) return null;
+  if (geom.mode === "rows") {
+    for (const row of geom.rows) {
+      if (point.y >= row.y0 && point.y < row.y1) return row;
+    }
+    return null;
+  }
+  if (geom.mode !== "lanes") return null;
+  let markerBest = null, markerDistance = Infinity;
+  for (const marker of geom.markers || []) {
+    const dx = Math.abs(marker.x - point.x), dy = Math.abs(marker.y - point.y);
+    if (dx + dy > marker.radius) continue;
+    const distance = dx * dx + dy * dy;
+    if (distance < markerDistance) { markerDistance = distance; markerBest = marker; }
+  }
+  if (markerBest) return markerBest;
+  let best = null, bestDistance = Infinity;
+  for (const row of geom.rows) {
+    if (point.x < row.x0 - 2 || point.x > row.x1 + 2) continue;
+    if (point.y >= row.y0 && point.y <= row.y1) {
+      const distance = Math.abs(point.x - (row.x0 + row.x1) / 2);
+      if (distance < bestDistance) { bestDistance = distance; best = row; }
+    }
+  }
+  return best;
+}
+function nearestIndexForValue(values, target) {
+  let best = 0, bestDistance = Infinity;
+  for (let i = 0; i < values.length; i += 1) {
+    const distance = Math.abs(Number(values[i]) - target);
+    if (distance < bestDistance) { bestDistance = distance; best = i; }
+  }
+  return best;
+}
+function nearestIndexInRange(sortedPositions, sortedIndices, from, to, target) {
+  if (!(to > from)) return -1;
+  let low = from, high = to;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (sortedPositions[middle] < target) low = middle + 1;
+    else high = middle;
+  }
+  let best = -1, bestDistance = Infinity;
+  for (const index of [low - 1, low]) {
+    if (index < from || index >= to) continue;
+    const distance = Math.abs(Number(sortedPositions[index]) - target);
+    if (distance < bestDistance) { bestDistance = distance; best = sortedIndices[index]; }
+  }
+  return best;
+}
+function pairMatrixLayout(n, values) {
+  if (!(n >= 2) || !values || typeof values.length !== "number") return null;
+  if (values.length === n * (n - 1) / 2) return "upper";
+  if (values.length >= n * n) return "dense";
+  return null;
+}
+function pairValueAt(layout, values, n, i, j) {
+  if (!(i < j)) return Number.NaN;
+  if (layout === "upper") {
+    return Number(values[i * n - (i * (i + 1)) / 2 + (j - i - 1)]);
+  }
+  return Number(values[i * n + j]);
+}
+function tileIndexAtScreen(geom, screenX) {
+  if (geom.lut) {
+    if (!(geom.cols > 0) || geom.lut.length < geom.cols) return -1;
+    const col = clamp(Math.round((screenX - geom.x0) / Math.max(1e-6, geom.colWidth) - 0.5), 0, geom.cols - 1);
+    return geom.lut[col];
+  }
+  return nearestIndexForValue(geom.positions, geom.map.invert(screenX));
+}
+function nearestGeneForPosition(chrom, position) {
+  let best = null, bestDistance = Infinity;
+  for (const gene of state.genesByChrom.get(chrom) || []) {
+    const distance = position < gene.start ? gene.start - position : position > gene.end ? position - gene.end : 0;
+    if (distance < bestDistance) { bestDistance = distance; best = gene; }
+  }
+  return best;
+}
+function heatPointAt(point) {
+  const geom = state.heatGeom;
+  if (!geom || geom.kind !== "tiles" || !(geom.cols > 0) || !(geom.rows > 0)) return null;
+  if (point.x < geom.x0 || point.x > geom.x1 || point.y < geom.top || point.y > geom.bottom) return null;
+  const col = clamp(Math.floor((point.x - geom.x0) / Math.max(1e-6, geom.colWidth)), 0, geom.cols - 1);
+  const row = clamp(Math.floor((point.y - geom.top) / Math.max(1e-6, geom.rowHeight)), 0, geom.rows - 1);
+  const depth = (row + 0.5) / geom.rows;
+  const width = depth * (geom.x1 - geom.x0);
+  const half = width / 2;
+  const xCenter = geom.x0 + (col + 0.5) * geom.colWidth;
+  if (xCenter < geom.x0 + half || xCenter > geom.x1 - half) return null;
+  let i = tileIndexAtScreen(geom, xCenter - half);
+  let j = tileIndexAtScreen(geom, xCenter + half);
+  if (i < 0 || j < 0) return null;
+  if (i > j) { const swap = i; i = j; j = swap; }
+  if (i === j) return null;
+  const raw = pairValueAt(geom.matrixLayout, geom.values, geom.n, i, j);
+  const distance = Math.abs(Number(geom.positions[j]) - Number(geom.positions[i]));
+  if (geom.scaleKind === "ld"
+    && (!Number.isFinite(raw) || !Number.isFinite(distance) || !(distance <= geom.maxDistance))) return null;
+  return {
+    i, j,
+    raw: Number.isFinite(raw) ? Number(raw) : null,
+    beyondDistance: Number.isFinite(distance) && distance > geom.maxDistance,
+  };
+}
+function heatGeneAt(geom, i, j) {
+  if (geom.genes) {
+    const names = [geom.genes[i], geom.genes[j]];
+    for (const name of names) {
+      if (name != null && state.geneById.has(String(name))) return state.geneById.get(String(name));
+    }
+  }
+  const midpoint = (Number(geom.positions[i]) + Number(geom.positions[j])) / 2;
+  return nearestGeneForPosition(state.view.chrom, midpoint);
+}
+function tileDistanceLimit(result) {
+  if (result && Number.isFinite(Number(result.maxDistance))) return Number(result.maxDistance);
+  const note = String(result && result.note || "");
+  const match = /pairs limited to ([\d,]+) bp/i.exec(note);
+  if (match) return Number(match[1].replace(/,/g, ""));
+  if (state.kind !== "ld") return 10000000;
+  const resolution = Number(result && result.resolution) || 0;
+  if (/Sampled LD preview/i.test(note) && resolution > 0) {
+    if (resolution <= 15000) return 100000;
+    if (resolution <= 80000) return 1000000;
+    if (resolution <= 400000) return 10000000;
+    if (resolution <= 2000000) return 100000000;
+  }
+  if (resolution >= 100000) return 100000000;
+  if (resolution >= 50000) return 10000000;
+  if (resolution >= 5000) return 1000000;
+  return 100000;
+}
+function setModel(model) {
+  if (!["before", "after", "both"].includes(model)) return;
+  state.model = model;
+  updateControls();
+  renderManhattan();
+}
+function setKind(kind) {
+  if (!COLOR_SCALES[kind] || (kind === "ld" && !state.hasCommonLd)) return;
+  const changed = state.kind !== kind;
+  state.kind = kind;
+  if (changed) state.genomeBurdenErrors.clear();
+  else if (kind !== "ld") retryGenomeBurdenErrors();
+  updateControls();
+  renderLegend();
+  if (state.view.mode === "Genome") renderHeatmap();
+  else queryTiles();
+  renderLegend();
+}
+function bindEvents() {
+  const syncAnalysis = () => {
+    const trait = $("traitSelect").value, mask = $("maskSelect").value, method = $("testSelect").value;
+    const family = state.families.find((item) => item.trait === trait && item.mask === mask && item.method === method)
+      || state.families.find((item) => item.trait === trait && item.mask === mask)
+      || state.families.find((item) => item.trait === trait)
+      || state.family;
+    if (family) selectFamily(family);
+  };
+  for (const id of ["traitSelect", "maskSelect", "testSelect"]) {
+    const select = $(id);
+    if (select) select.addEventListener("change", syncAnalysis);
+  }
+  for (const [id, model] of [["modelBefore", "before"], ["modelAfter", "after"], ["modelBoth", "both"]]) {
+    const button = $(id);
+    if (button) button.addEventListener("click", () => setModel(model));
+  }
+  for (const [id, kind] of [["kindLd", "ld"], ["kindR", "r"], ["kindR2", "r2"]]) {
+    const button = $(id);
+    if (button) button.addEventListener("click", () => setKind(kind));
+  }
+  for (const [id, preset] of [["zoomGenome", "Genome"], ["zoomChr", "Chr"], ["zoom100mb", "100Mb"], ["zoom10mb", "10Mb"],
+    ["zoom1mb", "1Mb"], ["zoom100kb", "100kb"], ["zoom10kb", "10kb"]]) {
+    const button = $(id);
+    if (button) button.addEventListener("click", () => setZoomPreset(preset));
+  }
+  if ($("chromSelect")) $("chromSelect").addEventListener("change", (event) => changeChrom(event.target.value));
+  if ($("centerInput")) $("centerInput").addEventListener("change", (event) => centerView(event.target.value));
+  if ($("panLeft")) $("panLeft").addEventListener("click", () => panView(-1));
+  if ($("panRight")) $("panRight").addEventListener("click", () => panView(1));
+  if ($("geneSearch")) {
+    $("geneSearch").addEventListener("change", (event) => searchGene(event.target.value));
+    $("geneSearch").addEventListener("keydown", (event) => {
+      if (event.key === "Enter") { searchGene(event.target.value); }
+    });
+  }
+  if ($("geneChooser")) {
+    $("geneChooser").addEventListener("click", (event) => {
+      const target = event.target && event.target.closest ? event.target.closest("[data-gene-id]") : null;
+      if (!target) return;
+      const gene = geneForId(target.dataset.geneId);
+      if (gene) selectGene(gene, true);
+    });
+  }
+  if ($("jumpLead")) $("jumpLead").addEventListener("click", () => jumpLeadView());
+  if ($("directory")) {
+    $("directory").addEventListener("change", (event) => {
+      const input = event.target || $("directory");
+      const files = (input && input.files) || [];
+      const reader = typeof WapTiles !== "undefined" ? WapTiles : null;
+      if (!reader || typeof reader.attach !== "function") {
+        $("dirStatus").textContent = "Local tile reader unavailable";
+        return;
+      }
+      try {
+        const count = Number(reader.attach(files)) || 0;
+        state.localFiles = count;
+        invalidateGenomeBurden();
+        const localLabel = state.hasCommonLd ? "local tile files" : "local burden files";
+        $("dirStatus").textContent = count > 0 ? `${fmtInt(count)} ${localLabel} loaded` : `No recognized ${localLabel}`;
+        if (state.view.mode !== "Genome") queryTiles();
+        else if (state.kind !== "ld") renderHeatmap();
+      } catch (error) {
+        $("dirStatus").textContent = `Local tiles failed: ${error && error.message ? error.message : error}`;
+      }
+    });
+  }
+  if ($("printButton")) $("printButton").addEventListener("click", () => {
+    if (typeof window.print === "function") window.print();
+    else $("notice").textContent = "Printing is not available in this browser.";
+  });
+  if ($("exportButton")) $("exportButton").addEventListener("click", () => exportFigure());
+  if ($("resetButton")) $("resetButton").addEventListener("click", () => { resetAtlas(); });
+  const numericSortKeys = new Set(["n", "count", "lambdaBefore", "lambdaAfter", "hitsBefore", "hitsAfter"]);
+  for (const [id, key] of [["sortTrait", "trait"], ["sortMask", "mask"], ["sortMethod", "method"],
+    ["sortSamples", "n"], ["sortGenes", "count"], ["sortLambdaBefore", "lambdaBefore"], ["sortLambdaAfter", "lambdaAfter"],
+    ["sortHitsBefore", "hitsBefore"], ["sortHitsAfter", "hitsAfter"], ["sortLead", "lead"]]) {
+    const button = $(id);
+    if (!button) continue;
+    button.addEventListener("click", () => {
+      if (state.sort.key === key) state.sort.dir = state.sort.dir === "asc" ? "desc" : "asc";
+      else { state.sort.key = key; state.sort.dir = numericSortKeys.has(key) ? "desc" : "asc"; }
+      renderTable();
+    });
+  }
+  if ($("analysisFilter")) $("analysisFilter").addEventListener("input", (event) => {
+    state.analysisFilter = event.target.value;
+    renderFilteredViews();
+  });
+  for (const [id, key] of [["filterTrait", "tableTrait"], ["filterMask", "tableMask"], ["filterTest", "tableMethod"]]) {
+    const select = $(id);
+    if (select) select.addEventListener("change", (event) => {
+      state[key] = event.target.value;
+      renderFilteredViews();
+    });
+  }
+  for (const [id, value] of [["lambdaLoF", "plof"], ["lambdaProtein", "protein"], ["lambdaBoth", ""]]) {
+    const button = $(id);
+    if (button) button.addEventListener("click", () => {
+      if (state.tableMask === value) return;
+      state.tableMask = value;
+      renderFilteredViews();
+    });
+  }
+  if ($("analysisRows")) $("analysisRows").addEventListener("click", (event) => {
+    const target = event.target;
+    const row = target && typeof target.closest === "function" ? target.closest("tr[data-family]") : null;
+    if (!row) return;
+    const index = Number(row.dataset.family);
+    const family = state.families[index];
+    if (family) selectFamily(family);
+  });
+  const lambda = $("lambdaScatter");
+  if (lambda) {
+    lambda.addEventListener("mousemove", (event) => {
+      const point = localPoint(event, "lambdaScatter");
+      const match = point ? nearestLambdaPoint(point) : null;
+      if (!match) { hideTip(); return; }
+      const family = match.family;
+      showTip(`${familyLabel(family)}\nλ before ${fmtLambda(family.lambdaBefore)} · λ after ${fmtLambda(family.lambdaAfter)}\nClick to load this analysis`, event);
+    });
+    lambda.addEventListener("mouseleave", hideTip);
+    lambda.addEventListener("click", (event) => {
+      const point = localPoint(event, "lambdaScatter");
+      const match = point ? nearestLambdaPoint(point) : null;
+      if (match) selectFamily(match.family);
+    });
+  }
+  const manhattan = $("manhattan");
+  if (manhattan) {
+    const segmentAtX = (geom, x) => geom.segments
+      ? geom.segments.find((segment) => x >= segment.x0 && x <= segment.x1) || null : null;
+    manhattan.addEventListener("mousedown", (event) => {
+      if (event.button != null && Number(event.button) !== 0) return;
+      const point = localPoint(event, "manhattan");
+      if (!point || !state.manGeom || !state.family) return;
+      state.suppressClick = false;
+      state.manDrag = {
+        startX: point.x, startY: point.y, mode: state.manGeom.genome ? "zoom" : "pan",
+        view: Object.assign({}, state.view), center: state.center, moved: false,
+      };
+      hideTip();
+    });
+    manhattan.addEventListener("mousemove", (event) => {
+      const point = localPoint(event, "manhattan");
+      if (!point) return;
+      const drag = state.manDrag;
+      if (drag) {
+        const dx = point.x - drag.startX;
+        if (Math.abs(dx) > 3) drag.moved = true;
+        if (drag.moved && drag.mode === "pan") {
+          const geom = state.manGeom;
+          if (!geom || !drag.view) return;
+          const span = drag.view.end - drag.view.start;
+          const length = state.chromLength.get(drag.view.chrom) || 1;
+          const delta = dx / geom.area.width * span;
+          let start = clamp(drag.view.start - delta, 1, Math.max(1, length - span));
+          let end = Math.min(length, start + span);
+          if (end - start < span) start = Math.max(1, end - span);
+          state.view = { mode: "Zoom", chrom: drag.view.chrom, start, end, zoom: drag.view.zoom };
+          state.genePage = 0;
+          state.geneFollow = true;
+          state.center = (start + end) / 2;
+          updateControls();
+          hideTip();
+          renderManhattan();
+          renderGenes();
+          return;
+        }
+        if (drag.moved && drag.mode === "zoom") { hideTip(); return; }
+      }
+      const match = nearestManhattanPoint(point);
+      if (match) showTip(manhattanHoverText(match), event);
+      else hideTip();
+    });
+    manhattan.addEventListener("mouseup", (event) => {
+      const drag = state.manDrag;
+      if (!drag) return;
+      const point = localPoint(event, "manhattan") || { x: drag.startX, y: drag.startY };
+      state.manDrag = null;
+      if (!drag.moved) return;
+      state.suppressClick = true;
+      hideTip();
+      if (drag.mode === "pan") {
+        updateControls();
+        renderManhattan();
+        renderGenes();
+        queryTiles();
+        return;
+      }
+      const geom = state.manGeom;
+      if (!geom) return;
+      const startSegment = segmentAtX(geom, drag.startX);
+      const endSegment = segmentAtX(geom, point.x);
+      if (startSegment && endSegment && startSegment.chrom === endSegment.chrom) {
+        const startPosition = clamp((drag.startX - startSegment.x0) / Math.max(1, startSegment.x1 - startSegment.x0) * startSegment.length, 1, startSegment.length);
+        const endPosition = clamp((point.x - endSegment.x0) / Math.max(1, endSegment.x1 - endSegment.x0) * endSegment.length, 1, endSegment.length);
+        if (Math.abs(endPosition - startPosition) > 0) {
+          applyViewWindow(startSegment.chrom, Math.min(startPosition, endPosition), Math.max(startPosition, endPosition), "Custom");
+        }
+      }
+    });
+    manhattan.addEventListener("mouseleave", hideTip);
+    manhattan.addEventListener("click", (event) => {
+      if (state.suppressClick) { state.suppressClick = false; return; }
+      const point = localPoint(event, "manhattan");
+      if (!point) return;
+      const match = nearestManhattanPoint(point);
+      if (!match) return;
+      const gene = state.geneById.get(String(state.points.genes[match.index]));
+      if (gene) { hideTip(); selectGene(gene); }
+    });
+    manhattan.addEventListener("wheel", (event) => {
+      if (!state.manGeom) return;
+      const point = localPoint(event, "manhattan");
+      if (!point) return;
+      if (typeof event.preventDefault === "function") event.preventDefault();
+      const geom = state.manGeom;
+      const delta = Number(event.deltaY) || 0;
+      if (geom.genome) {
+        if (delta >= 0) return;
+        const segment = segmentAtX(geom, point.x);
+        if (!segment) return;
+        const position = clamp((point.x - segment.x0) / Math.max(1, segment.x1 - segment.x0) * segment.length, 1, segment.length);
+        applyCenteredSpan(segment.chrom, Math.max(10000, Math.min(segment.length, Math.round(segment.length * 0.25))), position, "Custom");
+        return;
+      }
+      const length = state.chromLength.get(geom.viewChrom) || 1;
+      const span = geom.viewEnd - geom.viewStart;
+      if (!(span > 0)) return;
+      const factor = Math.exp(clamp(delta, -500, 500) * 0.0012);
+      const newSpan = clamp(span * factor, Math.min(1000, length), length);
+      const ratio = newSpan / span;
+      const anchor = clamp(geom.viewStart + (point.x - geom.area.x0) / Math.max(1, geom.area.width) * span, 1, length);
+      let start = anchor - (anchor - geom.viewStart) * ratio;
+      let end = anchor + (geom.viewEnd - anchor) * ratio;
+      if (start < 1) { end += 1 - start; start = 1; }
+      if (end > length) { start -= end - length; end = length; }
+      start = clamp(start, 1, Math.max(1, length - newSpan));
+      end = Math.min(length, start + newSpan);
+      applyViewWindow(geom.viewChrom, start, end, "Custom");
+    }, { passive: false });
+  }
+  const genePrev = $("genePrev");
+  if (genePrev) genePrev.addEventListener("click", () => {
+    state.geneFollow = false;
+    state.genePage = Math.max(0, state.genePage - 1);
+    renderGenes();
+  });
+  const geneNext = $("geneNext");
+  if (geneNext) geneNext.addEventListener("click", () => {
+    state.geneFollow = false;
+    state.genePage += 1;
+    renderGenes();
+  });
+  const genesCanvas = $("genes");
+  if (genesCanvas) {
+    genesCanvas.addEventListener("mousemove", (event) => {
+      const point = localPoint(event, "genes");
+      const geom = state.geneGeom;
+      if (!point || !geom) return;
+      if (geom.mode === "density") {
+        const segment = geom.chromOnly
+          ? { chrom: geom.chromOnly, x0: geom.area.x0, x1: geom.area.x1, length: state.chromLength.get(geom.chromOnly) || 1 }
+          : (geom.segments || []).find((item) => point.x >= item.x0 && point.x <= item.x1) || null;
+        if (segment) showTip(`Chromosome ${segment.chrom.replace(/^chr/, "")} · ${fmtInt((state.genesByChrom.get(segment.chrom) || []).length)} genes\nClick to zoom`, event);
+        else hideTip();
+        return;
+      }
+      const match = nearestGeneAtPoint(point);
+      if (!match) { hideTip(); return; }
+      if (state.cloneMode === "AllTraits" && state.clones.has(match.gene.id)) {
+        showTip(architectureHoverText(match.gene.id, cloneAssociationText(match.gene)), event);
+        return;
+      }
+      showTip(`${match.gene.id}\n${match.gene.chrom}:${fmtInt(match.gene.start)}–${fmtInt(match.gene.end)} ${match.gene.strand}\nClick to inspect`, event);
+    });
+    genesCanvas.addEventListener("mouseleave", hideTip);
+    genesCanvas.addEventListener("click", (event) => {
+      const point = localPoint(event, "genes");
+      const geom = state.geneGeom;
+      if (!point || !geom) return;
+      if (geom.mode === "density") {
+        if (geom.genome) {
+          const segment = (geom.segments || []).find((item) => point.x >= item.x0 && point.x <= item.x1);
+          if (segment) applyViewWindow(segment.chrom, 1, segment.length, "Chr");
+        } else {
+          const chrom = geom.chromOnly;
+          const length = state.chromLength.get(chrom) || 1;
+          const position = clamp((point.x - geom.area.x0) / Math.max(1, geom.area.width) * length, 1, length);
+          applyCenteredSpan(chrom, Math.min(100000, length), position, "100kb");
+        }
+        return;
+      }
+      const match = nearestGeneAtPoint(point);
+      if (match) selectGene(match.gene);
+    });
+  }
+  const heatmap = $("heatmap");
+  if (heatmap) {
+    heatmap.addEventListener("mousemove", (event) => {
+      const point = localPoint(event, "heatmap");
+      const geom = state.heatGeom;
+      if (!point || !geom) { hideTip(); return; }
+      if (geom.kind === "instruction") {
+        const coverage = state.liteCoverage || { covered: 0 };
+        showTip(`Gene burden matrix\n${fmtInt(coverage.covered)} embedded lead windows\nUse Lead gene ±50 kb to open a window.`, event);
+        return;
+      }
+      if (geom.kind === "genomeLd") {
+        const segment = (geom.segments || []).find((item) => point.x >= item.x0 && point.x <= item.x1);
+        if (!segment) { hideTip(); return; }
+        const hit = genomeLdPointAt(point);
+        const lines = [`Chromosome ${segment.chrom.replace(/^chr/, "")}`];
+        if (hit) {
+          const left = Math.min(Number(hit.triangle.positions[hit.i]), Number(hit.triangle.positions[hit.j]));
+          const right = Math.max(Number(hit.triangle.positions[hit.i]), Number(hit.triangle.positions[hit.j]));
+          const status = hit.beyondDistance
+            ? "outside LD distance" : hit.raw == null ? "missing" : hit.raw.toFixed(3);
+          lines.push(`Common LD r²: ${status}`);
+          lines.push(dSampleLabel("ld"));
+          lines.push(`${fmtInt(left)} × ${fmtInt(right)}`);
+        }
+        lines.push("Click to zoom to this chromosome");
+        showTip(lines.join("\n"), event);
+        return;
+      }
+      if (geom.kind === "genomeBurden") {
+        const segment = (geom.segments || []).find((item) => point.x >= item.x0 && point.x <= item.x1);
+        if (!segment) { hideTip(); return; }
+        const hit = genomeBurdenPointAt(point);
+        const lines = [`Chromosome ${segment.chrom.replace(/^chr/, "")}`];
+        if (hit) {
+          const cell = hit.cell;
+          const geometry = hit.geometry;
+          const label = COLOR_SCALES[geometry.scaleKind]
+            ? COLOR_SCALES[geometry.scaleKind].label
+            : geometry.scaleKind;
+          lines.push(`${label}: ${Number(cell.raw).toFixed(3)}`);
+          lines.push(dSampleLabel(geometry.scaleKind));
+          if (cell.count > 1 || (geometry.decimated && cell.i !== cell.j)) {
+            const pairWord = cell.count === 1 ? "pair" : "pairs";
+            lines.push(`Binned mean over ${fmtInt(cell.count)} ${pairWord} · ${fmtInt(cell.left)}–${fmtInt(cell.right)}`);
+          } else if (hit.cell.i === hit.cell.j) {
+            lines.push(`Within-bin mean · distinct gene pairs · ${fmtInt(cell.left)}`);
+          } else {
+            const pairGenes = geometry.genes
+              ? [geometry.genes[cell.i], geometry.genes[cell.j]].filter((name) => name != null)
+              : [];
+            if (pairGenes.length === 2) {
+              lines.push(`${pairGenes[0]} × ${pairGenes[1]} · ${fmtInt(cell.left)}–${fmtInt(cell.right)}`);
+            } else if (pairGenes.length === 1) {
+              lines.push(`${pairGenes[0]} · ${fmtInt(cell.left)}–${fmtInt(cell.right)}`);
+            } else {
+              lines.push(`${fmtInt(cell.left)} × ${fmtInt(cell.right)}`);
+            }
+          }
+        }
+        lines.push("Click to zoom to this chromosome");
+        showTip(lines.join("\n"), event);
+        return;
+      }
+      if (geom.kind !== "tiles") { hideTip(); return; }
+      const hit = heatPointAt(point);
+      if (!hit) { hideTip(); return; }
+      const left = Math.min(Number(geom.positions[hit.i]), Number(geom.positions[hit.j]));
+      const right = Math.max(Number(geom.positions[hit.i]), Number(geom.positions[hit.j]));
+      const gene = heatGeneAt(geom, hit.i, hit.j);
+      const label = COLOR_SCALES[geom.scaleKind] ? COLOR_SCALES[geom.scaleKind].label : geom.scaleKind;
+      const status = hit.beyondDistance
+        ? (geom.scaleKind === "ld" ? "outside LD distance" : "outside burden window")
+        : hit.raw == null ? "missing" : hit.raw.toFixed(3);
+      const lines = [`${label}: ${status}`, dSampleLabel(geom.scaleKind)];
+      const pairGenes = geom.genes ? [geom.genes[hit.i], geom.genes[hit.j]].filter((name) => name != null) : [];
+      if (pairGenes.length === 2) lines.push(`${pairGenes[0]} × ${pairGenes[1]} · ${fmtInt(left)}–${fmtInt(right)}`);
+      else if (pairGenes.length === 1) lines.push(`${pairGenes[0]} · ${fmtInt(left)}–${fmtInt(right)}`);
+      else lines.push(`${fmtInt(Number(geom.positions[hit.i]))} × ${fmtInt(Number(geom.positions[hit.j]))}`);
+      lines.push(gene ? "Click to select gene" : "No gene model at this pair");
+      showTip(lines.join("\n"), event);
+    });
+    heatmap.addEventListener("mouseleave", hideTip);
+    heatmap.addEventListener("click", (event) => {
+      const point = localPoint(event, "heatmap");
+      const geom = state.heatGeom;
+      if (!point || !geom) return;
+      if (geom.kind === "genomeLd" || geom.kind === "genomeBurden") {
+        const segment = (geom.segments || []).find((item) => point.x >= item.x0 && point.x <= item.x1);
+        if (segment) applyViewWindow(segment.chrom, 1, segment.length, "Chr");
+        return;
+      }
+      if (geom.kind !== "tiles") return;
+      const hit = heatPointAt(point);
+      if (!hit) return;
+      const gene = heatGeneAt(geom, hit.i, hit.j);
+      if (gene) selectGene(gene);
+    });
+  }
+  const rerender = () => {
+    if (!state.family || !state.points) return;
+    const changed = ["manhattan", "genes", "heatmap", "qq", "lambdaScatter"].some((id) => {
+      const element = $(id);
+      if (!element || element.hidden) return false;
+      const width = Math.max(1, Math.round(element.clientWidth || element.width || 600));
+      const height = Math.max(1, Math.round(element.clientHeight || element.height || 200));
+      return state.paintedSizes[id] !== `${width}x${height}`;
+    });
+    if (!changed) return;
+    renderAll();
+    if (state.view.mode !== "Genome") {
+      if (state.tilesPending) state.resizeAfterTiles = true;
+      else queryTiles();
+    }
+  };
+  if (typeof ResizeObserver === "function") {
+    const observer = new ResizeObserver(rerender);
+    for (const id of ["manhattan", "genes", "heatmap", "qq", "lambdaScatter"]) {
+      const element = $(id);
+      if (element) observer.observe(element);
+    }
+    state.resizeObserver = observer;
+  } else if (window && typeof window.addEventListener === "function") {
+    window.addEventListener("resize", rerender);
+  }
+}
+async function resetAtlas() {
+  state.model = "both";
+  state.kind = state.hasCommonLd ? "ld" : "r";
+  state.analysisFilter = "";
+  state.tableTrait = "";
+  state.tableMask = "";
+  state.tableMethod = "";
+  state.sort = { key: "lambdaAfter", dir: "desc" };
+  state.view = { mode: "Genome", chrom: null, start: 1, end: null, zoom: "Genome" };
+  state.genePage = 0;
+  state.heatCollapsed = false;
+  state.dMode = "genome";
+  state.resizeAfterTiles = false;
+  state.center = 1;
+  state.tiles = null;
+  state.tileToken += 1;
+  state.genomeLdCache.clear();
+  invalidateGenomeBurden();
+  state.suppressClick = false;
+  state.manDrag = null;
+  hideGeneChooser();
+  for (const [id, key] of [["analysisFilter", "analysisFilter"], ["filterTrait", "tableTrait"], ["filterMask", "tableMask"], ["filterTest", "tableMethod"]]) {
+    const element = $(id);
+    if (element) element.value = "";
+    state[key] = "";
+  }
+  if ($("geneSearch")) $("geneSearch").value = "";
+  if ($("traitSelect")) $("traitSelect").value = state.family.trait;
+  updateControls();
+  const family = preferredFamily();
+  if (!family) return;
+  state.gene = family.lead == null ? null : (state.geneById.get(String(family.lead)) || null);
+  await loadFamily(family, { initial: true, selectLead: true });
+}
+function exportFigure() {
+  const canvas = document.createElement("canvas");
+  if (!canvas || typeof canvas.getContext !== "function" || typeof canvas.toBlob !== "function") {
+    $("notice").textContent = "Figure export is not available in this browser.";
+    return;
+  }
+  try {
+    const margin = 40, width = 1800, gap = 32;
+    const inner = width - margin * 2;
+    const leftWidth = Math.round((inner - gap) * 0.75);
+    const rightWidth = inner - gap - leftWidth;
+    const headHeight = 22;
+    const measure = (id) => {
+      const source = $(id);
+      const sw = source && source.width ? source.width : 900;
+      const sh = source && source.height ? source.height : 300;
+      return { source, aspect: sh / Math.max(1, sw) };
+    };
+    const drawLetter = (letter, x, y) => {
+      ctx.font = "700 18px Georgia, 'Times New Roman', serif";
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillText(letter, x, y + 16);
+    };
+    const panel = (id, letter, x, y, w, heightOverride) => {
+      const meta = measure(id);
+      drawLetter(letter, x, y);
+      const height = heightOverride != null ? heightOverride : Math.max(40, w * meta.aspect);
+      if (meta.source) ctx.drawImage(meta.source, x, y + headHeight, w, height);
+      return y + headHeight + height;
+    };
+    const collapsedPanel = (letter, x, y, note) => {
+      drawLetter(letter, x, y);
+      ctx.font = "11px Arial, Helvetica, sans-serif";
+      ctx.fillStyle = PALETTE.muted;
+      ctx.fillText(note, x, y + headHeight + 15);
+      return y + headHeight + 24;
+    };
+    const A = measure("manhattan");
+    const C = measure("genes");
+    const D = measure("heatmap");
+    const B = measure("qq");
+    const E = measure("lambdaScatter");
+    const topHeight = Math.max(leftWidth * A.aspect, rightWidth * B.aspect);
+    const cHeight = Math.max(40, leftWidth * C.aspect);
+    const dVisible = !$("heatmap").hidden;
+    const dHeight = dVisible ? Math.max(40, leftWidth * D.aspect) : 24;
+    const eSize = rightWidth;
+    const dLegendHeight = dVisible ? 42 : 0;
+    const top = 16;
+    const aEnd = top + headHeight + topHeight;
+    const cStart = aEnd + 30;
+    const cEnd = cStart + headHeight + cHeight;
+    const dStart = cEnd + 16;
+    const dEnd = dStart + headHeight + dHeight;
+    const rightX = margin + leftWidth + gap;
+    const detailX = rightX;
+    const keyY = aEnd + 20;
+    const detailLines = [
+      `Gene  ${$("detailsGene").textContent}`,
+      `Position  ${$("detailsPosition").textContent}`,
+      `Before  ${$("detailsBefore").textContent}`,
+      `After  ${$("detailsAfter").textContent}`,
+      `Change  ${$("detailsChange").textContent}`,
+    ];
+    const detailY = keyY + 32;
+    const eTop = Math.max(dStart, detailY + detailLines.length * 15 + 18);
+    const eEnd = eTop + headHeight + eSize;
+    const finalHeight = Math.ceil(Math.max(dEnd + dLegendHeight, eEnd) + margin);
+    canvas.width = width;
+    canvas.height = finalHeight;
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, width, finalHeight);
+    const drawDScale = (x, y) => {
+      const kind = state.kind;
+      const labels = [colorScaleLegendLabel(kind), "0", "1"];
+      const label = `${labels[0]} · ${dSampleLabel(kind)}`;
+      ctx.font = "11px Arial, Helvetica, sans-serif";
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillText(label, x + 20, y + 12);
+      const scale = COLOR_SCALES[kind];
+      const barX = x + 20, barY = y + 18, barW = 120, barH = 8;
+      const gradient = ctx.createLinearGradient(barX, barY, barX + barW, barY);
+      const stops = scale.stops || [];
+      stops.forEach((color, index) => {
+        gradient.addColorStop(stops.length <= 1 ? 0 : index / (stops.length - 1), color);
+      });
+      ctx.fillStyle = gradient;
+      ctx.fillRect(barX, barY, barW, barH);
+      ctx.strokeStyle = PALETTE.rule;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(barX, barY, barW, barH);
+      ctx.font = "9px Arial, Helvetica, sans-serif";
+      ctx.fillStyle = PALETTE.muted;
+      ctx.fillText(labels[1], barX, barY + 18);
+      ctx.fillText(labels[2], barX + barW, barY + 18);
+      ctx.fillText(kind === "ld"
+        ? "Blank: lower triangle, diagonal, missing, or beyond LD distance"
+        : state.view.mode === "Genome"
+          ? "Blank: missing or outside the 10 Mb burden window"
+          : "Blank: diagonal, missing, or outside a gene-burden window",
+      barX + barW + 50, barY + 8);
+    };
+    panel("manhattan", "A", margin, top, leftWidth, topHeight);
+    const exportThreshold = thresholdY(state.family);
+    ctx.font = "11px Arial, Helvetica, sans-serif";
+    ctx.fillStyle = PALETTE.muted;
+    ctx.strokeStyle = PALETTE.muted;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.moveTo(margin, aEnd + 9); ctx.lineTo(margin + 14, aEnd + 9); ctx.stroke();
+    ctx.setLineDash([]);
+    const thresholdText = `Threshold −log10 p = ${exportThreshold == null ? "—" : exportThreshold.toFixed(2)}`;
+    ctx.fillText(thresholdText, margin + 20, aEnd + 13);
+    if (state.clones.size) {
+      ctx.fillStyle = CLONE_COLOR;
+      ctx.fillText(`${CLONE_SYMBOL} ${state.cloneLabel || "Plant architecture"}`,
+        margin + 20 + ctx.measureText(thresholdText).width + 20, aEnd + 13);
+    }
+    const contextText = printContextLabel();
+    if (contextText) {
+      ctx.font = "8px Arial, Helvetica, sans-serif";
+      ctx.fillStyle = PALETTE.muted;
+      ctx.textAlign = "right";
+      ctx.fillText(contextText, margin + leftWidth, aEnd + 13);
+      ctx.textAlign = "left";
+    }
+    panel("genes", "C", margin, cStart, leftWidth, cHeight);
+    if (dVisible) {
+      panel("heatmap", "D", margin, dStart, leftWidth, dHeight);
+      drawDScale(margin, dEnd + 8);
+    } else {
+      collapsedPanel("D", margin, dStart,
+        $("heatNote").textContent.trim()
+          || (state.kind === "ld" ? "No LD pairs in this view." : "No gene-burden pairs in this view."));
+    }
+    const lambdaBefore = fmtLambda(state.family.lambdaBefore);
+    const lambdaAfter = fmtLambda(state.family.lambdaAfter);
+    panel("qq", "B", rightX, top, rightWidth, topHeight);
+    ctx.font = "10px Arial, Helvetica, sans-serif";
+    ctx.fillStyle = PALETTE.muted;
+    ctx.fillText(`λ before ${lambdaBefore} · λ after ${lambdaAfter} · ${fmtInt(state.family.n)} samples`,
+      rightX + 26, top + 16);
+    ctx.font = "10px Arial, Helvetica, sans-serif";
+    ctx.fillStyle = PALETTE.before;
+    ctx.beginPath();
+    ctx.arc(detailX + 4, keyY - 3, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = PALETTE.ink;
+    ctx.fillText("Before", detailX + 12, keyY);
+    ctx.fillStyle = PALETTE.after;
+    ctx.beginPath();
+    ctx.arc(detailX + 64, keyY - 3, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = PALETTE.ink;
+    ctx.fillText("After", detailX + 72, keyY);
+    ctx.font = "11px Arial, Helvetica, sans-serif";
+    let detailLineY = detailY;
+    for (const line of detailLines) {
+      ctx.fillStyle = PALETTE.muted;
+      ctx.fillText(line, detailX, detailLineY);
+      detailLineY += 15;
+    }
+    panel("lambdaScatter", "E", rightX, eTop, rightWidth, eSize);
+    const lambdaLegendX = rightX + 24;
+    const lambdaLegendY = eTop + 16;
+    ctx.font = "10px Arial, Helvetica, sans-serif";
+    ctx.fillStyle = PALETTE.before;
+    ctx.beginPath();
+    ctx.arc(lambdaLegendX, lambdaLegendY - 3, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = PALETTE.ink;
+    ctx.fillText("LoF", lambdaLegendX + 8, lambdaLegendY);
+    const proteinLegendX = lambdaLegendX + 8 + ctx.measureText("LoF").width + 12;
+    ctx.fillStyle = PALETTE.after;
+    ctx.beginPath();
+    ctx.moveTo(proteinLegendX, lambdaLegendY - 6);
+    ctx.lineTo(proteinLegendX + 3, lambdaLegendY - 3);
+    ctx.lineTo(proteinLegendX, lambdaLegendY);
+    ctx.lineTo(proteinLegendX - 3, lambdaLegendY - 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = PALETTE.ink;
+    ctx.fillText("Protein-altering", proteinLegendX + 8, lambdaLegendY);
+    const url = typeof URL !== "undefined" && typeof URL.createObjectURL === "function";
+    canvas.toBlob((blob) => {
+      if (!blob || !url) { $("notice").textContent = "Figure export did not produce an image."; return; }
+      const link = document.createElement("a");
+      const objectUrl = URL.createObjectURL(blob);
+      link.href = objectUrl;
+      link.download = "wap_atlas_figure.png";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+    }, "image/png");
+  } catch (error) {
+    $("notice").textContent = `Figure export failed: ${error && error.message ? error.message : error}`;
+  }
+}
+function showLoadError(error) {
+  const message = error && error.message ? error.message : String(error);
+  $("notice").textContent = "Unable to load WAP Atlas data: " + message;
+  $("edition").textContent = "Data unavailable";
+}
+async function boot() {
+  state.hasCommonLd = atlasHasCommonLd(DATA);
+  state.kind = state.hasCommonLd ? "ld" : "r";
+  initData();
+  state.liteCoverage = state.hasCommonLd ? null : liteBurdenCoverage();
+  initPresentation();
+  initControls();
+  bindEvents();
+  await loadFamily(state.family, { initial: true });
+}
+function sortedQQ() {
+  let entry = state.qqCache.get(state.familyKey);
+  if (!entry && state.points) {
+    const before = Array.from(state.points.before || []).filter(finiteNumber).sort((a, b) => a - b);
+    const after = Array.from(state.points.after || []).filter(finiteNumber).sort((a, b) => a - b);
+    entry = { before, after };
+    state.qqCache.set(state.familyKey, entry);
+  }
+  return entry || { before: [], after: [] };
+}
+function qqIndices(count) {
+  const maxPoints = 2600;
+  if (count <= maxPoints) return Array.from({ length: count }, (_, i) => i);
+  const tail = 420, rest = maxPoints - tail, result = [];
+  for (let i = 0; i < rest; i += 1) result.push(Math.floor(i * (count - tail - 1) / Math.max(1, rest - 1)));
+  for (let i = count - tail; i < count; i += 1) result.push(i);
+  return result;
+}
+function qqExpected(index, count) {
+  return -Math.log10(Math.max(1e-300, (count - index - 0.5) / count));
+}
+function qqMaximum(count) {
+  return count > 0 ? qqExpected(count - 1, count) : 0;
+}
+function drawQqSeries(ctx, values, area, xMax, yMax, color, radius) {
+  const indices = qqIndices(values.length);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (const index of indices) {
+    const px = area.x0 + qqExpected(index, values.length) / xMax * area.width;
+    const py = area.y1 - values[index] / yMax * area.height;
+    if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
+    ctx.moveTo(px + radius, py);
+    ctx.arc(px, py, radius, 0, Math.PI * 2);
+  }
+  ctx.fill();
+}
+function qqTick(value, maximum) {
+  if (maximum >= 1000) return value.toExponential(1).replace("e+", "e");
+  if (maximum >= 20 || Math.abs(value - Math.round(value)) < 0.05) return value.toFixed(0);
+  return value.toFixed(1);
+}
+function renderQQ() {
+  const frame = prepareCanvas("qq");
+  const ctx = frame.ctx;
+  const plot = areaFor(frame, 14, 30);
+  const { before, after } = sortedQQ();
+  const count = Math.max(before.length, after.length);
+  const expectedMax = count > 0 ? qqMaximum(count) : 1;
+  const xMax = Math.max(6, expectedMax * 1.04);
+  const observedMax = Math.max(0, before.length ? before[before.length - 1] : 0, after.length ? after[after.length - 1] : 0);
+  const yMax = Math.max(1, observedMax * 1.05);
+  const side = Math.min(plot.width, plot.height);
+  const area = {
+    x0: plot.x0 + (plot.width - side) / 2, x1: plot.x0 + (plot.width + side) / 2,
+    y0: plot.y0, y1: plot.y1, width: side, height: plot.height,
+  };
+  ctx.strokeStyle = PALETTE.rule;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(area.x0 + 0.5, area.y0 + 0.5, area.width, area.height);
+  ctx.strokeStyle = "#edf1f3";
+  for (let i = 1; i <= 4; i += 1) {
+    const tx = area.x0 + area.width * i / 4;
+    const ty = area.y1 - area.height * i / 4;
+    ctx.beginPath();
+    ctx.moveTo(tx, area.y0); ctx.lineTo(tx, area.y1);
+    ctx.moveTo(area.x0, ty); ctx.lineTo(area.x1, ty);
+    ctx.stroke();
+  }
+  for (let i = 1; i <= 4; i += 1) {
+    const xValue = xMax * i / 4, yValue = yMax * i / 4;
+    text(ctx, qqTick(xValue, xMax), area.x0 + area.width * i / 4, area.y1 + 14, "center", "alphabetic", "10px Arial, Helvetica, sans-serif", PALETTE.muted);
+    text(ctx, qqTick(yValue, yMax), area.x0 - 6, area.y1 - area.height * i / 4 + 3, "right", "alphabetic", "10px Arial, Helvetica, sans-serif", PALETTE.muted);
+  }
+  ctx.strokeStyle = "#9aa7b0";
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  const diagonalMax = Math.min(xMax, yMax);
+  ctx.moveTo(area.x0, area.y1);
+  ctx.lineTo(area.x0 + diagonalMax / xMax * area.width, area.y1 - diagonalMax / yMax * area.height);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const diagX = area.x0 + diagonalMax / xMax * area.width;
+  const diagY = area.y1 - diagonalMax / yMax * area.height;
+  text(ctx, "y = x", clamp(diagX + 4, area.x0 + 4, area.x1 - 28), clamp(diagY - 3, area.y0 + 10, area.y1 - 4), "left", "alphabetic", "9px Arial, Helvetica, sans-serif", PALETTE.muted);
+  drawQqSeries(ctx, before, area, xMax, yMax, PALETTE.before, 1.7);
+  drawQqSeries(ctx, after, area, xMax, yMax, PALETTE.after, 1.7);
+  text(ctx, "Expected −log10 p", area.x0 + area.width / 2, frame.height - 3, "center", "alphabetic", "10px Arial, Helvetica, sans-serif", PALETTE.muted);
+  ctx.save();
+  ctx.translate(11, area.y0 + area.height / 2);
+  ctx.rotate(-Math.PI / 2);
+  text(ctx, "Observed −log10 p", 0, 0, "center", "alphabetic", "10px Arial, Helvetica, sans-serif", PALETTE.muted);
+  ctx.restore();
+  state.qqGeom = { area, xMax, yMax, expectedMax, count };
+}
+function lambdaAxisScale(families) {
+  let maxValue = 1;
+  for (const family of families) {
+    maxValue = Math.max(maxValue, Number(family.lambdaBefore) || 0, Number(family.lambdaAfter) || 0);
+  }
+  const raw = Math.max(0.1, maxValue / 5);
+  const power = Math.pow(10, Math.floor(Math.log10(raw)));
+  const fraction = raw / power;
+  const nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
+  const step = nice * power;
+  return { step, max: Math.max(step, Math.ceil((maxValue * 1.04) / step) * step) };
+}
+function lambdaTickLabel(value, step) {
+  const decimals = step < 0.1 ? 2 : step < 1 ? 1 : 0;
+  return value.toFixed(decimals);
+}
+function renderLambdaScatter() {
+  const frame = prepareCanvas("lambdaScatter", { square: true });
+  const ctx = frame.ctx;
+  const plot = {
+    x0: 48, x1: frame.width - 12, y0: 12, y1: frame.height - 34,
+    width: frame.width - 60, height: frame.height - 46,
+  };
+  const side = Math.max(40, Math.min(plot.width, plot.height));
+  const area = {
+    x0: plot.x0 + (plot.width - side) / 2, x1: plot.x0 + (plot.width + side) / 2,
+    y0: plot.y0 + (plot.height - side) / 2, y1: plot.y0 + (plot.height + side) / 2,
+    width: side, height: side,
+  };
+  const points = tableRows().filter((family) => finiteNumber(Number(family.lambdaBefore)) && finiteNumber(Number(family.lambdaAfter)));
+  const axis = lambdaAxisScale(points);
+  const px = (value) => area.x0 + value / axis.max * area.width;
+  const py = (value) => area.y1 - value / axis.max * area.height;
+  ctx.strokeStyle = PALETTE.rule;
+  ctx.strokeRect(area.x0 + 0.5, area.y0 + 0.5, area.width, area.height);
+  const ticks = [];
+  for (let value = 0; value <= axis.max + axis.step * 1e-6; value += axis.step) ticks.push(value);
+  for (const value of ticks) {
+    const x = px(value), y = py(value);
+    ctx.strokeStyle = "#eef1f3";
+    ctx.beginPath();
+    ctx.moveTo(x, area.y0); ctx.lineTo(x, area.y1);
+    ctx.moveTo(area.x0, y); ctx.lineTo(area.x1, y);
+    ctx.stroke();
+    text(ctx, lambdaTickLabel(value, axis.step), x, area.y1 + 14, "center", "alphabetic", "10px Arial, Helvetica, sans-serif", PALETTE.muted);
+    text(ctx, lambdaTickLabel(value, axis.step), area.x0 - 6, y + 3, "right", "alphabetic", "10px Arial, Helvetica, sans-serif", PALETTE.muted);
+  }
+  ctx.strokeStyle = "#c4cdd3";
+  ctx.setLineDash([1, 3]);
+  ctx.beginPath();
+  if (axis.max >= 1) {
+    ctx.moveTo(area.x0, py(1)); ctx.lineTo(area.x1, py(1));
+    ctx.moveTo(px(1), area.y0); ctx.lineTo(px(1), area.y1);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = "#9aa7b0";
+  ctx.setLineDash([4, 3]);
+  ctx.beginPath();
+  ctx.moveTo(area.x0, area.y1); ctx.lineTo(area.x1, area.y0);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  text(ctx, "y = x", area.x1 - 5, area.y0 + 11, "right", "alphabetic", "9px Arial, Helvetica, sans-serif", PALETTE.muted);
+  if (axis.max >= 1) text(ctx, "λ = 1", area.x1 - 5, py(1) - 4, "right", "alphabetic", "9px Arial, Helvetica, sans-serif", PALETTE.muted);
+  const drawn = [];
+  for (const family of points) {
+    const x = px(Number(family.lambdaBefore)), y = py(Number(family.lambdaAfter));
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    drawn.push({ family, x, y });
+    const protein = family.mask === "protein";
+    ctx.fillStyle = protein ? PALETTE.after : PALETTE.before;
+    ctx.beginPath();
+    if (protein) {
+      const radius = 2.8;
+      ctx.moveTo(x, y - radius);
+      ctx.lineTo(x + radius, y);
+      ctx.lineTo(x, y + radius);
+      ctx.lineTo(x - radius, y);
+      ctx.closePath();
+    } else {
+      ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+    }
+    ctx.fill();
+  }
+  const selected = drawn.find((item) => item.family.index === state.family.index);
+  if (selected) {
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.beginPath();
+    ctx.arc(selected.x, selected.y, 5.5, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  state.lambdaGeom = { area, xMin: 0, xMax: axis.max, yMin: 0, yMax: axis.max, points: drawn };
+  text(ctx, "λ before", area.x0 + area.width / 2, frame.height - 3, "center", "alphabetic", "10px Arial, Helvetica, sans-serif", PALETTE.muted);
+  ctx.save();
+  ctx.translate(11, area.y0 + area.height / 2);
+  ctx.rotate(-Math.PI / 2);
+  text(ctx, "λ after", 0, 0, "center", "alphabetic", "10px Arial, Helvetica, sans-serif", PALETTE.muted);
+  ctx.restore();
+  if (!drawn.length) hideTip();
+}
+function activeManhattanSeries() {
+  const series = [];
+  if (state.model === "before" || state.model === "both") series.push({ key: "before", values: state.points.before, dark: PALETTE.before, light: PALETTE.beforeLight, shape: "circle" });
+  if (state.model === "after" || state.model === "both") series.push({ key: "after", values: state.points.after, dark: PALETTE.after, light: PALETTE.afterLight, shape: "diamond" });
+  return series;
+}
+function renderManhattan() {
+  const frame = prepareCanvas("manhattan");
+  const ctx = frame.ctx;
+  const area = areaFor(frame, 14, 30);
+  const genome = state.view.mode === "Genome";
+  const view = state.view;
+  const viewChrom = genome ? "" : view.chrom;
+  const viewStart = genome ? -Infinity : Number(view.start);
+  const viewEnd = genome ? Infinity : Number(view.end);
+  const chromIndex = new Map(state.chroms.map((item, index) => [item.chrom, index]));
+  const genomeSegments = genome ? genomeMap(area) : null;
+  const segmentByChrom = genome ? new Map(genomeSegments.segments.map((segment) => [segment.chrom, segment])) : null;
+  const xFor = (chrom, position) => {
+    if (genome) {
+      const segment = segmentByChrom.get(chrom);
+      if (!segment) return Number.NaN;
+      return segment.x0 + clamp(Number(position) / Math.max(1, Number(segment.length) || 1), 0, 1) * (segment.x1 - segment.x0);
+    }
+    if (chrom !== viewChrom) return Number.NaN;
+    return area.x0 + (Number(position) - viewStart) / (viewEnd - viewStart) * area.width;
+  };
+  const visible = (chrom, position) => genome || (chrom === viewChrom && position >= viewStart && position <= viewEnd);
+  const series = activeManhattanSeries();
+  const chromeIndices = genome ? null : (state.pointsByChrom.get(viewChrom) || []);
+  let dataMax = 0;
+  for (const set of series) {
+    if (chromeIndices) {
+      for (const i of chromeIndices) {
+        const position = Number(state.points.positions[i]);
+        const value = Number(set.values[i]);
+        if (position >= viewStart && position <= viewEnd && Number.isFinite(value)) dataMax = Math.max(dataMax, value);
+      }
+    } else {
+      for (let i = 0; i < state.points.genes.length; i += 1) {
+        const value = Number(set.values[i]);
+        if (Number.isFinite(value)) dataMax = Math.max(dataMax, value);
+      }
+    }
+  }
+  const threshold = thresholdY(state.family);
+  const yMax = Math.max(1, dataMax * 1.05, threshold == null ? 0 : threshold * 1.06);
+  const yFor = (value) => area.y1 - clamp(Number(value) / yMax, 0, 1) * area.height;
+  ctx.strokeStyle = "#eef1f3";
+  ctx.beginPath();
+  for (let i = 1; i <= 4; i += 1) {
+    const y = area.y0 + area.height * i / 5;
+    ctx.moveTo(area.x0, y);
+    ctx.lineTo(area.x1, y);
+    const value = yMax * (5 - i) / 5;
+    text(ctx, value.toFixed(1), area.x0 - 6, y + 3, "right", "alphabetic", "10px Arial, Helvetica, sans-serif", PALETTE.muted);
+  }
+  ctx.stroke();
+  text(ctx, yMax.toFixed(1), area.x0 - 6, area.y0 + 3, "right", "alphabetic", "10px Arial, Helvetica, sans-serif", PALETTE.muted);
+  ctx.strokeStyle = PALETTE.rule;
+  ctx.beginPath();
+  ctx.moveTo(area.x0, area.y1 + 0.5);
+  ctx.lineTo(area.x1, area.y1 + 0.5);
+  ctx.moveTo(area.x0 + 0.5, area.y0);
+  ctx.lineTo(area.x0 + 0.5, area.y1);
+  ctx.stroke();
+  if (genomeSegments) {
+    ctx.strokeStyle = "#e3e8eb";
+    ctx.beginPath();
+    for (const segment of genomeSegments.segments) {
+      ctx.moveTo(segment.x1 + 0.5, area.y0);
+      ctx.lineTo(segment.x1 + 0.5, area.y1);
+    }
+    ctx.stroke();
+  }
+  for (const set of series) {
+    const radius = 1.9;
+    const pixelStride = Math.max(1, Math.ceil(area.width) + 2);
+    for (const item of genome ? state.chroms : state.chroms.filter((candidate) => candidate.chrom === viewChrom)) {
+      const chrom = item.chrom;
+      const dark = chromIndex.get(chrom) % 2 === 0;
+      const color = dark ? set.dark : set.light;
+      // Dense chrom/model beds draw one peak per occupied screen pixel instead of
+      // feeding thousands of overlapping shapes into a single canvas path.
+      const peaks = new Map();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      const indices = state.pointsByChrom.get(chrom) || [];
+      for (const i of indices) {
+        const position = Number(state.points.positions[i]);
+        const value = Number(set.values[i]);
+        if (!visible(chrom, position) || !Number.isFinite(value)) continue;
+        const x = xFor(chrom, position), y = yFor(value);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+        const key = Math.floor(y) * pixelStride + Math.floor(x);
+        const peak = peaks.get(key);
+        if (!peak || value > peak.value) peaks.set(key, { x, y, value });
+      }
+      for (const point of peaks.values()) {
+        const x = point.x, y = point.y;
+        if (set.shape === "diamond") {
+          ctx.moveTo(x, y - radius - 0.4);
+          ctx.lineTo(x + radius + 0.4, y);
+          ctx.lineTo(x, y + radius + 0.4);
+          ctx.lineTo(x - radius - 0.4, y);
+          ctx.closePath();
+        } else {
+          ctx.moveTo(x + radius, y);
+          ctx.arc(x, y, radius, 0, Math.PI * 2);
+        }
+      }
+      ctx.fill();
+    }
+  }
+  if (threshold != null) {
+    ctx.strokeStyle = PALETTE.muted;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.moveTo(area.x0, yFor(threshold) + 0.5);
+    ctx.lineTo(area.x1, yFor(threshold) + 0.5);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  const cloneMarkers = [];
+  if (state.clones.size && state.pointIndex) {
+    for (const gene of state.cloneGenes) {
+      const found = state.pointIndex.get(String(gene.id));
+      if (found == null) continue;
+      const indices = Array.isArray(found) ? found : [found];
+      for (const index of indices) {
+        if (String(state.points.chroms[index]) !== gene.chrom) continue;
+        const position = Number(state.points.positions[index]);
+        if (!visible(gene.chrom, position)) continue;
+        const x = xFor(gene.chrom, position);
+        if (!Number.isFinite(x)) continue;
+        for (const set of series) {
+          const value = Number(set.values[index]);
+          if (!finiteNumber(value)) continue;
+          const y = yFor(value);
+          if (!Number.isFinite(y)) continue;
+          cloneMarkers.push({ index, x, y, shape: set.shape });
+        }
+      }
+    }
+  }
+  const drawCloneMarker = (marker, radius) => {
+    ctx.beginPath();
+    if (marker.shape === "diamond") {
+      ctx.moveTo(marker.x, marker.y - radius - 0.4);
+      ctx.lineTo(marker.x + radius + 0.4, marker.y);
+      ctx.lineTo(marker.x, marker.y + radius + 0.4);
+      ctx.lineTo(marker.x - radius - 0.4, marker.y);
+      ctx.closePath();
+    } else {
+      ctx.moveTo(marker.x + radius, marker.y);
+      ctx.arc(marker.x, marker.y, radius, 0, Math.PI * 2);
+    }
+    ctx.fill();
+  };
+  if (cloneMarkers.length) {
+    ctx.save();
+    ctx.fillStyle = "#ffffff";
+    for (const marker of cloneMarkers) drawCloneMarker(marker, 3.5);
+    ctx.fillStyle = CLONE_COLOR;
+    for (const marker of cloneMarkers) drawCloneMarker(marker, 2.5);
+    ctx.restore();
+  }
+  const leadId = state.family.lead == null ? null : String(state.family.lead);
+  const leadIndex = leadId ? pointIndexFor(leadId, state.family.leadChrom) : -1;
+  const selectedIndex = state.gene ? pointIndexFor(state.gene.id, state.gene.chrom) : -1;
+  drawXAxis(ctx, frame, area, viewXMap(area), true);
+  ctx.save();
+  ctx.translate(12, area.y0 + area.height / 2);
+  ctx.rotate(-Math.PI / 2);
+  text(ctx, "−log10 p", 0, 0, "center", "alphabetic", "10px Arial, Helvetica, sans-serif", PALETTE.muted);
+  ctx.restore();
+  const highlight = (index, color, label) => {
+    if (index < 0) return;
+    const chrom = String(state.points.chroms[index]);
+    const position = Number(state.points.positions[index]);
+    if (!visible(chrom, position)) return;
+    const x = xFor(chrom, position);
+    if (!Number.isFinite(x)) return;
+    const points = [];
+    for (const set of series) {
+      const value = Number(set.values[index]);
+      if (!Number.isFinite(value)) continue;
+      const y = yFor(value);
+      if (!Number.isFinite(y)) continue;
+      points.push({ x, y, series: set });
+    }
+    if (!points.length) return;
+    const groups = [];
+    for (const entry of points) {
+      let group = groups.find((item) => Math.abs(item.y - entry.y) <= 6);
+      if (!group) { group = { x: entry.x, y: entry.y, points: [] }; groups.push(group); }
+      group.points.push(entry);
+    }
+    groups.sort((a, b) => a.y - b.y);
+    const both = series.length === 2;
+    ctx.save();
+    ctx.lineWidth = 1.6;
+    for (const group of groups) {
+      if (both) {
+        const radiusFor = (entry) => entry.series.key === "before" ? 7 : 4;
+        const outer = group.points.reduce((best, entry) =>
+          radiusFor(entry) > radiusFor(best) ? entry : best, group.points[0]);
+        ctx.strokeStyle = color;
+        ctx.beginPath();
+        ctx.arc(outer.x, outer.y, radiusFor(outer) + 1.6, 0, Math.PI * 2);
+        ctx.stroke();
+        const ordered = group.points.slice().sort((a, b) => radiusFor(a) - radiusFor(b));
+        for (const entry of ordered) {
+          ctx.strokeStyle = entry.series.dark;
+          ctx.beginPath();
+          ctx.arc(entry.x, entry.y, radiusFor(entry), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        continue;
+      }
+      group.points.forEach((entry, order) => {
+        ctx.strokeStyle = color;
+        ctx.beginPath();
+        ctx.arc(entry.x, entry.y, 6 - order * 1.4, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = entry.series.dark;
+        ctx.beginPath();
+        ctx.arc(entry.x, entry.y, 4.4 - order * 1.4, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+    }
+    ctx.restore();
+    if (!label) return;
+    const font = "10px Arial, Helvetica, sans-serif";
+    ctx.font = font;
+    const width = ctx.measureText(label).width;
+    let labelX = x + 8;
+    let align = "left";
+    if (labelX + width > area.x1 - 2) {
+      labelX = x - 8;
+      align = "right";
+      if (labelX - width < area.x0 + 2) { labelX = area.x0 + 2; align = "left"; }
+    }
+    if (align === "left" && labelX + width > area.x1 - 2) labelX = Math.max(area.x0 + 2, area.x1 - 2 - width);
+    const labelY = clamp(groups[0].y - 8, area.y0 + 10, area.y1 - 4);
+    text(ctx, label, labelX, labelY, align, "alphabetic", font, color);
+  };
+  if (selectedIndex < 0) highlight(leadIndex, PALETTE.lead, leadId);
+  highlight(selectedIndex, PALETTE.ink, state.gene ? state.gene.id : null);
+  state.manGeom = {
+    area, genome, viewChrom, viewStart, viewEnd, yMax, yFor, xFor, visible,
+    segments: genomeSegments ? genomeSegments.segments : null, radius: 1.9,
+    clonePoints: cloneMarkers,
+  };
+  $("manMeta").textContent = familyLabel(state.family);
+  if ($("printContext")) $("printContext").textContent = printContextLabel();
+  $("manNote").textContent = "";
+  if ($("thresholdLegend")) $("thresholdLegend").innerHTML = `<i class="dash"></i><span>Threshold −log10 p = ${threshold == null ? "—" : threshold.toFixed(2)}</span>`;
+}
+function drawGeneDensity(ctx, area, chromOnly) {
+  const map = chromOnly ? null : genomeMap(area);
+  const segments = chromOnly ? [{ chrom: chromOnly, x0: area.x0, x1: area.x1, length: state.chromLength.get(chromOnly) || 1 }] : map.segments;
+  const histogram = [];
+  let maximum = 0;
+  for (const segment of segments) {
+    const genes = state.genesByChrom.get(segment.chrom) || [];
+    const length = Math.max(1, segment.length);
+    const bins = Math.max(4, Math.min(180, Math.round(Math.max(2, segment.x1 - segment.x0) / 2.4)));
+    const counts = new Array(bins).fill(0);
+    for (const gene of genes) {
+      if (gene.start >= 1 && gene.start <= length) {
+        counts[clamp(Math.floor(gene.start / length * bins), 0, bins - 1)] += 1;
+      }
+    }
+    maximum = Math.max(maximum, ...counts);
+    histogram.push({ segment, bins, counts });
+  }
+  for (const item of histogram) {
+    const { segment, bins, counts } = item;
+    const barWidth = (segment.x1 - segment.x0) / bins;
+    for (let i = 0; i < bins; i += 1) {
+      if (!counts[i]) continue;
+      const height = Math.sqrt(counts[i] / Math.max(1, maximum)) * area.height * 0.82;
+      ctx.fillStyle = "#92a8b6";
+      ctx.fillRect(segment.x0 + i * barWidth, area.y1 - height, Math.max(0.7, barWidth - 0.4), height);
+    }
+  }
+  ctx.strokeStyle = PALETTE.rule;
+  ctx.beginPath();
+  ctx.moveTo(area.x0, area.y1 + 0.5);
+  ctx.lineTo(area.x1, area.y1 + 0.5);
+  ctx.stroke();
+  const mark = (gene, color, label) => {
+    if (!gene || !state.chromLength.has(gene.chrom)) return;
+    if (chromOnly && gene.chrom !== chromOnly) return;
+    const segment = chromOnly ? segments[0] : map.segment(gene.chrom);
+    if (!segment) return;
+    const x = segment.x0 + clamp(gene.start / Math.max(1, segment.length), 0, 1) * (segment.x1 - segment.x0);
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x, area.y0);
+    ctx.lineTo(x, area.y1);
+    ctx.stroke();
+    if (label) text(ctx, label, clamp(x + 4, area.x0 + 2, area.x1 - 40), area.y0 + 10, "left", "alphabetic", "10px Arial, Helvetica, sans-serif", color);
+  };
+  const lead = state.family && state.family.lead != null ? state.geneById.get(String(state.family.lead)) : null;
+  mark(lead, PALETTE.lead, lead ? lead.id : null);
+  mark(state.gene, PALETTE.ink, state.gene && (!lead || state.gene.id !== lead.id) ? state.gene.id : null);
+  const cloneMarkers = [];
+  for (const gene of state.cloneGenes) {
+    if (chromOnly && gene.chrom !== chromOnly) continue;
+    const segment = chromOnly ? segments[0] : map.segment(gene.chrom);
+    if (!segment) continue;
+    cloneMarkers.push({
+      x: segment.x0 + clamp(gene.start / Math.max(1, segment.length), 0, 1) * (segment.x1 - segment.x0),
+      y: area.y0 + 5,
+    });
+  }
+  if (cloneMarkers.length) {
+    ctx.save();
+    const diamond = (marker, size) => {
+      ctx.beginPath();
+      ctx.moveTo(marker.x, marker.y - size);
+      ctx.lineTo(marker.x + size, marker.y);
+      ctx.lineTo(marker.x, marker.y + size);
+      ctx.lineTo(marker.x - size, marker.y);
+      ctx.closePath();
+      ctx.fill();
+    };
+    for (const marker of cloneMarkers) {
+      ctx.fillStyle = "#ffffff";
+      diamond(marker, 4.1);
+      ctx.fillStyle = CLONE_COLOR;
+      diamond(marker, 2.7);
+    }
+    ctx.restore();
+  }
+  ctx.lineWidth = 1;
+  state.geneGeom = {
+    area, mode: "density", chromOnly, genome: !chromOnly, map, segments,
+    xFor: chromOnly ? (position) => area.x0 + (position - 1) / Math.max(1, state.chromLength.get(chromOnly) || 1) * (area.x1 - area.x0)
+      : (chrom, position) => map.x(chrom, position),
+    genes: [],
+  };
+}
+function drawGeneLanes(ctx, area, genes, map) {
+  const xFor = (position) => map.x(position);
+  const items = [];
+  const lanes = [];
+  for (const gene of genes) {
+    const startX = xFor(gene.start), endX = xFor(gene.end);
+    if (!Number.isFinite(startX) || !Number.isFinite(endX)) continue;
+    const left = clamp(Math.min(startX, endX), area.x0, area.x1);
+    const right = clamp(Math.max(startX, endX), area.x0, area.x1);
+    const width = Math.max(1, right - left);
+    let lane = lanes.findIndex((item) => left >= item.endX + 0.5);
+    if (lane < 0) { lanes.push({ endX: right }); lane = lanes.length - 1; }
+    else lanes[lane].endX = Math.max(lanes[lane].endX, right);
+    const selected = Boolean(state.gene && state.gene.id === gene.id);
+    const lead = state.family && state.family.lead != null && String(state.family.lead) === gene.id;
+    const curated = state.clones.has(gene.id);
+    items.push({ gene, left, right, width, lane, selected, lead, curated });
+  }
+  const maxLanes = Math.max(1, Math.min(32, Math.floor(area.height / 3)));
+  const laneCount = Math.max(1, Math.min(lanes.length || 1, maxLanes));
+  const laneHeight = Math.min(4, area.height / laneCount);
+  const top = area.y0 + Math.max(0, (area.height - laneHeight * laneCount) / 2);
+  const strokeHeight = Math.max(1, Math.min(2, laneHeight * 0.7));
+  const rows = [];
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(area.x0, area.y0, area.width, area.height);
+  ctx.clip();
+  for (const item of items) {
+    const rowTop = top + (item.lane % laneCount) * laneHeight;
+    const mid = rowTop + laneHeight / 2;
+    const y = mid - strokeHeight / 2;
+    const strandColor = item.gene.strand === "+" ? PALETTE.before
+      : item.gene.strand === "-" ? PALETTE.after : "#8c9ba5";
+    if (!item.curated) {
+      ctx.fillStyle = item.selected || item.lead ? PALETTE.lead : strandColor;
+      ctx.fillRect(item.left, y, item.width, strokeHeight);
+    }
+    rows.push({
+      gene: item.gene, y0: rowTop, y1: rowTop + laneHeight, x0: item.left, x1: item.right,
+      labelX: item.left, labelWidth: 0,
+    });
+  }
+  const clones = items.filter((item) => item.curated).map((item) => {
+    const rowTop = top + (item.lane % laneCount) * laneHeight;
+    const mid = rowTop + laneHeight / 2;
+    const center = clamp((item.left + item.right) / 2, area.x0 + 4, area.x1 - 4);
+    return Object.assign({}, item, { mid, y: mid - strokeHeight / 2, center });
+  });
+  const markers = clones.map((item) => ({ gene: item.gene, x: item.center, y: item.mid, radius: 4 }));
+  if (clones.length) {
+    const diamondPath = (item, size) => {
+      ctx.beginPath();
+      ctx.moveTo(item.center, item.mid - size);
+      ctx.lineTo(item.center + size, item.mid);
+      ctx.lineTo(item.center, item.mid + size);
+      ctx.lineTo(item.center - size, item.mid);
+      ctx.closePath();
+    };
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = PALETTE.lead;
+    for (const item of clones) {
+      if (!item.selected && !item.lead) continue;
+      diamondPath(item, 6);
+      ctx.stroke();
+    }
+    const diamond = (item, size) => {
+      diamondPath(item, size);
+      ctx.fill();
+    };
+    for (const item of clones) {
+      ctx.fillStyle = "#ffffff";
+      diamond(item, 5);
+      ctx.fillStyle = CLONE_COLOR;
+      diamond(item, 4);
+    }
+  }
+  ctx.restore();
+  if (!genes.length) text(ctx, "No genes in view", area.x0 + area.width / 2, area.y0 + area.height / 2, "center", "alphabetic", "11px Arial, Helvetica, sans-serif", PALETTE.muted);
+  state.geneGeom = { area, mode: "lanes", rows, markers, xFor, invert: map.invert };
+}
+function updateGenePager(pageCount) {
+  const pager = $("genePager");
+  if (!pager) return;
+  pager.hidden = pageCount <= 1;
+  $("genePage").textContent = pageCount > 1 ? `${state.genePage + 1} / ${pageCount}` : "";
+  $("genePrev").disabled = state.genePage <= 0;
+  $("geneNext").disabled = state.genePage >= pageCount - 1;
+}
+function renderGenes() {
+  const frame = prepareCanvas("genes");
+  const ctx = frame.ctx;
+  const area = areaFor(frame, 8, 14);
+  const genome = state.view.mode === "Genome";
+  if (genome) {
+    state.genePage = 0;
+    state.genePageCount = 1;
+    state.geneFollow = false;
+    $("geneMeta").textContent = "Genome density";
+    updateGenePager(1);
+    drawGeneDensity(ctx, area, null);
+    return;
+  }
+  const view = state.view;
+  const map = zoomMap(area);
+  const genes = (state.genesByChrom.get(view.chrom) || [])
+    .concat(state.cloneAnchorsByChrom.get(view.chrom) || [])
+    .filter((gene) => gene.end >= view.start && gene.start <= view.end)
+    .sort((a, b) => a.start - b.start || a.end - b.end || String(a.id).localeCompare(String(b.id)));
+  const span = Math.abs(Number(view.end) - Number(view.start));
+  if (span > 1000000) {
+    state.genePage = 0;
+    state.genePageCount = 1;
+    state.geneFollow = false;
+    $("geneMeta").textContent = `${fmtInt(genes.length)} genes`;
+    updateGenePager(1);
+    drawGeneLanes(ctx, area, genes, map);
+    return;
+  }
+  const pageSize = Math.min(8, Math.max(1, Math.floor(area.height / 16)));
+  if (state.geneFollow) {
+    const selected = state.gene ? genes.find((gene) => gene.id === state.gene.id) : null;
+    const leadGene = !selected && state.family.lead != null
+      ? genes.find((gene) => gene.id === String(state.family.lead)) : null;
+    const focus = selected || leadGene;
+    if (focus) state.genePage = Math.floor(genes.indexOf(focus) / pageSize);
+    state.geneFollow = false;
+  }
+  const pageCount = Math.max(1, Math.ceil(genes.length / pageSize));
+  state.genePageCount = pageCount;
+  state.genePage = clamp(state.genePage, 0, pageCount - 1);
+  $("geneMeta").textContent = `${fmtInt(genes.length)} genes`;
+  updateGenePager(pageCount);
+  const pageGenes = genes.slice(state.genePage * pageSize, (state.genePage + 1) * pageSize);
+  const rowHeight = area.height / Math.max(1, pageSize);
+  const rows = [];
+  const xFor = (position) => map.x(position);
+  const barHeight = 3;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(area.x0, area.y0, area.width, area.height);
+  ctx.clip();
+  for (let index = 0; index < pageGenes.length; index += 1) {
+    const gene = pageGenes[index];
+    const rowTop = area.y0 + index * rowHeight;
+    const rowMid = rowTop + rowHeight / 2;
+    const barY = rowMid - barHeight / 2;
+    const startX = xFor(gene.start), endX = xFor(gene.end);
+    if (!Number.isFinite(startX) || !Number.isFinite(endX)) continue;
+    const left = clamp(Math.min(startX, endX), area.x0, area.x1);
+    const right = clamp(Math.max(startX, endX), area.x0, area.x1);
+    const barWidth = Math.max(1, right - left);
+    const selected = Boolean(state.gene && state.gene.id === gene.id);
+    const lead = state.family.lead != null && String(state.family.lead) === gene.id;
+    const curated = state.clones.has(gene.id);
+    const strandColor = gene.strand === "+" ? PALETTE.before : gene.strand === "-" ? PALETTE.after : "#8c9ba5";
+    const color = curated ? CLONE_COLOR : selected || lead ? PALETTE.lead : strandColor;
+    ctx.fillStyle = color;
+    ctx.fillRect(left, barY, barWidth, barHeight);
+    if (gene.strand && barWidth >= 5) {
+      ctx.beginPath();
+      if (gene.strand === "+") {
+        ctx.moveTo(right, rowMid);
+        ctx.lineTo(Math.max(left, right - 4), rowMid - 2.4);
+        ctx.lineTo(Math.max(left, right - 4), rowMid + 2.4);
+      } else {
+        ctx.moveTo(left, rowMid);
+        ctx.lineTo(Math.min(right, left + 4), rowMid - 2.4);
+        ctx.lineTo(Math.min(right, left + 4), rowMid + 2.4);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+    if (curated && (selected || lead)) {
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = PALETTE.lead;
+      ctx.strokeRect(left - 0.5, barY - 0.5, barWidth + 1, barHeight + 1);
+    }
+    const labelText = curated ? `${gene.id} ${CLONE_SYMBOL}` : gene.id;
+    const font = selected ? "bold 10px Arial, Helvetica, sans-serif"
+      : lead ? "700 10px Arial, Helvetica, sans-serif" : "10px Arial, Helvetica, sans-serif";
+    ctx.font = font;
+    const labelWidth = ctx.measureText(labelText).width;
+    let labelX;
+    let labelAlign;
+    let halo = false;
+    if (right + 4 + labelWidth <= area.x1) {
+      labelX = right + 4; labelAlign = "left";
+    } else if (left - 4 - labelWidth >= area.x0) {
+      labelX = left - 4; labelAlign = "right";
+    } else {
+      labelX = area.x0 + 2; labelAlign = "left"; halo = true;
+    }
+    const labelY = rowMid + 3;
+    if (!curated) {
+      if (halo) {
+        ctx.font = font;
+        ctx.textAlign = labelAlign;
+        ctx.textBaseline = "alphabetic";
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#ffffff";
+        ctx.strokeText(labelText, labelX, labelY);
+      }
+      text(ctx, labelText, labelX, labelY, labelAlign, "alphabetic", font,
+        selected ? PALETTE.ink : "#33434d");
+    }
+    rows.push({
+      gene, y0: rowTop, y1: rowTop + rowHeight, x0: left, x1: left + barWidth,
+      labelX, labelWidth, labelText, labelY, labelAlign, font, curated, selected, lead,
+      left, right, barY, barWidth,
+    });
+  }
+  const cloneRows = rows.filter((row) => row.curated);
+  if (cloneRows.length) {
+    for (const row of cloneRows) {
+      ctx.font = row.font;
+      ctx.textAlign = row.labelAlign;
+      ctx.textBaseline = "alphabetic";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#ffffff";
+      ctx.strokeText(row.labelText, row.labelX, row.labelY);
+      text(ctx, row.labelText, row.labelX, row.labelY, row.labelAlign, "alphabetic", row.font, CLONE_COLOR);
+    }
+  }
+  ctx.restore();
+  if (!genes.length) text(ctx, "No genes in view", area.x0 + area.width / 2, area.y0 + area.height / 2, "center", "alphabetic", "11px Arial, Helvetica, sans-serif", PALETTE.muted);
+  state.geneGeom = { area, mode: "rows", rows, xFor, invert: map.invert };
+}
+function renderLegend() {
+  const target = $("heatLegend");
+  if (!target) return;
+  if (state.heatCollapsed) {
+    target.hidden = true;
+    target.innerHTML = "";
+    return;
+  }
+  target.hidden = false;
+  const labels = [colorScaleLegendLabel(state.kind), "0", "1"];
+  const scale = COLOR_SCALES[state.kind];
+  const blankNote = state.kind === "ld"
+    ? "Blank: lower triangle, diagonal, missing, or beyond LD distance"
+    : state.view.mode === "Genome"
+      ? "Blank: missing or outside the 10 Mb burden window"
+      : "Blank: diagonal, missing, or outside a gene-burden window";
+  target.innerHTML = `<span class="scaleGroup"><span>${escapeHtml(labels[0])}</span>` +
+    `<span class="scaleBar" style="background:linear-gradient(90deg,${scale.stops.join(",")})"></span>` +
+    `<span class="legendText"><span>${labels[1]}</span><span>${labels[2]}</span></span></span>` +
+    `<span class="legendKey"><i class="dot" style="background:#fff;border:1px solid var(--rule)"></i>${blankNote}</span>`;
+}
+const BLUE_STOPS = ["#edf5fc", "#c6dbef", "#6baed6", "#2171b5", "#08306b"];
+const COLOR_SCALES = {
+  ld: { min: 0, max: 1, stops: BLUE_STOPS, label: "Common LD r²" },
+  r: { min: 0, max: 1, stops: BLUE_STOPS, label: "Gene burden r", legendLabel: "Gene burden |r|" },
+  r2: { min: 0, max: 1, stops: BLUE_STOPS, label: "Gene burden r²" },
+};
+function colorScaleLegendLabel(kind) {
+  const scale = COLOR_SCALES[kind] || COLOR_SCALES.ld;
+  return scale.legendLabel || scale.label;
+}
+function hexToRgb(hex) {
+  const value = parseInt(String(hex).replace("#", ""), 16);
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+function colorPosition(kind, value) {
+  const scale = COLOR_SCALES[kind] || COLOR_SCALES.ld;
+  const metric = kind === "r" ? Math.abs(value) : value;
+  return clamp((metric - scale.min) / (scale.max - scale.min), 0, 1);
+}
+function scaleColor(kind, value) {
+  const scale = COLOR_SCALES[kind] || COLOR_SCALES.ld;
+  if (!finiteNumber(value)) return null;
+  const t = colorPosition(kind, value);
+  const position = t * (scale.stops.length - 1);
+  const low = Math.floor(position), high = Math.min(scale.stops.length - 1, low + 1);
+  const mix = position - low;
+  const a = hexToRgb(scale.stops[low]), b = hexToRgb(scale.stops[high]);
+  const channel = (index) => Math.round(a[index] + (b[index] - a[index]) * mix);
+  return `rgb(${channel(0)},${channel(1)},${channel(2)})`;
+}
+function ldDisplayBinCount(cols) {
+  // Fine LD bins are a canvas-scale choice, never a data/zoom-scale choice,
+  // with the 50-bin floor preserved for narrow plots.
+  return Math.max(50, Math.round(cols / 5));
+}
+function buildLdDisplayLut(positions, map, x0, x1, cols, displayBins, rows) {
+  const lut = new Int32Array(cols);
+  lut.fill(-1);
+  const n = positions.length;
+  const start = Number(map.start), end = Number(map.end), span = end - start;
+  if (!(n >= 2) || !(cols > 0) || !(displayBins > 0) || !(rows > 0)
+    || !(Number.isFinite(start) && Number.isFinite(end) && span > 0)) return lut;
+  const visible = [];
+  for (let index = 0; index < n; index += 1) {
+    const position = Number(positions[index]);
+    if (Number.isFinite(position) && position >= start && position <= end) {
+      visible.push([position, index]);
+    }
+  }
+  if (!visible.length) return lut;
+  visible.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const sortedPositions = new Float64Array(visible.length);
+  const sortedIndices = new Int32Array(visible.length);
+  for (let index = 0; index < visible.length; index += 1) {
+    sortedPositions[index] = visible[index][0];
+    sortedIndices[index] = visible[index][1];
+  }
+  const colWidth = (x1 - x0) / cols;
+  const binWidth = span / displayBins;
+  const binStart = new Int32Array(displayBins).fill(-1);
+  const binEnd = new Int32Array(displayBins).fill(-1);
+  for (let index = 0; index < visible.length; index += 1) {
+    const bin = clamp(Math.floor((sortedPositions[index] - start) / binWidth), 0, displayBins - 1);
+    if (binStart[bin] < 0) binStart[bin] = index;
+    binEnd[bin] = index + 1;
+  }
+  // Pixel/row sampling can cross a bin edge by half a pixel plus a quarter row.
+  // Bridge only that rounding margin; empty bins otherwise stay unmeasured.
+  const rounding = Math.min(binWidth / 2, span * (0.75 / cols + 0.375 / rows));
+  for (let col = 0; col < cols; col += 1) {
+    const target = map.invert(x0 + (col + 0.5) * colWidth);
+    const bin = clamp(Math.floor((target - start) / binWidth), 0, displayBins - 1);
+    if (binStart[bin] >= 0) {
+      lut[col] = nearestIndexInRange(
+        sortedPositions, sortedIndices, binStart[bin], binEnd[bin], target
+      );
+    } else {
+      let best = -1, bestDistance = Infinity;
+      for (let neighbor = Math.max(0, bin - 1); neighbor <= Math.min(displayBins - 1, bin + 1); neighbor += 1) {
+        if (neighbor === bin || binStart[neighbor] < 0) continue;
+        const candidate = nearestIndexInRange(
+          sortedPositions, sortedIndices, binStart[neighbor], binEnd[neighbor], target
+        );
+        if (candidate < 0) continue;
+        const distance = Math.abs(Number(positions[candidate]) - target);
+        if (distance <= rounding && distance < bestDistance) {
+          best = candidate;
+          bestDistance = distance;
+        }
+      }
+      lut[col] = best;
+    }
+  }
+  return lut;
+}
+function sampledLdPreviewUnavailable(result) {
+  if (state.kind !== "ld" || !result || state.localFiles !== 0) return false;
+  if (!/Sampled LD preview/i.test(String(result.note || ""))) return false;
+  const n = Array.isArray(result.positions) ? result.positions.length : 0;
+  return n < 2;
+}
+function sampledLdUnavailableInstruction() {
+  return "Load full data folder for LD at this scale.";
+}
+function invalidateGenomeBurden() {
+  state.genomeBurdenToken += 1;
+  state.genomeBurdenContext = "";
+  state.genomeBurdenPending.clear();
+  state.genomeBurdenCache.clear();
+  state.genomeBurdenErrors.clear();
+  state.genomeBurdenEpoch += 1;
+  state.genomeBurdenRenderQueued = false;
+}
+function genomeBurdenSourceKey() {
+  const version = DATA && DATA.version ? String(DATA.version) : "data";
+  return `${version}:${state.localFiles}:${state.genomeBurdenEpoch}`;
+}
+function genomeBurdenN() {
+  const n = state.family ? state.family.n : Number.NaN;
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+function genomeBurdenContext() {
+  const n = genomeBurdenN();
+  if (n === null) return "";
+  const mask = state.family ? state.family.mask : "";
+  return `${state.kind}|${mask}|${n}|${genomeBurdenSourceKey()}`;
+}
+function genomeBurdenCacheKey(chrom, context) {
+  return `${chrom}|${context}`;
+}
+function genomeBurdenFailure(result) {
+  if (!result) return "";
+  if (result.failed === true) return String(result.note || result.error || "Tile query failed.");
+  const explicit = result.failure || result.error;
+  if (explicit != null && String(explicit)) return String(explicit);
+  const note = result.note == null ? "" : String(result.note);
+  if (/\b(?:failed|failure|unavailable|error)\b|too many burden genes|missing its genes table/i.test(note)) {
+    return note || "Tile query failed.";
+  }
+  return "";
+}
+function retryGenomeBurdenErrors() {
+  const context = genomeBurdenContext();
+  if (!context || !state.genomeBurdenErrors.size) return;
+  for (const item of state.chroms) {
+    const key = genomeBurdenCacheKey(item.chrom, context);
+    if (!state.genomeBurdenErrors.has(key)) continue;
+    state.genomeBurdenErrors.delete(key);
+    state.genomeBurdenCache.delete(key);
+  }
+}
+function genomeBurdenPairValue(summary, i, j) {
+  if (!summary || !summary.matrixLayout) return Number.NaN;
+  const n = summary.n;
+  if (!Number.isInteger(i) || !Number.isInteger(j) || i < 0 || j < 0 || i >= n || j >= n) {
+    return Number.NaN;
+  }
+  const a = Math.min(i, j), b = Math.max(i, j);
+  if (a === b && !summary.decimated) return Number.NaN;
+  if (summary.matrixLayout === "upper") {
+    if (a === b) return Number.NaN;
+    return Number(pairValueAt("upper", summary.values, n, a, b));
+  }
+  const raw = Number(summary.values[a * n + b]);
+  return Number.isFinite(raw) ? raw : Number.NaN;
+}
+function genomeBurdenHasPairs(summary, chromLength) {
+  if (!summary || !summary.matrixLayout || !(summary.n >= 2)) return false;
+  const positions = summary.positions;
+  for (let i = 0; i < summary.n; i += 1) {
+    const posI = Number(positions[i]);
+    if (!finiteNumber(posI) || posI < 1 || posI > chromLength) continue;
+    for (let j = i; j < summary.n; j += 1) {
+      if (i === j && !summary.decimated) continue;
+      if (!finiteNumber(genomeBurdenPairValue(summary, i, j))) continue;
+      const posJ = Number(positions[j]);
+      if (!finiteNumber(posJ) || posJ < 1 || posJ > chromLength) continue;
+      if (Math.abs(posJ - posI) <= GENOME_BURDEN_MAX_DISTANCE) return true;
+    }
+  }
+  return false;
+}
+function genomeBurdenSummary(result, chromLength) {
+  const positions = result && Array.isArray(result.positions)
+    ? Array.from(result.positions, (value) => Number(value))
+    : [];
+  const n = positions.length;
+  const note = result && result.note ? String(result.note) : "";
+  const summary = {
+    positions,
+    genes: result && Array.isArray(result.genes) ? result.genes.slice(0, n) : null,
+    values: result ? result.values : null,
+    n,
+    matrixLayout: result ? pairMatrixLayout(n, result.values) : null,
+    decimated: /decimated to/i.test(note),
+    note,
+    hasPairs: false,
+  };
+  summary.hasPairs = genomeBurdenHasPairs(summary, chromLength);
+  return summary;
+}
+function ensureGenomeBurden() {
+  const n = genomeBurdenN();
+  const validN = n !== null;
+  const context = validN ? genomeBurdenContext() : "";
+  if (state.genomeBurdenContext !== context) {
+    state.genomeBurdenContext = context;
+    state.genomeBurdenToken += 1;
+    state.genomeBurdenPending.clear();
+    state.genomeBurdenErrors.clear();
+  }
+  const reader = typeof WapTiles !== "undefined" ? WapTiles : null;
+  const available = Boolean(reader && typeof reader.query === "function");
+  if (available && validN && state.family && state.kind !== "ld") {
+    const token = state.genomeBurdenToken;
+    const source = genomeBurdenSourceKey();
+    const mask = state.family.mask;
+    for (const item of state.chroms) {
+      const chrom = item.chrom;
+      const length = Number(item.length) || 1;
+      const key = genomeBurdenCacheKey(chrom, context);
+      if (state.genomeBurdenCache.has(key) || state.genomeBurdenPending.has(key)
+        || state.genomeBurdenErrors.has(key)) continue;
+      state.genomeBurdenPending.set(key, true);
+      const request = {
+        chrom, start: 1, end: length, kind: state.kind, mask, n,
+        width: GENOME_BURDEN_WIDTH, lite: DATA.lite || null,
+      };
+      Promise.resolve().then(() => reader.query(request)).then((result) => {
+        if (token !== state.genomeBurdenToken || source !== genomeBurdenSourceKey()) return;
+        if (!state.genomeBurdenPending.has(key)) return;
+        state.genomeBurdenPending.delete(key);
+        const failure = genomeBurdenFailure(result);
+        if (failure) {
+          state.genomeBurdenErrors.set(key, failure);
+          state.genomeBurdenCache.delete(key);
+          scheduleGenomeBurdenRender();
+          return;
+        }
+        state.genomeBurdenErrors.delete(key);
+        state.genomeBurdenCache.set(key, genomeBurdenSummary(result, length));
+        scheduleGenomeBurdenRender();
+      }).catch((error) => {
+        if (token !== state.genomeBurdenToken || source !== genomeBurdenSourceKey()) return;
+        if (!state.genomeBurdenPending.has(key)) return;
+        state.genomeBurdenPending.delete(key);
+        state.genomeBurdenErrors.set(
+          key, `Tile query failed: ${error && error.message ? error.message : error}`
+        );
+        state.genomeBurdenCache.delete(key);
+        scheduleGenomeBurdenRender();
+      });
+    }
+  }
+  return { context, pending: state.genomeBurdenPending.size, reader: available, validN };
+}
+function scheduleGenomeBurdenRender() {
+  if (state.genomeBurdenRenderQueued) return;
+  state.genomeBurdenRenderQueued = true;
+  Promise.resolve().then(() => {
+    state.genomeBurdenRenderQueued = false;
+    if (state.view && state.view.mode === "Genome" && state.kind !== "ld") renderHeatmap();
+  });
+}
+function genomeBurdenEntries(context) {
+  return state.chroms.map((item) => {
+    const chrom = item.chrom;
+    const key = genomeBurdenCacheKey(chrom, context);
+    return {
+      chrom, length: Number(item.length) || 1,
+      summary: state.genomeBurdenCache.get(key) || null,
+      error: state.genomeBurdenErrors.get(key) || null,
+    };
+  });
+}
+function paintGenomeBurdenCells(ctx, geometry) {
+  const scaleKind = geometry.scaleKind;
+  const scale = COLOR_SCALES[scaleKind];
+  const colorCache = new Map();
+  const width = Math.max(0.5, geometry.colWidth);
+  const height = Math.max(0.5, geometry.rowHeight);
+  for (const cell of geometry.cells) {
+    const t = colorPosition(scaleKind, cell.raw);
+    const key = Math.round(t * 512);
+    let color = colorCache.get(key);
+    if (!color) {
+      color = scaleColor(scaleKind, scale.min + (scale.max - scale.min) * (key / 512));
+      colorCache.set(key, color);
+    }
+    if (!color) continue;
+    ctx.fillStyle = color;
+    ctx.fillRect(
+      geometry.x0 + cell.col * geometry.colWidth,
+      geometry.top + cell.row * geometry.rowHeight,
+      width, height
+    );
+  }
+}
+function genomeBurdenErrorText(entries) {
+  const failed = (entries || []).filter((entry) => entry.error);
+  if (!failed.length) return "";
+  const first = failed[0];
+  return failed.length === 1
+    ? `Gene burden query failed for ${first.chrom}: ${first.error}`
+    : `Gene burden queries failed for ${failed.length} chromosomes; ${first.chrom}: ${first.error}`;
+}
+function genomeBurdenNote(records, pending, entries) {
+  const active = records.filter((record) => record.geometry && record.geometry.cells.length);
+  const kind = state.kind === "r" ? "r" : "r²";
+  if (!active.length) return `No per-chromosome gene-burden ${kind} pairs within ≤10Mb.`;
+  const parts = [`Per-chromosome gene-burden ${kind} pairs`, "≤10Mb"];
+  if (active.some((record) => record.geometry.decimated)) parts.push("binned means");
+  let note = parts.join(" · ") + ".";
+  const failure = genomeBurdenErrorText(entries);
+  if (failure) note += ` ${failure}.`;
+  return pending > 0 ? `${note} Loading remaining chromosomes.` : note;
+}
+function renderGenomeBurdenOverview() {
+  const info = ensureGenomeBurden();
+  if (!info.validN) {
+    collapseHeatmap("Gene burden overview requires a positive integer trait n.", "Gene burden");
+    renderLegend();
+    return;
+  }
+  if (!info.reader) {
+    collapseHeatmap("Per-chromosome gene-burden tile reader is unavailable.", "Gene burden");
+    renderLegend();
+    return;
+  }
+  const entries = genomeBurdenEntries(info.context);
+  const hasPairs = entries.some((entry) => entry.summary && entry.summary.hasPairs);
+  const failure = genomeBurdenErrorText(entries);
+  if (failure) {
+    if (!hasPairs) {
+      collapseHeatmap(
+        failure + (info.pending > 0 ? " Loading remaining chromosomes." : ""),
+        "Gene burden"
+      );
+      renderLegend();
+      return;
+    }
+  } else if (!hasPairs && info.pending > 0) {
+    collapseHeatmap(
+      `Loading per-chromosome gene-burden ${state.kind === "r" ? "r" : "r²"} overview…`,
+      "Gene burden"
+    );
+    renderLegend();
+    return;
+  }
+  if (!hasPairs && !failure && !state.hasCommonLd) {
+    const coverage = state.liteCoverage || { covered: 0, total: state.families.length, windows: 0 };
+    collapseHeatmap(
+      coverage.windows > 0
+        ? "Use Lead gene ±50 kb to open an embedded view."
+        : "No embedded gene-burden windows; load an optional .bc folder.",
+      "Gene burden"
+    );
+    renderLegend();
+    return;
+  }
+  showHeatmapSurface();
+  const frame = prepareCanvas("heatmap");
+  const area = areaFor(frame, 18, 26);
+  renderGenomeBurden(frame.ctx, frame, area, entries, info.pending);
+  renderLegend();
+}
+function renderGenomeBurden(ctx, frame, area, entries, pending) {
+  const map = genomeMap(area);
+  const height = Math.max(36, Math.min(64, Math.round(area.height * 0.22)));
+  const top = area.y0 + 7, bottom = top + height;
+  const rows = Math.max(4, Math.min(8, Math.round(height / 8)));
+  const byChrom = new Map(entries.map((entry) => [entry.chrom, entry]));
+  const records = [];
+  for (const segment of map.segments) {
+    const entry = byChrom.get(segment.chrom);
+    const summary = entry ? entry.summary : null;
+    let geometry = null;
+    if (summary && summary.matrixLayout && summary.n >= 2) {
+      const width = segment.x1 - segment.x0;
+      const cols = Math.max(2, Math.round(width / 4));
+      const sums = new Float64Array(cols * rows);
+      const counts = new Uint32Array(cols * rows);
+      const reps = new Array(cols * rows);
+      for (let i = 0; i < summary.n; i += 1) {
+        const posI = Number(summary.positions[i]);
+        if (!finiteNumber(posI) || posI < 1 || posI > segment.length) continue;
+        for (let j = i; j < summary.n; j += 1) {
+          if (i === j && !summary.decimated) continue;
+          const raw = genomeBurdenPairValue(summary, i, j);
+          if (!finiteNumber(raw)) continue;
+          const posJ = Number(summary.positions[j]);
+          if (!finiteNumber(posJ) || posJ < 1 || posJ > segment.length) continue;
+          const distance = Math.abs(posJ - posI);
+          if (distance > GENOME_BURDEN_MAX_DISTANCE) continue;
+          const midpoint = (posI + posJ) / 2;
+          const col = clamp(
+            Math.floor((midpoint - 1) / Math.max(1, segment.length) * cols), 0, cols - 1
+          );
+          const row = distance === 0
+            ? 0
+            : clamp(
+              1 + Math.floor(distance / GENOME_BURDEN_MAX_DISTANCE * (rows - 1)), 1, rows - 1
+            );
+          const index = row * cols + col;
+          sums[index] += raw;
+          counts[index] += 1;
+          if (!reps[index]) {
+            reps[index] = { i, j, left: Math.min(posI, posJ), right: Math.max(posI, posJ) };
+          }
+        }
+      }
+      const cells = [];
+      const cellIndex = new Int32Array(cols * rows);
+      cellIndex.fill(-1);
+      for (let index = 0; index < sums.length; index += 1) {
+        if (!counts[index]) continue;
+        const rep = reps[index];
+        cellIndex[index] = cells.length;
+        cells.push({
+          col: index % cols, row: Math.floor(index / cols),
+          raw: sums[index] / counts[index], count: counts[index],
+          i: rep.i, j: rep.j, left: rep.left, right: rep.right,
+        });
+      }
+      geometry = {
+        x0: segment.x0, x1: segment.x1, top, bottom, width, height, rows, cols,
+        colWidth: width / cols, rowHeight: height / rows,
+        positions: summary.positions, genes: summary.genes, n: summary.n,
+        values: summary.values, matrixLayout: summary.matrixLayout,
+        scaleKind: state.kind, maxDistance: GENOME_BURDEN_MAX_DISTANCE,
+        decimated: summary.decimated, cells, cellIndex,
+      };
+      paintGenomeBurdenCells(ctx, geometry);
+    }
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = PALETTE.rule;
+    ctx.beginPath();
+    ctx.moveTo(segment.x0, top);
+    ctx.lineTo(segment.x1, top);
+    ctx.lineTo(segment.x1, bottom);
+    ctx.lineTo(segment.x0, bottom);
+    ctx.closePath();
+    ctx.stroke();
+    records.push({
+      chrom: segment.chrom, x0: segment.x0, x1: segment.x1,
+      length: segment.length, geometry,
+    });
+  }
+  drawXAxis(ctx, frame, area, { mode: "Genome", map }, true);
+  state.heatGeom = {
+    kind: "genomeBurden", area, map, segments: records, top, bottom, height,
+    scaleKind: state.kind,
+  };
+  $("tileMeta").textContent = `${matrixKindLabel(state.kind)} · ${dSampleLabel(state.kind)}`;
+  setHeatNote(genomeBurdenNote(records, pending, entries));
+}
+function genomeBurdenPointAt(point) {
+  const geom = state.heatGeom;
+  if (!geom || geom.kind !== "genomeBurden") return null;
+  const record = (geom.segments || []).find((item) => point.x >= item.x0 && point.x <= item.x1);
+  if (!record || !record.geometry) return null;
+  const geometry = record.geometry;
+  if (point.y < geometry.top || point.y > geometry.bottom) return null;
+  const col = clamp(
+    Math.floor((point.x - geometry.x0) / Math.max(1e-6, geometry.colWidth)),
+    0, geometry.cols - 1
+  );
+  const row = clamp(
+    Math.floor((point.y - geometry.top) / Math.max(1e-6, geometry.rowHeight)),
+    0, geometry.rows - 1
+  );
+  const index = geometry.cellIndex[row * geometry.cols + col];
+  if (index < 0) return null;
+  return { record, geometry, cell: geometry.cells[index] };
+}
+function genomeLdFor(chrom) {
+  if (state.genomeLdCache.has(chrom)) return state.genomeLdCache.get(chrom);
+  const reader = typeof WapTiles !== "undefined" ? WapTiles : null;
+  if (!reader || typeof reader.genomeLd !== "function") return null;
+  let result;
+  try {
+    result = reader.genomeLd(chrom);
+  } catch (_error) {
+    return null;
+  }
+  if (!result || !result.positions || typeof result.positions.length !== "number"
+    || !result.values || typeof result.values.length !== "number") return null;
+  state.genomeLdCache.set(chrom, result);
+  return result;
+}
+function genomeLdNote(results) {
+  if (!results.some(Boolean)) return "Per-chromosome LD reader unavailable.";
+  if (!results.some((result) => result && result.positions.length >= 2)) {
+    return "No per-chromosome LD pairs in the embedded tiles.";
+  }
+  const resolutions = new Set(), distances = new Set();
+  for (const result of results) {
+    if (!result) continue;
+    const resolution = Number(result.resolution), distance = Number(result.maxDistance);
+    if (finiteNumber(resolution) && resolution > 0) resolutions.add(resolution);
+    if (finiteNumber(distance) && distance > 0) distances.add(distance);
+  }
+  const parts = ["Per-chromosome true LD triangles"];
+  if (resolutions.size === 1) {
+    const value = [...resolutions][0];
+    parts.push(`${tickValue(value, value)} pairs`);
+  }
+  if (distances.size === 1) {
+    const value = [...distances][0];
+    parts.push(`≤${tickValue(value, value)}`);
+  }
+  return parts.join(" · ") + ".";
+}
+function paintGenomeLdTriangle(ctx, geom) {
+  const { x0, x1, top, bottom, height, rows, cols, colWidth, rowHeight } = geom;
+  const mid = (x0 + x1) / 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x0, top);
+  ctx.lineTo(x1, top);
+  ctx.lineTo(mid, bottom);
+  ctx.closePath();
+  ctx.clip();
+  const scale = COLOR_SCALES.ld;
+  const colorCache = new Map();
+  const colorFor = (raw) => {
+    const t = colorPosition("ld", raw);
+    const key = Math.round(t * 512);
+    let color = colorCache.get(key);
+    if (!color) {
+      color = scaleColor("ld", scale.min + (scale.max - scale.min) * (key / 512));
+      colorCache.set(key, color);
+    }
+    return color;
+  };
+  for (let row = 0; row < rows; row += 1) {
+    const depth = (row + 0.5) / rows;
+    const width = depth * (x1 - x0);
+    const half = width / 2;
+    const leftEdge = x0 + half;
+    const rightEdge = x1 - half;
+    if (rightEdge <= leftEdge) continue;
+    const fillRun = (start, end, color) => {
+      if (start < 0 || !color) return;
+      const left = Math.max(leftEdge, x0 + start * colWidth);
+      const right = Math.min(rightEdge, x0 + end * colWidth);
+      if (right <= left) return;
+      ctx.fillStyle = color;
+      ctx.fillRect(left, top + row * rowHeight, right - left, Math.max(0.5, rowHeight));
+    };
+    const firstCol = Math.max(0, Math.ceil((leftEdge - x0) / colWidth - 0.5));
+    const lastCol = Math.min(cols - 1, Math.floor((rightEdge - x0) / colWidth - 0.5));
+    if (firstCol > lastCol) continue;
+    let runStart = -1, runColor = "";
+    for (let col = firstCol; col <= lastCol; col += 1) {
+      const centerX = x0 + (col + 0.5) * colWidth;
+      let i = tileIndexAtScreen(geom, centerX - half);
+      let j = tileIndexAtScreen(geom, centerX + half);
+      let color = "";
+      if (i >= 0 && j >= 0) {
+        if (i > j) { const swap = i; i = j; j = swap; }
+        if (i < j) {
+          const distance = Math.abs(Number(geom.positions[j]) - Number(geom.positions[i]));
+          if (Number.isFinite(distance) && distance <= geom.maxDistance) {
+            const raw = pairValueAt(geom.matrixLayout, geom.values, geom.n, i, j);
+            if (Number.isFinite(raw)) color = colorFor(raw);
+          }
+        }
+      }
+      if (color !== runColor) {
+        if (runStart >= 0 && runColor) fillRun(runStart, col, runColor);
+        runStart = color ? col : -1;
+        runColor = color;
+      }
+    }
+    if (runStart >= 0 && runColor) fillRun(runStart, lastCol + 1, runColor);
+  }
+  ctx.restore();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = PALETTE.rule;
+  ctx.beginPath();
+  ctx.moveTo(x0, top);
+  ctx.lineTo(x1, top);
+  ctx.lineTo(mid, bottom);
+  ctx.closePath();
+  ctx.stroke();
+}
+function renderGenomeLd(ctx, frame, area) {
+  const map = genomeMap(area);
+  const height = Math.max(36, Math.min(64, Math.round(area.height * 0.22)));
+  const top = area.y0 + 7, bottom = top + height;
+  const records = [];
+  const results = [];
+  for (const segment of map.segments) {
+    const result = genomeLdFor(segment.chrom);
+    results.push(result);
+    const positions = result ? Array.from(result.positions).map(Number) : [];
+    const n = positions.length;
+    const layout = result ? pairMatrixLayout(n, result.values) : null;
+    let geometry = null;
+    if (layout) {
+      const width = segment.x1 - segment.x0;
+      // Sample the true triangle on the real canvas pixel grid in both axes;
+      // coarse 5px sampling misses short <100Mb pairs on narrow chromosomes.
+      const cols = Math.max(2, Math.min(n, Math.round(width)));
+      const rows = Math.max(2, Math.min(n, Math.round(height)));
+      const segmentMap = {
+        start: 0, end: segment.length,
+        invert(px) { return (px - segment.x0) / Math.max(1e-9, width) * segment.length; },
+      };
+      const lut = buildLdDisplayLut(
+        positions, segmentMap, segment.x0, segment.x1, cols, n, rows
+      );
+      geometry = {
+        x0: segment.x0, x1: segment.x1, top, bottom, width, height, rows, cols,
+        colWidth: width / cols, rowHeight: height / rows,
+        positions, n, values: result.values, matrixLayout: layout, lut,
+        maxDistance: tileDistanceLimit(result),
+      };
+      paintGenomeLdTriangle(ctx, geometry);
+    } else {
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = PALETTE.rule;
+      ctx.beginPath();
+      ctx.moveTo(segment.x0, top);
+      ctx.lineTo(segment.x1, top);
+      ctx.lineTo((segment.x0 + segment.x1) / 2, bottom);
+      ctx.closePath();
+      ctx.stroke();
+    }
+    records.push({
+      chrom: segment.chrom, x0: segment.x0, x1: segment.x1,
+      length: segment.length, geometry,
+    });
+  }
+  drawXAxis(ctx, frame, area, { mode: "Genome", map }, true);
+  state.heatGeom = { kind: "genomeLd", area, map, segments: records, top, bottom, height };
+  $("tileMeta").textContent = "";
+  setHeatNote(genomeLdNote(results));
+}
+function genomeLdPointAt(point) {
+  const geom = state.heatGeom;
+  if (!geom || geom.kind !== "genomeLd") return null;
+  const record = (geom.segments || []).find((item) => point.x >= item.x0 && point.x <= item.x1);
+  if (!record || !record.geometry) return null;
+  const triangle = record.geometry;
+  if (point.y < triangle.top || point.y > triangle.bottom) return null;
+  const col = clamp(Math.floor((point.x - triangle.x0) / Math.max(1e-6, triangle.colWidth)), 0, triangle.cols - 1);
+  const row = clamp(Math.floor((point.y - triangle.top) / Math.max(1e-6, triangle.rowHeight)), 0, triangle.rows - 1);
+  const depth = (row + 0.5) / triangle.rows;
+  const half = depth * (triangle.x1 - triangle.x0) / 2;
+  const xCenter = triangle.x0 + (col + 0.5) * triangle.colWidth;
+  if (xCenter < triangle.x0 + half || xCenter > triangle.x1 - half) return null;
+  let i = tileIndexAtScreen(triangle, xCenter - half);
+  let j = tileIndexAtScreen(triangle, xCenter + half);
+  if (i < 0 || j < 0) return null;
+  if (i > j) { const swap = i; i = j; j = swap; }
+  if (i === j) return null;
+  const raw = pairValueAt(triangle.matrixLayout, triangle.values, triangle.n, i, j);
+  const distance = Math.abs(Number(triangle.positions[j]) - Number(triangle.positions[i]));
+  if (!Number.isFinite(raw) || !Number.isFinite(distance) || !(distance <= triangle.maxDistance)) return null;
+  return {
+    record, triangle, i, j,
+    raw: Number.isFinite(raw) ? Number(raw) : null,
+    beyondDistance: Number.isFinite(distance) && distance > triangle.maxDistance,
+  };
+}
+function tileDisplayNote(note) {
+  const text = String(note || "");
+  const match = /^(?:Local\s+\S+|HTTP data\/\S+|Embedded lite\s+\S+\s+\[[^\]]+\]|Embedded full\s+\S+):\s*([\s\S]*)$/.exec(text);
+  return match && match[1] ? match[1] : text;
+}
+function setHeatNote(text, provenance) {
+  const note = $("heatNote");
+  if (!note) return;
+  note.textContent = text;
+  note.setAttribute("title", provenance || "");
+}
+function collapseHeatmap(message, meta) {
+  state.heatCollapsed = true;
+  state.heatGeom = { kind: "collapsed" };
+  const canvas = $("heatmap");
+  if (canvas) canvas.hidden = true;
+  const legend = $("heatLegend");
+  if (legend) { legend.hidden = true; legend.innerHTML = ""; }
+  const note = $("heatNote");
+  if (note) note.hidden = false;
+  setHeatNote(message || "");
+  if (meta != null) $("tileMeta").textContent = meta;
+}
+function showHeatmapSurface() {
+  state.heatCollapsed = false;
+  const canvas = $("heatmap");
+  if (canvas) canvas.hidden = false;
+  const legend = $("heatLegend");
+  if (legend) legend.hidden = false;
+  const note = $("heatNote");
+  if (note) note.hidden = false;
+}
+function renderHeatmap() {
+  if (state.view.mode === "Genome") {
+    state.dMode = "genome";
+    updateKindPresentation();
+    if (state.kind === "ld") {
+      if (state.hasCommonLd) {
+        showHeatmapSurface();
+        const frame = prepareCanvas("heatmap");
+        const area = areaFor(frame, 18, 26);
+        renderGenomeLd(frame.ctx, frame, area);
+        renderLegend();
+      } else {
+        const coverage = state.liteCoverage || { covered: 0, total: state.families.length, windows: 0 };
+        collapseHeatmap(coverage.windows > 0
+          ? "Use Lead gene ±50 kb to open an embedded view."
+          : "No embedded gene-burden windows; load an optional .bc folder.", "Gene burden");
+        renderLegend();
+      }
+    } else {
+      renderGenomeBurdenOverview();
+    }
+    return;
+  }
+  showHeatmapSurface();
+  state.dMode = "tiles";
+  updateKindPresentation();
+  const frame = prepareCanvas("heatmap");
+  const area = areaFor(frame, 18, 26);
+  renderHeatmapTiles(frame.ctx, frame, area);
+  renderLegend();
+}
+function renderHeatmapTiles(ctx, frame, area) {
+  const x0 = area.x0, x1 = area.x1, mid = (x0 + x1) / 2;
+  const top = area.y0 + 7, bottom = area.y1, height = Math.max(12, bottom - top);
+  const isLd = state.kind === "ld";
+  const matrixLabel = isLd ? "LD" : "gene-burden";
+  if (state.tilesPending) {
+    showHeatmapSurface();
+    state.heatGeom = { kind: "loading", area };
+    text(ctx, `Reading local or embedded ${matrixLabel} tiles…`, mid, (top + bottom) / 2,
+      "center", "alphabetic", "11px Arial, Helvetica, sans-serif", PALETTE.muted);
+    $("tileMeta").textContent = "Reading tiles";
+    setHeatNote(`Reading local or embedded ${matrixLabel} tiles…`);
+    return;
+  }
+  const result = state.tiles;
+  if (!result) {
+    if (needsFullDataFolder()) {
+      collapseHeatmap(fullDataFolderInstruction(), "Missing");
+      return;
+    }
+    const sample = dSampleLabel(state.kind);
+    const message = state.tileError || state.tileNote
+      || (isLd
+        ? `No local or embedded LD window covers this view (${sample}).`
+        : `No local or embedded gene-burden window covers this view (${sample}).`);
+    collapseHeatmap(message, "Missing");
+    return;
+  }
+  if (needsFullDataFolder() && /^No local or HTTP/i.test(String(result.note || ""))) {
+    collapseHeatmap(fullDataFolderInstruction(), "Missing");
+    return;
+  }
+  if (sampledLdPreviewUnavailable(result)) {
+    collapseHeatmap(sampledLdUnavailableInstruction(), "Missing");
+    return;
+  }
+  const positions = Array.from(result.positions || []).map(Number);
+  const genes = Array.isArray(result.genes) ? result.genes.map((gene) => gene == null ? null : String(gene)) : null;
+  const n = positions.length;
+  const values = result.values;
+  const layout = values && typeof values.length === "number"
+    ? (isLd ? pairMatrixLayout(n, values) : (n >= 2 && values.length >= n * n ? "dense" : null))
+    : null;
+  if (n < 2 || !layout) {
+    const sample = dSampleLabel(state.kind);
+    const message = n === 1
+      ? (isLd
+        ? `Only one tested SNP in this window (${sample}). LD needs two.`
+        : `Only one tested gene in this window (${sample}). Correlation needs two.`)
+      : n === 0
+        ? (isLd
+          ? `No correlation data for LD in this window (${sample}).`
+          : `No correlation data for gene burden in this window (${sample}).`)
+        : `No ${matrixLabel} matrix pairs in this view.`;
+    collapseHeatmap(message, n === 1 ? (isLd ? "1 tested SNP" : "1 tested gene") : n === 0 ? "Unavailable" : "No matrix pairs");
+    return;
+  }
+  showHeatmapSurface();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.moveTo(x0, top);
+  ctx.lineTo(x1, top);
+  ctx.lineTo(mid, bottom);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = PALETTE.rule;
+  ctx.beginPath();
+  ctx.moveTo(x0, top + 0.5);
+  ctx.lineTo(x1, top + 0.5);
+  ctx.moveTo(x0, top);
+  ctx.lineTo(mid, bottom);
+  ctx.moveTo(x1, top);
+  ctx.lineTo(mid, bottom);
+  ctx.stroke();
+  const map = zoomMap(area);
+  const scaleKind = state.kind;
+  const scale = COLOR_SCALES[scaleKind] || (state.hasCommonLd ? COLOR_SCALES.ld : COLOR_SCALES.r);
+  const cols = Math.max(1, Math.min(1100, Math.round(area.width)));
+  const rows = Math.max(1, Math.min(700, Math.round(height)));
+  const colWidth = (x1 - x0) / cols;
+  const rowHeight = height / rows;
+  // Fine LD uses a screen-scale grid only; sparse blanks are intentional.
+  const displayBins = isLd ? ldDisplayBinCount(cols) : cols;
+  let lut;
+  if (isLd) {
+    lut = buildLdDisplayLut(positions, map, x0, x1, cols, displayBins, rows);
+  } else {
+    lut = new Int32Array(cols);
+    let positionsOrdered = true;
+    for (let k = 1; k < n; k += 1) {
+      if (positions[k] < positions[k - 1]) { positionsOrdered = false; break; }
+    }
+    if (positionsOrdered) {
+      let marker = 0;
+      for (let col = 0; col < cols; col += 1) {
+        const target = map.invert(x0 + (col + 0.5) * colWidth);
+        while (marker < n - 1 && target > (positions[marker] + positions[marker + 1]) / 2) marker += 1;
+        lut[col] = marker;
+      }
+    } else {
+      for (let col = 0; col < cols; col += 1) {
+        const target = map.invert(x0 + (col + 0.5) * colWidth);
+        lut[col] = nearestIndexForValue(positions, target);
+      }
+    }
+  }
+  const maxDistance = tileDistanceLimit(result);
+  const colorCache = new Map();
+  const colorFor = (raw) => {
+    const t = colorPosition(scaleKind, raw);
+    const key = Math.round(t * 512);
+    let color = colorCache.get(key);
+    if (!color) {
+      color = scaleColor(scaleKind, scale.min + (scale.max - scale.min) * (key / 512));
+      colorCache.set(key, color);
+    }
+    return color;
+  };
+  const indexAt = (screenX) => lut[clamp(Math.round((screenX - x0) / colWidth - 0.5), 0, cols - 1)];
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x0, top);
+  ctx.lineTo(x1, top);
+  ctx.lineTo(mid, bottom);
+  ctx.closePath();
+  ctx.clip();
+  for (let row = 0; row < rows; row += 1) {
+    const depth = (row + 0.5) / rows;
+    const width = depth * (x1 - x0);
+    const half = width / 2;
+    const leftEdge = x0 + half;
+    const rightEdge = x1 - half;
+    if (rightEdge <= leftEdge) continue;
+    const fillRun = (start, end, color) => {
+      if (start < 0 || !color) return;
+      const left = Math.max(leftEdge, x0 + start * colWidth);
+      const right = Math.min(rightEdge, x0 + end * colWidth);
+      if (right <= left) return;
+      ctx.fillStyle = color;
+      ctx.fillRect(left, top + row * rowHeight, right - left, Math.max(0.5, rowHeight));
+    };
+    const firstCol = Math.max(0, Math.ceil((leftEdge - x0) / colWidth - 0.5));
+    const lastCol = Math.min(cols - 1, Math.floor((rightEdge - x0) / colWidth - 0.5));
+    if (firstCol > lastCol) continue;
+    let runStart = -1, runColor = "";
+    for (let col = firstCol; col <= lastCol; col += 1) {
+      const centerX = x0 + (col + 0.5) * colWidth;
+      let i = indexAt(centerX - half);
+      let j = indexAt(centerX + half);
+      let color = "";
+      if (i >= 0 && j >= 0) {
+        if (i > j) { const swap = i; i = j; j = swap; }
+        if (i < j) {
+          const distance = Math.abs(Number(positions[j]) - Number(positions[i]));
+          if (Number.isFinite(distance) && distance <= maxDistance) {
+            const raw = pairValueAt(layout, values, n, i, j);
+            if (Number.isFinite(raw)) color = colorFor(raw);
+          }
+        }
+      }
+      if (color !== runColor) {
+        if (runStart >= 0 && runColor) fillRun(runStart, col, runColor);
+        runStart = color ? col : -1;
+        runColor = color;
+      }
+    }
+    if (runStart >= 0 && runColor) fillRun(runStart, lastCol + 1, runColor);
+  }
+  ctx.restore();
+  ctx.strokeStyle = PALETTE.rule;
+  ctx.beginPath();
+  ctx.moveTo(x0, top + 0.5);
+  ctx.lineTo(x1, top + 0.5);
+  ctx.moveTo(x0, top);
+  ctx.lineTo(mid, bottom);
+  ctx.moveTo(x1, top);
+  ctx.lineTo(mid, bottom);
+  ctx.stroke();
+  const resolutionLabel = result.resolution > 0 ? `${fmtInt(result.resolution)} bp bins` : "Base-pair resolution";
+  const decimatedPositions = /\bdecimated to [\d,]+ pixel bins \(means\)/i.test(String(result.note || ""));
+  const positionLabel = decimatedPositions ? "LD positions" : "SNPs";
+  const displayPrefix = isLd ? `${fmtInt(n)} ${positionLabel} · ${fmtInt(displayBins)} display bins · ` : "";
+  $("tileMeta").textContent = `${displayPrefix}${resolutionLabel} · ${COLOR_SCALES[scaleKind].label} · ${dSampleLabel(scaleKind)}`;
+  setHeatNote(tileDisplayNote(result.note) || "Tile matrix", result.note || "");
+  state.heatGeom = {
+    kind: "tiles", area, top, bottom, height, x0, x1, cols, rows, colWidth, rowHeight,
+    positions, genes, n, values, matrixLayout: layout, scaleKind, map, lut, maxDistance, displayBins,
+  };
+}
+try {
+  DATA = await WapData.load();
+  await boot();
+} catch (error) {
+  showLoadError(error);
+}
+})();
+</script>
+</body>
+</html>

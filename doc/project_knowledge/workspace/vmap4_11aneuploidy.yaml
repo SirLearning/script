@@ -15,6 +15,14 @@ default_mod: aneuploidy_check
 taxa_bam_map: /data/home/tusr1/01projects/vmap4/00data/05taxaBamMap/final.ALL.taxaBamMap.txt
 mosdepth_inputs: /data/home/tusr1/01projects/vmap4/00data/04depth/
 publish_base: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/aneuploidy_check/
+mapq_1mb_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_mapq_1mb/
+mapq_1mb_note: >
+  Canonical read path for per-sample 1 Mb MAPQ histograms. 8288
+  *.mapq_depth_bin.tsv. Assembled 2026-12-07 from the August
+  aneuploidy_check scan, with D_0565-D_0601 replaced by the new_D
+  rescan and P0255 replaced by the 2026-11-16 rescan. Workflow readers
+  use params.mapq_1mb_dir. BAM scans still publish under mapq_publish;
+  that tree is an archive and is not the analysis input.
 mapq_publish: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/aneuploidy_check/info/mapq_check/
 mapq_popdep_publish: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/aneuploidy_check/info/mapq_popdep/
 mapq_popdep_all_prefix: allmapq_1mb
@@ -80,3 +88,41 @@ runs:
     publish_prefix: allmapq_1mb
     status: completed
     note: exit 0 ~5 min; prefix allmapq_1mb; depth=bin_mean_depth, rel=subgenome median norm
+
+  - folder: 26run_v1_mapq_1mb_plots
+    summary: >
+      Publish the finished mapq_check figure sets beside the frozen 1 Mb
+      tables. 331 samples, 13 PNGs each, under
+      test_plink/stats/v1_mapq_1mb/plots/mapq_check/<sample>/.
+      popdep_bench is used when that sample already has a folder there
+      (new_D, P0255, and later redraws); otherwise aneuploidy_check.
+      6-371 is omitted because it has no table in process/v1_mapq_1mb.
+    entry_nf: workflow/Genetics/subworkflows/tmp/mapq_check_plot_collect.nf
+    screen: mapqplots
+    nf_cmd_ref: doc/progress/2026-12-07.md — NF replay v1_mapq_1mb mapq_check plots
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_mapq_1mb/plots/mapq_check/
+    status: completed
+    note: exit 0, 2m 29s, 4303 PNGs. D_0565 matches popdep_bench and differs from the August figure.
+
+  - folder: 27run_mapq_normal_check
+    summary: >
+      mapq_check panel set for two samples already cleared as normal (ABD_0735,
+      P1557A), drawn from their frozen 1 Mb tables in process/v1_mapq_1mb and
+      published to the sibling folder plots/normal_check instead of plots/mapq_check.
+      Coverage labels come from benchmark/stats/aneuploidy_check via the new
+      --mapq_label_base option; neither sample is in flagged_samples.tsv, so no
+      chromosome annotation is applied. Output sizes match the newest popdep_bench
+      replots (4164x4799 genome), not the older aneuploidy_check-era renders.
+    entry_nf: workflow/Genetics/subworkflows/tmp/mosdepth_aneuploidy_mapq_check_replot.nf
+    screen: mapqnormal
+    params:
+      job: test_plink
+      mod: v1_mapq_1mb
+      mapq_check_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_mapq_1mb
+      mapq_label_base: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/aneuploidy_check
+      mapq_plots_subdir: normal_check
+      mapq_replot_samples_file: /data/home/tusr1/01projects/vmap4/11aneuploidy/27run_mapq_normal_check/normal_samples.txt
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_mapq_1mb/plots/normal_check/
+    nf_cmd_ref: "doc/progress/2026-12-12.md — NF replay: normal_check mapq panels"
+    status: completed_2026-12-12
+    note: exit 0, 1m 29s, 2 samples x 13 PNGs; coverage 7.79x and 3.23x.

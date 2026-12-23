@@ -34,9 +34,21 @@ from .variant_utils import load_df_from_plink_variant
 # Frozen reference paths and variant annotation (mirror site MQ workflow)
 # ==================================================================================
 
+def popdep_grid_dir(popdep_dir: str | Path) -> Path:
+    """Directory of per-chromosome TIGER grids under ``popdep_dir``.
+
+    ``v1_popdep`` stores grids in ``site/``. Older trees use ``variant/``.
+    """
+    root = Path(popdep_dir)
+    site = root / "site"
+    if site.is_dir() and any(site.glob("chr*.popdep.txt*")):
+        return site
+    return root / "variant"
+
+
 def popdep_chr_ref_bgz_path(popdep_dir: str, chrom: int) -> Path:
     """BGZF popdepth grid for tabix random access."""
-    return Path(popdep_dir) / "variant" / f"chr{int(chrom):03d}.popdep.txt.bgz"
+    return popdep_grid_dir(popdep_dir) / f"chr{int(chrom):03d}.popdep.txt.bgz"
 
 
 def popdep_chr_ref_tbi_path(popdep_dir: str, chrom: int) -> Path:
@@ -45,8 +57,8 @@ def popdep_chr_ref_tbi_path(popdep_dir: str, chrom: int) -> Path:
 
 
 def popdep_chr_ref_path(popdep_dir: str, chrom: int) -> str:
-    """Path to frozen per-chromosome TIGER popdepth grid under ``{popdep_dir}/variant/``."""
-    variant = Path(popdep_dir) / "variant"
+    """Path to a frozen per-chromosome TIGER popdepth grid."""
+    variant = popdep_grid_dir(popdep_dir)
     bgz = variant / f"chr{int(chrom):03d}.popdep.txt.bgz"
     if bgz.exists():
         return str(bgz)

@@ -4,6 +4,10 @@ nextflow.enable.dsl=2
  * Stage 0/1 cohort contract: WAP association panel vs WGS-core, plus RefSeq v1.0
  * FASTA/annotation inventory. Does not model phenotypes.
  *
+ * Publishes assoc.keep and wgs_core.keep under process/{mod}/. The QC plots
+ * and tables that used to land in stats/sample_manifest were removed
+ * 2026-12-02 and are not published again.
+ *
  * Launch: partial_router.nf --partial_task sample_manifest --mod sample_manifest
  */
 

@@ -1,8 +1,87 @@
 nextflow.enable.dsl=2
 
+process variant_missing_ploidy_clean {
+    tag "ploidy-clean missing: ${chr}"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/info", mode: 'copy', pattern: "*.info.tsv"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/thresholds", mode: 'copy', pattern: "*.th.tsv"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/plots", mode: 'copy', pattern: "*.png"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/logs", mode: 'copy', pattern: "*.log"
+    conda "${params.user_dir}/miniconda3/envs/stats"
+    label 'cpus_8'
+
+    input:
+    tuple val(id), val(chr), val(prefix), path(pgen), path(psam), path(pvar), path(vmiss)
+    path study_json
+
+    output:
+    tuple val(id), val(chr), path("*.info.tsv"), emit: info
+    tuple val(id), val(chr), path("*.th.tsv"), emit: th
+    tuple val(id), val(chr), path("*.png"), emit: plots
+    tuple val(id), val(chr), path("*.log"), emit: logs
+
+    script:
+    """
+    #!/usr/bin/env python
+    # Recompute per-site F_MISS after removing samples whose corrected ploidy has
+    # no copy of this subgenome (AA from B, AABB from D), then compare to the
+    # unedited panel.
+    import subprocess
+    import sys
+    sys.stdout = open("${chr}.ploidy_clean.log", "w")
+    sys.stderr = sys.stdout
+
+    from genetics.germplasm.sample.study_anno import (
+        load_germplasm_study_table,
+        ploidy_absent_samples,
+    )
+    from genetics.genomics.variant.miss import compare_variant_missing
+    from infra.utils.io import save_df_to_tsv
+
+    prefix_out = "${id}.variant.miss.ploidy_clean"
+    psam_ids = [
+        line.split()[0]
+        for line in open("${psam}", encoding="utf-8")
+        if line.strip() and not line.startswith("#")
+    ]
+    table = load_germplasm_study_table("${study_json}")
+    absent = ploidy_absent_samples(table, "${id}", psam_ids)
+    print(f"ploidy-absent samples on ${id}: {len(absent)}")
+    print("  " + ", ".join(absent))
+
+    remove_path = "${id}.ploidy_absent.remove.txt"
+    with open(remove_path, "w", encoding="utf-8") as handle:
+        for sample in absent:
+            handle.write(f"0\\t{sample}\\n")
+
+    removed = table.loc[table["Sample"].isin(absent), [
+        "Sample", "Study", "Study_detail", "Population", "Ploidy_group", "Evolution_class",
+    ]]
+    save_df_to_tsv(removed, f"{prefix_out}.removed_samples.info.tsv")
+
+    clean_prefix = "${id}.ploidy_clean"
+    cmd = [
+        "plink2", "--pfile", "${prefix}", "--allow-extra-chr", "--missing",
+        "--threads", "${task.cpus}", "--out", clean_prefix,
+    ]
+    if absent:
+        cmd[3:3] = ["--remove", remove_path]
+    subprocess.run(cmd, check=True)
+
+    compare_variant_missing(
+        [("all_samples", "${vmiss}"), ("ploidy_clean", clean_prefix + ".vmiss")],
+        prefix_out,
+        labels={
+            "all_samples": "All samples",
+            "ploidy_clean": "Ploidy-absent samples removed",
+        },
+    )
+    """
+}
+
 process variant_missing_stats {
     tag "variant missing stats: ${chr}"
     publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/info", mode: 'copy', pattern: "*.info.tsv"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/thresholds", mode: 'copy', pattern: "*.th.tsv"
     publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/plots", mode: 'copy', pattern: "*.png"
     publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/logs", mode: 'copy', pattern: "*.log"
     conda "${params.user_dir}/miniconda3/envs/stats"
@@ -12,6 +91,7 @@ process variant_missing_stats {
 
     output:
     tuple val(id), val(chr), path("*.info.tsv"), emit: info
+    tuple val(id), val(chr), path("*.th.tsv"), emit: th
     tuple val(id), val(chr), path("*.png"), emit: plots
     tuple val(id), val(chr), path("*.log"), emit: logs
 
@@ -55,8 +135,49 @@ process variant_maf_stats {
     from genetics.genomics.variant import ana_minor_allele_frequency
 
     print(f"Processing variant MAF stats for ${chr}...")
-    ana_minor_allele_frequency("${afreq}", "${id}.variant.maf")
+    raw_ranges = "${params.maf_plot_ranges ?: ''}"
+    ranges = [float(part) for part in raw_ranges.split(",") if part.strip()] or None
+    ana_minor_allele_frequency("${afreq}", "${id}.variant.maf", ranges=ranges)
 
+    """
+}
+
+process variant_maf_miss_scatter {
+    tag "variant maf/miss scatter: ${chr}"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/info", mode: 'copy', overwrite: true, pattern: "*.info.tsv"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/thresholds", mode: 'copy', overwrite: true, pattern: "*.th.tsv"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/plots", mode: 'copy', overwrite: true, pattern: "*.png"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/logs", mode: 'copy', overwrite: true, pattern: "*.log"
+    conda "${params.user_dir}/miniconda3/envs/stats"
+    label 'cpus_8'
+
+    input:
+    tuple val(id), val(chr), path(afreq), path(vmiss)
+
+    output:
+    tuple val(id), val(chr), path("*.info.tsv"), emit: info
+    tuple val(id), val(chr), path("*.th.tsv"), emit: th
+    tuple val(id), val(chr), path("*.png"), emit: plots
+    tuple val(id), val(chr), path("*.log"), emit: logs
+
+    script:
+    """
+    #!/usr/bin/env python
+    # Per-sub-genome MAF vs missing-rate scatters: raw cloud (full and rare-MAF
+    # zoom) plus per-MAF-bin mean/median curves, which remove the density artefact.
+    import sys
+    sys.stdout = open("${chr}.maf_miss_scatter.log", "w")
+    sys.stderr = sys.stdout
+
+    from genetics.genomics.variant.maf_miss_scatter import plot_variant_maf_miss_scatter
+
+    print(f"Processing variant MAF/miss scatter for ${chr}...")
+    plot_variant_maf_miss_scatter(
+        "${afreq}",
+        "${vmiss}",
+        "${id}.variant.maf_miss",
+        label="${id}",
+    )
     """
 }
 
@@ -1463,6 +1584,59 @@ process variant_mac_het_excess_combine {
     """
 }
 
+process variant_mac_het_drop_curves {
+    tag "mac het drop curves: ${params.mod}"
+    conda "${params.user_dir}/miniconda3/envs/stats"
+    cpus 2
+    memory '24.GB'
+    maxForks 1
+    errorStrategy 'terminate'
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/plots", mode: 'copy', pattern: "*.png"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/info", mode: 'copy', pattern: "*.tsv"
+
+    input:
+    path gcounts, stageAs: 'gcount/*'
+
+    output:
+    path "*.png", emit: plots
+    path "*.tsv", emit: tables
+
+    script:
+    def drop_f_grid = params.mac_het_drop_f_grid ?: '0,0.99,0.01'
+    def drop_p_neglog10 = params.mac_het_drop_p_neglog10 ?: '1,12,0.1'
+    def drop_f_panel = params.mac_het_drop_f_panel ?: 0.95
+    def drop_alpha = params.mac_het_retain_alpha ?: 1e-6
+    """
+    #!/usr/bin/env python
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, "${params.src_dir}/python")
+    sys.stdout = open("${params.mod}.mac_het_drop_curves.log", "w")
+    sys.stderr = sys.stdout
+
+    from genetics.genomics.variant.mac_het_excess import ana_mac_het_drop_curves
+
+    root = Path("gcount")
+    paths = {}
+    for label in ("A", "B", "D", "Others"):
+        path = root / f"{label}.info.gcount"
+        if path.is_file():
+            paths[label] = str(path)
+    if not paths:
+        raise SystemExit("no {A,B,D,Others}.info.gcount staged under gcount/")
+
+    ana_mac_het_drop_curves(
+        paths,
+        "${params.mod}",
+        alpha=float("${drop_alpha}"),
+        f_grid="${drop_f_grid}",
+        p_neglog10="${drop_p_neglog10}",
+        f_panel=float("${drop_f_panel}"),
+    )
+    """
+}
+
 process variant_mac_hetfrac_heatmap_retained {
     tag "mac hetfrac heatmap retained: ${id}"
     conda "${params.user_dir}/miniconda3/envs/stats"
@@ -1497,6 +1671,78 @@ process variant_mac_hetfrac_heatmap_retained {
         het_path="${het}",
         alpha=float("${alpha}"),
     )
+    """
+}
+
+process variant_mac_carrier_het_heatmap {
+    tag "mac carrier het heatmap: ${id}"
+    conda "${params.user_dir}/miniconda3/envs/stats"
+    cpus 2
+    memory '32.GB'
+    errorStrategy 'terminate'
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/plots", mode: 'copy', overwrite: true, pattern: "*.png"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/thresholds", mode: 'copy', overwrite: true, pattern: "*.th.tsv"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/logs", mode: 'copy', overwrite: true, pattern: "*.log"
+
+    input:
+    tuple val(id), val(chr), path(gcount), path(het)
+
+    output:
+    tuple val(id), val(chr), path("*.png"), emit: plots
+    tuple val(id), val(chr), path("*.carrier_het.th.tsv"), emit: th
+    tuple val(id), val(chr), path("*.mac_h.th.tsv"), emit: h_th
+    tuple val(id), val(chr), path("*.maf_het.th.tsv"), emit: maf_het_th
+    tuple val(id), val(chr), path("*.log"), emit: logs
+
+    script:
+    def alpha = params.mac_het_retain_alpha ?: '1e-6'
+    def mac_maxes = params.carrier_het_mac_maxes ?: '100,200,500,1000'
+    def bin_width = params.carrier_het_bin_width ?: '0.05'
+    def f_fixed = params.carrier_het_f ?: ''
+    def f_list = params.carrier_het_fs ?: ''
+    def line_alphas = params.carrier_het_alphas ?: ''
+    def f_tag = (f_fixed && f_fixed != 'null' && !(f_list && f_list != 'null')) ? ".f${f_fixed}" : ''
+    """
+    #!/usr/bin/env python
+    import sys
+    sys.stdout = open("${chr}.mac_carrier_het_heatmap.log", "w")
+    sys.stderr = sys.stdout
+
+    from genetics.genomics.variant.mac_het_excess import (
+        ana_mac_carrier_het_heatmap,
+        ana_mac_h_count_heatmap,
+        ana_maf_het_freq_heatmap,
+    )
+
+    raw = "${mac_maxes}"
+    mac_maxes = tuple(int(part) for part in raw.split(",") if part.strip())
+    f_text = "${f_fixed}".strip()
+    f_list_text = "${f_list}".strip()
+    alpha_text = "${line_alphas}".strip()
+    kwargs = dict(
+        alpha=float("${alpha}"),
+        mac_maxes=mac_maxes,
+        het_bin_width=float("${bin_width}"),
+    )
+    if f_list_text and f_list_text != "null":
+        kwargs["f_panels"] = tuple(float(part) for part in f_list_text.split(",") if part.strip())
+        f_note = f"F={f_list_text}, P={kwargs['alpha']}"
+    elif f_text and f_text != "null":
+        kwargs["f_panel"] = float(f_text)
+        f_note = f"F={f_text}"
+    else:
+        kwargs["het_path"] = "${het}"
+        f_note = "median F"
+    if "f_panels" not in kwargs and alpha_text and alpha_text != "null":
+        kwargs["alphas"] = tuple(float(part) for part in alpha_text.split(",") if part.strip())
+    raw_maf = "${params.maf_plot_ranges ?: '0.01,0.1,0.5'}"
+    maf_maxes = tuple(float(part) for part in raw_maf.split(",") if part.strip())
+    print(f"MAC and MAF heterozygosity heatmaps for ${id} at {f_note}, MAC {mac_maxes}, MAF {maf_maxes}...")
+    ana_mac_carrier_het_heatmap("${gcount}", "${id}.variant.mac${f_tag}", **kwargs)
+    h_kwargs = {key: value for key, value in kwargs.items() if key != "het_bin_width"}
+    ana_mac_h_count_heatmap("${gcount}", "${id}.variant.mac${f_tag}", **h_kwargs)
+    maf_kwargs = {key: value for key, value in h_kwargs.items() if key != "mac_maxes"}
+    ana_maf_het_freq_heatmap("${gcount}", "${id}.variant.mac${f_tag}", maf_maxes=maf_maxes, **maf_kwargs)
     """
 }
 
@@ -2555,6 +2801,178 @@ process variant_vep_atlas_cv_reliable {
             genome_keep_ids=load_ids(genome_ids),
             exon_keep_ids=load_ids(exon_ids),
         )
+    """
+}
+
+process release_filter_stats {
+    tag "release filter stats: ${params.mod}"
+    conda "${params.user_dir}/miniconda3/envs/stats"
+    cpus 1
+    memory '8.GB'
+    errorStrategy 'terminate'
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/plots", mode: 'copy', pattern: "*.png"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/info", mode: 'copy', pattern: "*.tsv"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/logs", mode: 'copy', pattern: "*.log"
+
+    input:
+    path(counts, stageAs: 'counts/*')
+    path(sample_steps)
+    path(sample_composition)
+
+    output:
+    path("*.png"), emit: plots
+    path("*.tsv"), emit: info
+    path("release_filter_stats.log"), emit: log
+
+    script:
+    """
+    #!/usr/bin/env python
+    import logging
+    import sys
+    from pathlib import Path
+
+    sys.stdout = open("release_filter_stats.log", "w", buffering=1)
+    sys.stderr = sys.stdout
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    sys.path.insert(0, "${params.src_dir}/python")
+
+    from genetics.genomics.variant.panel_filter_stats import (
+        ana_sample_filter_steps,
+        ana_site_filter_steps,
+    )
+
+    count_paths = sorted(Path("counts").glob("*.f3_filter.counts.tsv"))
+    print(f"{len(count_paths)} chromosome counts tables", flush=True)
+    totals = ana_site_filter_steps(
+        count_paths,
+        "all.variant.f3_filter",
+        alpha=float("${params.release_filter_het_alpha}"),
+    )
+    print(totals.to_string(index=False), flush=True)
+    ana_sample_filter_steps("${sample_steps}", "${sample_composition}", "all.sample.release_filter")
+    """
+}
+
+/*
+ * Step summary and figure for v4_filtered: ploidy-clean sample removal followed
+ * by the missing-rate site cut. Reads the per-chromosome counts tables from
+ * process/{mod}/variant and the per-subgenome removed-sample audit tables from
+ * process/{mod}/sample.
+ */
+/*
+ * Recount one published v4_filtered chromosome and rewrite its counts table.
+ *
+ * Used to repair a counts table without rerunning plink2: ``n_sites_before`` is
+ * taken from the source release counts (``n_het`` of the arms that formed this
+ * linear chromosome) and ``n_sites_pass`` is recounted from the published pvar,
+ * skipping the header lines (a PLINK2 pvar carries 12).
+ */
+process v4_recount_chr {
+    tag "v4 recount: ${id}"
+    conda "${params.user_dir}/miniconda3/envs/stats"
+    cpus 1
+    memory '8.GB'
+    maxForks 6
+    errorStrategy 'terminate'
+    publishDir "${params.output_dir}/${params.job}/process/${params.mod}/variant", mode: 'copy', overwrite: true, pattern: "*.counts.tsv"
+    publishDir "${params.output_dir}/${params.job}/process/${params.mod}/logs", mode: 'copy', overwrite: true, pattern: "*.log"
+
+    input:
+    // Fixed staged names: the published and source files share a basename.
+    tuple val(id), val(sg), val(arms), val(has_v4), \
+        path(v4_pvar, stageAs: 'v4.pvar'), path(v4_psam, stageAs: 'v4.psam'), \
+        path(src_psam, stageAs: 'src.psam')
+    val source_counts_dir
+    val max_missing
+    val sample_dir
+
+    output:
+    path("${id}.v4_filter.counts.tsv"), emit: counts
+    path("*.log"), emit: logs
+
+    script:
+    """
+    set -euo pipefail
+    exec > ${id}.v4_recount.log 2>&1
+
+    # Data rows only: a pvar carries 12 header lines, so wc -l needs the header
+    # count removed (counting headers is cheap; scanning a 4 GB pvar is not).
+    count_sites() {
+        local total hdr
+        total=\$(wc -l < "\$1")
+        hdr=\$(head -20 "\$1" | grep -c '^#' || true)
+        echo \$(( total - hdr ))
+    }
+
+    before=0
+    IFS=',' read -ra ARM_ARR <<< "${arms}"
+    for a in "\${ARM_ARR[@]}"; do
+        # Column index comes from the header row (NR==1); the value is in NR==2.
+        n=\$(awk -F'\\t' 'NR==1{for(i=1;i<=NF;i++) if(\$i=="n_het") c=i; next} NR==2{print \$c}' \\
+            ${source_counts_dir}/\$a.f3_filter.counts.tsv)
+        before=\$(( before + n ))
+    done
+
+    sb=\$(awk '!/^#/{n++} END{print n+0}' src.psam)
+    if [ "${has_v4}" = "true" ]; then
+        after=\$(count_sites v4.pvar)
+        sa=\$(awk '!/^#/{n++} END{print n+0}' v4.psam)
+    else
+        after=0
+        sa=\${sb}
+    fi
+    removed=\$(awk 'END{print NR-1}' ${sample_dir}/${sg}.v4_ploidy_absent.info.tsv)
+
+    printf 'chrom\\tsub_genome\\tn_sites_before\\tn_sites_pass\\tn_samples_before\\tn_samples_after\\tn_removed_samples\\tmax_missing\\n' > ${id}.v4_filter.counts.tsv
+    printf '${id}\\t${sg}\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' \\
+        "\${before}" "\${after}" "\${sb}" "\${sa}" "\${removed}" "${max_missing}" >> ${id}.v4_filter.counts.tsv
+    echo "${id}: \${before} -> \${after} sites, \${sb} -> \${sa} samples, \${removed} removed"
+    """
+}
+
+process release_v4_filter_stats {
+    tag "v4 filter stats: ${params.mod}"
+    conda "${params.user_dir}/miniconda3/envs/stats"
+    cpus 1
+    memory '8.GB'
+    errorStrategy 'terminate'
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/plots", mode: 'copy', overwrite: true, pattern: "*.png"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/info", mode: 'copy', overwrite: true, pattern: "*.tsv"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/logs", mode: 'copy', overwrite: true, pattern: "*.log"
+
+    input:
+    path(counts, stageAs: 'counts/*')
+    path(removed, stageAs: 'removed/*')
+
+    output:
+    path("*.png"), emit: plots
+    path("*.tsv"), emit: info
+    path("release_v4_filter_stats.log"), emit: log
+
+    script:
+    """
+    #!/usr/bin/env python
+    import sys
+    from pathlib import Path
+
+    sys.stdout = open("release_v4_filter_stats.log", "w", buffering=1)
+    sys.stderr = sys.stdout
+    sys.path.insert(0, "${params.src_dir}/python")
+
+    from genetics.genomics.variant.panel_filter_stats import ana_v4_filter_stats
+
+    count_paths = sorted(Path("counts").glob("*.v4_filter.counts.tsv"))
+    removed_paths = sorted(Path("removed").glob("*.v4_ploidy_absent.info.tsv"))
+    print(f"{len(count_paths)} chromosome counts, {len(removed_paths)} removed-sample tables", flush=True)
+    # Two site steps: F_MISS < release_v4_max_missing, then MAC >= release_v4_min_mac.
+    summary = ana_v4_filter_stats(
+        count_paths,
+        removed_paths,
+        "${params.mod}.v4_filter",
+        max_missing=float("${params.release_v4_max_missing}"),
+        min_mac=int("${params.release_v4_min_mac}"),
+    )
+    print(summary.to_string(index=False), flush=True)
     """
 }
 

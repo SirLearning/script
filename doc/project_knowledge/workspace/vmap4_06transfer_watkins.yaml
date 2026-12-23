@@ -23,7 +23,7 @@ runs:
       plus a chr036 single-sample rate probe. Outputs stay in this run folder.
     status: completed_2026-10-10
     bcftools: /data/home/tusr1/miniconda3/envs/tiger/bin/bcftools
-    nf_cmd_ref: doc/progress/2026-10-10.md — NF replay: watkins ssvcf time
+    nf_cmd_ref: "doc/progress/2026-10-10.md — NF replay: watkins ssvcf time"
 
   - folder: 03run_watkins_refchr_vcf_usb5
     summary: >
@@ -32,7 +32,7 @@ runs:
     status: completed_2026-10-12
     plink2: /data/home/tusr1/miniconda3/envs/stats/bin/plink2
     vcf: /mnt/usb5/watkins_refchr/chr6D.arm36.vcf
-    nf_cmd_ref: doc/progress/2026-10-12.md — NF replay: watkins refchr vcf usb5
+    nf_cmd_ref: "doc/progress/2026-10-12.md — NF replay: watkins refchr vcf usb5"
 
   - folder: 04run_watkins_refchr_vcf_usb5_half
     summary: >
@@ -42,7 +42,7 @@ runs:
     status: stopped_2026-10-13
     plink2: /data/home/tusr1/miniconda3/envs/stats/bin/plink2
     vcf_dir: /mnt/usb5/watkins_refchr
-    nf_cmd_ref: doc/progress/2026-10-12.md — NF replay: watkins refchr vcf usb5 half
+    nf_cmd_ref: "doc/progress/2026-10-12.md — NF replay: watkins refchr vcf usb5 half"
 
   - folder: 05run_watkins_refchr_vcf_usb1_usb5
     summary: >
@@ -55,4 +55,4 @@ runs:
     vcf_dirs:
       - /mnt/usb1/watkins_refchr
       - /mnt/usb5/watkins_refchr
-    nf_cmd_ref: doc/progress/2026-10-13.md — NF replay: watkins refchr vcf usb1 usb5
+    nf_cmd_ref: "doc/progress/2026-10-13.md — NF replay: watkins refchr vcf usb1 usb5"

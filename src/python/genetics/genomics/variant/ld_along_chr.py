@@ -13,6 +13,7 @@ from infra.wheat.ref_v1 import (
     get_centromere_end,
     get_centromere_start,
     get_ref_chromosome_length,
+    get_ref_v1_chr_name,
     is_ref_v1_chr_name,
     plink_chr_ids_for_ref_chrom,
     plink_segment_to_ref_position,
@@ -102,6 +103,51 @@ def load_pvar_ref_variants(pvar_path: str) -> pd.DataFrame:
             columns=["ID", "plink_chr", "pos", "ref_chrom", "ref_pos"]
         )
     return pd.DataFrame(rows)
+
+
+def write_pvar_refchr_update_maps(
+    pvar_paths: list[str],
+    chr_map_path: str,
+    pos_map_path: str,
+) -> int:
+    """Stream arm-numbered pvars into plink2 ``--update-chr`` / ``--update-map`` files.
+
+    Each site keeps its ID. ``#CHROM`` becomes the whole-chromosome label
+    (``chr1A`` … ``chr7D``, ``chrUn``, ``Mit``, ``Chl``) and ``POS`` becomes the
+    linear reference position. The maps are written one row at a time so a
+    full chromosome does not have to sit in memory. Returns the site count.
+    """
+    if not pvar_paths:
+        raise ValueError("no pvar inputs")
+    Path(chr_map_path).parent.mkdir(parents=True, exist_ok=True)
+    Path(pos_map_path).parent.mkdir(parents=True, exist_ok=True)
+    n_sites = 0
+    with open(chr_map_path, "w", encoding="utf-8") as chr_out, open(
+        pos_map_path, "w", encoding="utf-8"
+    ) as pos_out:
+        for pvar_path in pvar_paths:
+            with open(pvar_path, encoding="utf-8") as handle:
+                for line in handle:
+                    if not line or line[0] == "#":
+                        continue
+                    parts = line.rstrip("\n").split("\t")
+                    if len(parts) < 3:
+                        continue
+                    var_id = parts[2]
+                    if not var_id or var_id == ".":
+                        raise ValueError(
+                            f"pvar row has no ID in {pvar_path}: {parts[0]}:{parts[1]}"
+                        )
+                    plink_chr = int(parts[0])
+                    pos = int(parts[1])
+                    _ref_chrom, ref_pos = plink_segment_to_ref_position(plink_chr, pos)
+                    label = get_ref_v1_chr_name(plink_chr)
+                    chr_out.write(f"{var_id}\t{label}\n")
+                    pos_out.write(f"{var_id}\t{ref_pos}\n")
+                    n_sites += 1
+    if n_sites == 0:
+        raise ValueError("no variants in pvar inputs")
+    return n_sites
 
 
 def ref_merge_chr_label(chromosome: str) -> str | None:

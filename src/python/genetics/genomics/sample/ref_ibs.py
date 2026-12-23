@@ -1,5 +1,17 @@
 from .mr import load_df_from_idxstats
 from genetics.germplasm.sample import anno_group
+from genetics.germplasm.sample.ploidy import (
+    PLOIDY_PALETTE,
+    PLOIDY_PLOT_ALPHA,
+    attach_ploidy,
+    ploidy_hue_config,
+)
+from genetics.genomics.sample.lineage_groups import (
+    COARSE_COLORS,
+    COARSE_ORDER,
+    coarse_lineage_series,
+    load_dd_lineage,
+)
 from .sample_utils import load_df_from_plink2
 from infra.utils import plot_stacked_distribution, plot_joint_regression
 from infra.utils.io import load_df_from_tsv, save_df_to_tsv
@@ -35,16 +47,51 @@ def load_and_calculate_ibs(scount_file):
     return df_ibs
 
 
+def attach_lineage_group(df, lineage_file, ploidy_col="Ploidy", sample_col="Sample"):
+    """Replace the DD label with its coarse lineage class, keeping other ploidies.
+
+    DD samples are the only ones the D-genome curation dict covers, so AA / SS /
+    AABB / AABBDD keep their genome formula. Returns ``df`` unchanged when the
+    table has no DD row with a lineage (e.g. the A or B subgenome).
+    """
+    dd_lineage = load_dd_lineage(lineage_file)
+    coarse = coarse_lineage_series(df[sample_col], dd_lineage)
+    out = df.copy()
+    out["LineageGroup"] = out[ploidy_col].astype(str)
+    is_dd = out[ploidy_col].astype(str).eq("DD")
+    mapped = is_dd & coarse.notna()
+    if not mapped.any():
+        return None
+    out.loc[mapped, "LineageGroup"] = coarse[mapped]
+    return out
+
+
+def _lineage_hue_config(frame, ploidy_col="Ploidy", group_col="LineageGroup"):
+    """Order and colours: non-DD ploidies first (background), then lineage classes."""
+    present = [str(v) for v in frame[group_col].dropna().unique()]
+    ploidies = [p for p in dict.fromkeys(frame.loc[frame[ploidy_col] != "DD", ploidy_col].astype(str)) if p in present]
+    lineages = [c for c in COARSE_ORDER if c in present]
+    order = ploidies + lineages
+    palette = {p: PLOIDY_PALETTE.get(p, "#BBBBBB") for p in ploidies}
+    palette.update({c: COARSE_COLORS[c] for c in lineages})
+    return order, palette
+
+
 def ana_ref_ibs(
-    scount_file, 
-    missing_file, 
-    group_file, 
+    scount_file,
+    missing_file,
+    group_file,
     output_prefix,
-    tsv_file=None
+    tsv_file=None,
+    ploidy_group_plots=False,
+    lineage_file=None,
 ):
     """
     Analyzes Reference IBS and Missing Rate from PLINK .scount and .smiss files.
     Generates distribution and regression plots.
+
+    ``ploidy_group_plots`` also writes ``*.ploidy.png`` versions coloured by genome
+    formula (AA / SS / DD / AABB / AABBDD) instead of the sample ``Group``.
     """
     print("Processing Reference IBS Analysis...")
 
@@ -85,6 +132,13 @@ def ana_ref_ibs(
     if 'Group' in df_merged.columns:
         print(f"Groups found: {df_merged['Group'].unique()}")
 
+    ploidy_df = None
+    ploidy_hue_kw: dict = {}
+    if ploidy_group_plots and 'Group' in df_merged.columns:
+        ploidy_df = attach_ploidy(df_merged)
+        ploidy_order, ploidy_palette = ploidy_hue_config(ploidy_df['Ploidy'])
+        ploidy_hue_kw = {'hue_order': ploidy_order, 'palette': ploidy_palette}
+
     # Set Seaborn Style
     sns.set_theme(style="ticks")
 
@@ -105,41 +159,103 @@ def ana_ref_ibs(
     )
 
     plot_stacked_distribution(
-        df=df_merged, 
-        col='IBS_Ref', 
+        df=df_merged,
+        col='IBS_Ref',
         group_col='Group',
-        title="Distribution of IBS with Reference (Log Scale)", 
-        filename=f"{output_prefix}.dist_log.png", 
-        mean_val=mean_ibs, 
+        title="Distribution of IBS with Reference (Log Scale)",
+        filename=f"{output_prefix}.dist_log.png",
+        mean_val=mean_ibs,
         median_val=median_ibs,
         x_label="IBS with Reference Genome",
         log_scale=True
     )
 
+    if ploidy_df is not None:
+        plot_stacked_distribution(
+            df=ploidy_df,
+            col='IBS_Ref',
+            group_col='Ploidy',
+            title="Distribution of IBS with Reference (ploidy)",
+            filename=f"{output_prefix}.dist.ploidy.png",
+            mean_val=mean_ibs,
+            median_val=median_ibs,
+            x_label="IBS with Reference Genome",
+            **ploidy_hue_kw,
+        )
+
+        plot_stacked_distribution(
+            df=ploidy_df,
+            col='IBS_Ref',
+            group_col='Ploidy',
+            title="Distribution of IBS with Reference (Log Scale, ploidy)",
+            filename=f"{output_prefix}.dist_log.ploidy.png",
+            mean_val=mean_ibs,
+            median_val=median_ibs,
+            x_label="IBS with Reference Genome",
+            log_scale=True,
+            **ploidy_hue_kw,
+        )
+
     # ==========================================
     # Plot 2: Regression
     # ==========================================
     print("Generating Regression Plot (IBS_Ref vs Missing)...")
-    
+
     plot_joint_regression(
-        df=df_merged, 
-        x_col='IBS_Ref', 
-        y_col='F_MISS', 
+        df=df_merged,
+        x_col='IBS_Ref',
+        y_col='F_MISS',
         group_col='Group',
-        x_label='IBS with Reference Genome', 
-        y_label='Missing Rate', 
+        x_label='IBS with Reference Genome',
+        y_label='Missing Rate',
         filename=f"{output_prefix}.reg_vs_miss.png"
     )
+
+    if ploidy_df is not None:
+        plot_joint_regression(
+            df=ploidy_df,
+            x_col='IBS_Ref',
+            y_col='F_MISS',
+            group_col='Ploidy',
+            x_label='IBS with Reference Genome',
+            y_label='Missing Rate',
+            filename=f"{output_prefix}.reg_vs_miss.ploidy.png",
+            legend_title='Ploidy & Regression',
+            alpha=PLOIDY_PLOT_ALPHA,
+            **ploidy_hue_kw,
+        )
+
+    if lineage_file and ploidy_df is not None:
+        lineage_df = attach_lineage_group(ploidy_df, lineage_file)
+        if lineage_df is not None:
+            order, palette = _lineage_hue_config(lineage_df)
+            counts = lineage_df["LineageGroup"].value_counts()
+            plot_joint_regression(
+                df=lineage_df,
+                x_col='IBS_Ref',
+                y_col='F_MISS',
+                group_col='LineageGroup',
+                x_label='IBS with Reference Genome',
+                y_label='Missing Rate',
+                filename=f"{output_prefix}.reg_vs_miss.lineage.png",
+                title='Missing Rate vs IBS with Reference Genome (DD by lineage)',
+                legend_title='Group & Regression',
+                hue_order=order,
+                hue_labels={g: f"{g} (n={int(counts[g])})" for g in order},
+                palette=palette,
+                alpha=PLOIDY_PLOT_ALPHA,
+            )
 
     print("Analysis Complete.")
 
 
 def ref_ibs_vs_mapping(
-    mapping_file, 
-    scount_file, 
-    group_file, 
+    mapping_file,
+    scount_file,
+    group_file,
     output_prefix,
-    tsv_file=None
+    tsv_file=None,
+    ploidy_group_plots=False,
 ):
     print("Processing Ref IBS vs Mapping Rate Analysis...")
     
@@ -149,7 +265,13 @@ def ref_ibs_vs_mapping(
     else:
         # 1. Read Mapping Rate Data
         df_map = load_df_from_idxstats(mapping_file)
-        
+        if df_map is None:
+            print(f"Error reading mapping file: {mapping_file}")
+            return
+        # The idxstats summary carries the sample id as TaxaID; the IBS tables
+        # use Sample, so align the key before merging (same as mr.miss_map).
+        df_map = df_map.rename(columns={'TaxaID': 'Sample'})
+
         # 2. Read .scount Data & Calculate IBS
         df_ibs = load_and_calculate_ibs(scount_file)
         if df_ibs is None: return
@@ -182,15 +304,33 @@ def ref_ibs_vs_mapping(
     # 5. Plot
     output_filename = f"{output_prefix}.reg_vs_map.png"
     plot_joint_regression(
-        df=df_merged, 
-        x_col='IBS_Ref', 
-        y_col='Mapping_Rate_Pct', 
+        df=df_merged,
+        x_col='IBS_Ref',
+        y_col='Mapping_Rate_Pct',
         group_col='Group',
-        x_label='IBS with Reference Genome', 
-        y_label='Mapping Rate (%)', 
+        x_label='IBS with Reference Genome',
+        y_label='Mapping Rate (%)',
         filename=output_filename,
         title='Correlation: Reference IBS vs Mapping Rate'
     )
+
+    if ploidy_group_plots and 'Group' in df_merged.columns:
+        ploidy_df = attach_ploidy(df_merged)
+        ploidy_order, ploidy_palette = ploidy_hue_config(ploidy_df['Ploidy'])
+        plot_joint_regression(
+            df=ploidy_df,
+            x_col='IBS_Ref',
+            y_col='Mapping_Rate_Pct',
+            group_col='Ploidy',
+            x_label='IBS with Reference Genome',
+            y_label='Mapping Rate (%)',
+            filename=f"{output_prefix}.reg_vs_map.ploidy.png",
+            title='Correlation: Reference IBS vs Mapping Rate (ploidy)',
+            legend_title='Ploidy & Regression',
+            hue_order=ploidy_order,
+            palette=ploidy_palette,
+            alpha=PLOIDY_PLOT_ALPHA,
+        )
 
 
 def safe_ref_ibs_stats(
@@ -199,6 +339,8 @@ def safe_ref_ibs_stats(
     missing_file,
     group_file,
     output_prefix,
+    ploidy_group_plots=False,
+    lineage_file=None,
 ):
     """
     Robust wrapper for pipeline usage.
@@ -207,8 +349,15 @@ def safe_ref_ibs_stats(
       - {output_prefix}.dist.png
     """
     try:
-        ana_ref_ibs(scount_file, missing_file, group_file, output_prefix)
-        ref_ibs_vs_mapping(mapping_file, scount_file, group_file, output_prefix)
+        ana_ref_ibs(
+            scount_file, missing_file, group_file, output_prefix,
+            ploidy_group_plots=ploidy_group_plots,
+            lineage_file=lineage_file,
+        )
+        ref_ibs_vs_mapping(
+            mapping_file, scount_file, group_file, output_prefix,
+            ploidy_group_plots=ploidy_group_plots,
+        )
     except Exception as e:
         print(f"[Warning] safe_ref_ibs_stats fallback: {e}")
 

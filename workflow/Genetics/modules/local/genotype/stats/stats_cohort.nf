@@ -3,10 +3,6 @@ nextflow.enable.dsl=2
 process sample_manifest_build {
     tag "sample manifest ${params.mod}"
     publishDir "${params.output_dir}/${params.job}/process/${params.mod}", mode: 'copy', pattern: "*.keep"
-    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/info", mode: 'copy', pattern: "*.{manifest.tsv,qc.tsv,ref_v1.tsv}"
-    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/thresholds", mode: 'copy', pattern: "*.th.tsv"
-    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/plots", mode: 'copy', pattern: "*.png"
-    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/logs", mode: 'copy', pattern: "*.log"
     conda "${params.user_dir}/miniconda3/envs/stats"
     label 'cpus_1'
 

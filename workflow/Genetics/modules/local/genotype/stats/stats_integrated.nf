@@ -7,8 +7,8 @@ process plot_plink2_population_structure {
     label 'cpus_2'
     cpus 8
     conda "${params.user_dir}/miniconda3/envs/stats"
-    publishDir "${params.output_dir}/${params.job}/integrated/${params.wheat_plink_source_mod ?: params.mod}/${publish_mod}/info", mode: 'copy', pattern: "*.tsv"
-    publishDir "${params.output_dir}/${params.job}/integrated/${params.wheat_plink_source_mod ?: params.mod}/${publish_mod}/plots", mode: 'copy', pattern: "*.png"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.wheat_plink_source_mod ?: params.mod}/${publish_mod}/info", mode: 'copy', pattern: "*.tsv"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.wheat_plink_source_mod ?: params.mod}/${publish_mod}/plots", mode: 'copy', pattern: "*.png"
 
     input:
     tuple val(id), val(chr), path(eigenvec), path(eigenval)
@@ -39,7 +39,7 @@ process plot_plink2_population_structure {
 process report_plink2_tagsnp {
     tag "report tagsnp: ${id}"
     conda "${params.user_dir}/miniconda3/envs/stats"
-    publishDir "${params.output_dir}/${params.job}/integrated/${params.wheat_plink_source_mod ?: params.mod}/${publish_mod}/info", mode: 'copy', pattern: "*.tsv"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.wheat_plink_source_mod ?: params.mod}/${publish_mod}/info", mode: 'copy', pattern: "*.tsv"
 
     input:
     tuple val(id), val(chr), path(prune_in)
@@ -60,8 +60,8 @@ process report_plink2_tagsnp {
 process plot_plink2_snp_qc {
     tag "plot snp qc"
     conda "${params.user_dir}/miniconda3/envs/stats"
-    publishDir "${params.output_dir}/${params.job}/integrated/${params.mod}/info", mode: 'copy', pattern: "*.tsv"
-    publishDir "${params.output_dir}/${params.job}/integrated/${params.mod}/plots", mode: 'copy', pattern: "*.png"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/info", mode: 'copy', pattern: "*.tsv"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/plots", mode: 'copy', pattern: "*.png"
 
     input:
     path afreq
@@ -86,7 +86,7 @@ process plot_plink2_snp_qc {
 process plot_cnv_calls {
     tag "plot cnv"
     conda "${params.user_dir}/miniconda3/envs/stats"
-    publishDir "${params.output_dir}/${params.job}/integrated/${params.mod}/plots", mode: 'copy', pattern: "*.png"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/plots", mode: 'copy', pattern: "*.png"
 
     input:
     path cnv_tsv
@@ -106,7 +106,7 @@ process plot_cnv_calls {
 process plot_genetic_map {
     tag "plot genetic map"
     conda "${params.user_dir}/miniconda3/envs/stats"
-    publishDir "${params.output_dir}/${params.job}/integrated/${params.mod}/plots", mode: 'copy', pattern: "*.png"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/plots", mode: 'copy', pattern: "*.png"
 
     input:
     path map_tsv
@@ -126,7 +126,7 @@ process plot_genetic_map {
 process report_hapmap_table {
     tag "report hapmap"
     conda "${params.user_dir}/miniconda3/envs/stats"
-    publishDir "${params.output_dir}/${params.job}/integrated/${params.mod}/info", mode: 'copy', pattern: "*.tsv"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/info", mode: 'copy', pattern: "*.tsv"
 
     input:
     path hapmap_tsv

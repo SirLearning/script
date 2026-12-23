@@ -1,0 +1,6 @@
+ploidy	test_set	n_pairs	n_measured	n_merged	n_v1_merged	n_fail_bar	n_fail_longest	n_fail_pct	rule_bar	rule_longest_mb	rule_bad_pct
+AA	test_common_inter	2	2	0	0	2	0	1	0.996	8.0	0.5
+AABB	test_common_only	37	37	20	7	17	6	16	0.996	8.0	4.2
+AABBDD	test_common_only	843	843	320	354	494	466	447	0.996	8.0	4.2
+DD	test_common_inter	5	5	3	3	2	0	2	0.996	8.0	0.5
+		4778	0	4772	4772	0	0	0			

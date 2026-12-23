@@ -2,6 +2,11 @@ from __future__ import annotations
 
 from .sample_utils import load_df_from_plink2, load_matrix_file, load_ids_file
 from genetics.germplasm.sample import anno_group
+from genetics.germplasm.sample.ploidy import (
+    PLOIDY_PLOT_ALPHA,
+    attach_ploidy,
+    ploidy_hue_config,
+)
 from genetics.genomics.sample.pca_structure import _fit_tsne_2d
 import numpy as np
 import pandas as pd
@@ -83,12 +88,15 @@ def plot_ibs_matrix_mds(
     umap_random_state: int = 42,
     plot_tsne: bool = True,
     plot_umap: bool = True,
+    ploidy_group_plots: bool = False,
 ) -> None:
     """
     Classical MDS (PCoA / R ``cmdscale``) from a PLINK1 square IBS similarity matrix (.mibs).
 
     Distance is ``1 − IBS``. Outputs use ``MDS1``, ``MDS2``, … — distinct from PLINK genotype PCA.
     Optional t-SNE on leading MDS axes and UMAP on the IBS distance matrix.
+    ``ploidy_group_plots`` also writes ``*.ploidy.png`` versions coloured by genome formula
+    (AA / SS / DD / AABB / AABBDD) instead of the sample ``Group``.
     """
 
     print(f"Processing IBS matrix MDS: {matrix_file}")
@@ -130,6 +138,18 @@ def plot_ibs_matrix_mds(
     )
     save_df_to_tsv(df_var, f"{output_prefix}.ibs_mds.variance.tsv")
 
+    ploidy_df = None
+    ploidy_hue_kw: dict = {}
+    if ploidy_group_plots and group_col:
+        ploidy_df = attach_ploidy(df_mds)
+        ploidy_order, ploidy_palette = ploidy_hue_config(ploidy_df["Ploidy"])
+        ploidy_hue_kw = {
+            "group_col": "Ploidy",
+            "hue_palette": ploidy_palette,
+            "hue_order": ploidy_order,
+            "alpha": PLOIDY_PLOT_ALPHA,
+        }
+
     if {"MDS1", "MDS2"}.issubset(df_mds.columns):
         plot_scatter_with_thresholds(
             data=df_mds,
@@ -141,6 +161,17 @@ def plot_ibs_matrix_mds(
             ylabel="MDS2",
             group_col=group_col,
         )
+        if ploidy_df is not None:
+            plot_scatter_with_thresholds(
+                data=ploidy_df,
+                x_col="MDS1",
+                y_col="MDS2",
+                title="Population Structure MDS (PLINK1 IBS, ploidy)",
+                filename=f"{output_prefix}.ibs_mds.ploidy.png",
+                xlabel="MDS1",
+                ylabel="MDS2",
+                **ploidy_hue_kw,
+            )
     if len(explained) >= 2 and {"MDS3", "MDS4"}.issubset(df_mds.columns):
         plot_scatter_with_thresholds(
             data=df_mds,
@@ -152,6 +183,17 @@ def plot_ibs_matrix_mds(
             ylabel="MDS4",
             group_col=group_col,
         )
+        if ploidy_df is not None:
+            plot_scatter_with_thresholds(
+                data=ploidy_df,
+                x_col="MDS3",
+                y_col="MDS4",
+                title="Population Structure MDS (PLINK1 IBS, MDS3 vs MDS4, ploidy)",
+                filename=f"{output_prefix}.ibs_mds.mds34.ploidy.png",
+                xlabel="MDS3",
+                ylabel="MDS4",
+                **ploidy_hue_kw,
+            )
     plot_bar_chart(
         names=df_var["MDS"].tolist(),
         values=df_var["ExplainedVarianceRatio"].tolist(),
@@ -186,6 +228,17 @@ def plot_ibs_matrix_mds(
                 ylabel="t-SNE 2",
                 group_col=group_col,
             )
+            if ploidy_df is not None:
+                plot_scatter_with_thresholds(
+                    data=attach_ploidy(df_tsne),
+                    x_col="TSNE1",
+                    y_col="TSNE2",
+                    title="t-SNE on IBS MDS coordinates (sklearn, ploidy)",
+                    filename=f"{output_prefix}.ibs_mds_tsne.ploidy.png",
+                    xlabel="t-SNE 1",
+                    ylabel="t-SNE 2",
+                    **ploidy_hue_kw,
+                )
         else:
             print("[Warning] Non-finite MDS values; skipping t-SNE.")
 
@@ -215,6 +268,17 @@ def plot_ibs_matrix_mds(
                     ylabel="UMAP 2",
                     group_col=group_col,
                 )
+                if ploidy_df is not None:
+                    plot_scatter_with_thresholds(
+                        data=attach_ploidy(df_umap),
+                        x_col="UMAP1",
+                        y_col="UMAP2",
+                        title="UMAP on IBS distance (1 − IBS, ploidy)",
+                        filename=f"{output_prefix}.ibs_mds_umap.ploidy.png",
+                        xlabel="UMAP 1",
+                        ylabel="UMAP 2",
+                        **ploidy_hue_kw,
+                    )
         else:
             print("[Warning] Non-finite IBS distances; skipping UMAP.")
 

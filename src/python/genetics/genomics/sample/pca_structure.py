@@ -9,6 +9,11 @@ import pandas as pd
 from sklearn.manifold import TSNE
 
 from genetics.germplasm.sample.anno import anno_group
+from genetics.germplasm.sample.ploidy import (
+    PLOIDY_PLOT_ALPHA,
+    attach_ploidy,
+    ploidy_hue_config,
+)
 from genetics.genomics.plink.results_io import load_plink2_eigenval, load_plink2_eigenvec
 from infra.utils.graph import plot_bar_chart, plot_scatter_with_thresholds
 from infra.utils.io import save_df_to_tsv
@@ -95,6 +100,7 @@ def plot_population_structure(
     tsne_max_samples: int = 3000,
     pca_title: str = "Population Structure PCA (PLINK2)",
     highlight_samples: list[str] | None = None,
+    ploidy_group_plots: bool = False,
 ) -> None:
     """
     Load PLINK eigenvec/eigenval, attach optional sample ``Group`` labels,
@@ -110,6 +116,9 @@ def plot_population_structure(
         Title for the PC1 vs PC2 scatter plot.
     highlight_samples
         Optional sample IDs to mark on the PCA scatter (uses ``Sample`` / ``IID`` column).
+    ploidy_group_plots
+        Also write a ``*.pca.ploidy.png`` scatter coloured by genome formula
+        (AA / SS / DD / AABB / AABBDD) instead of the sample ``Group``.
     """
     pcs = load_plink2_eigenvec(eigenvec_path)
     eigen = load_plink2_eigenval(eigenval_path)
@@ -118,6 +127,7 @@ def plot_population_structure(
 
     save_df_to_tsv(pcs, f"{output_prefix}.pca.tsv")
     save_df_to_tsv(eigen, f"{output_prefix}.eigen.tsv")
+    id_col = "Sample" if "Sample" in pcs.columns else ("IID" if "IID" in pcs.columns else None)
     if {"PC1", "PC2"}.issubset(pcs.columns):
         plot_scatter_with_thresholds(
             data=pcs,
@@ -129,8 +139,26 @@ def plot_population_structure(
             ylabel="PC2",
             group_col=group_col,
             highlight_ids=highlight_samples,
-            id_col="Sample" if "Sample" in pcs.columns else ("IID" if "IID" in pcs.columns else None),
+            id_col=id_col,
         )
+        if ploidy_group_plots and group_col:
+            ploidy_df = attach_ploidy(pcs)
+            hue_order, palette = ploidy_hue_config(ploidy_df["Ploidy"])
+            plot_scatter_with_thresholds(
+                data=ploidy_df,
+                x_col="PC1",
+                y_col="PC2",
+                title=f"{pca_title} (ploidy)",
+                filename=f"{output_prefix}.pca.ploidy.png",
+                xlabel="PC1",
+                ylabel="PC2",
+                group_col="Ploidy",
+                hue_palette=palette,
+                hue_order=hue_order,
+                alpha=PLOIDY_PLOT_ALPHA,
+                highlight_ids=highlight_samples,
+                id_col=id_col,
+            )
     plot_bar_chart(
         names=eigen["PC"].tolist(),
         values=eigen["ExplainedVarianceRatio"].tolist(),

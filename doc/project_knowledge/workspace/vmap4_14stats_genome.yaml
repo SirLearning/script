@@ -96,6 +96,9 @@ runs:
     mod: test_common_inter_2mb_wap_china_refchr
     job: test_plink
     publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_common_inter_2mb_wap_china_refchr/
+    note: >
+      First batch produced ARG nodes_0 for 26/64 windows; 38 failed. The 08run
+      retry recovered 9/38, leaving 35/64 windows with ARG and 29 still failed.
     status: completed
 
   - folder: 08run_singer_retry_failed_random_seed
@@ -108,6 +111,9 @@ runs:
     params:
       singer_from_beagle: true
     publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_common_inter_2mb_wap_china_refchr/
+    note: >
+      Retried 38 failed windows; 9/38 recovered. The published set has 35/64
+      windows with ARG nodes_0; 29 still failed after three random seeds.
     status: completed
 
   - folder: 09run_singer_arg_preview
@@ -118,6 +124,7 @@ runs:
     mod: test_common_inter_2mb_wap_china_refchr
     job: test_plink
     publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_inter_2mb_wap_china_refchr/
+    note: "Preview covers all 64 windows: 35 with ARG, 29 failed."
     status: completed
 
   - folder: 10run_singer_arg_relatedness
@@ -845,8 +852,9 @@ runs:
     job: test_plink
     params:
       popdep_density_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/_popdep_n500_gam_credible_ntaxa500
-    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/_popdep_n500_cv_reliable/
-    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/_popdep_n500_cv_reliable/
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_popdep/
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v1_popdep/
+    note: "Moved 2026-12-02. Grids, keep beds, and this stats tree now live under v1_popdep. A rebuild uses --mod v1_popdep."
     status: completed
 
   - folder: 66run_ld_decay_r2_0p5_1kb_test_wap_common_refchr
@@ -872,7 +880,7 @@ runs:
     mod: test_thin
     job: test_plink
     params:
-      popdep_cv_reliable_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/_popdep_n500_cv_reliable
+      popdep_cv_reliable_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_popdep
       filter_cascade_het_mod: test_common_only
       filter_cascade_wap_mod: test_wap
     publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_thin/
@@ -887,7 +895,7 @@ runs:
     job: test_plink
     params:
       vep_atlas_exon_mod: test_wap_exon
-      popdep_cv_reliable_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/_popdep_n500_cv_reliable
+      popdep_cv_reliable_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_popdep
     publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_wap_refchr/
     status: completed
 
@@ -903,7 +911,7 @@ runs:
       wap_mac1_stage: arm then refchr then exon
       vep_atlas_exon_mod: test_wap_mac1_exon
       filter_cascade_min_mac: 1
-      popdep_cv_reliable_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/_popdep_n500_cv_reliable
+      popdep_cv_reliable_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_popdep
     publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_wap_mac1/
     publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_wap_mac1_refchr/
     status: completed

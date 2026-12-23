@@ -43,10 +43,19 @@ folders:
     subpaths:
       - path: n500_mapq30/
         role: N500 GAM panel mosdepth -Q 30 summaries (500 files; 05run completed 2026-08-19)
+      - path: 10new_D/
+        role: >
+          mosdepth summary/global.dist for the 37 re-aligned D_0565-D_0601 BAMs
+          (37 x 2 files, D_ ids; renamed from CK labels on 2026-11-12)
+      - path: 11CAMP/
+        role: >
+          mosdepth summary/global.dist for the external CAMP BAM
+          6-371.sorted.bam (/data1/dazheng_tusr1/CAMP/Z25_bam/B25C6);
+          registered 2026-11-16 as the low-depth comparator for P0255.
 
   - id: "05taxaBamMap"
     role: Canonical taxa→BAM maps
-    files: ["A.taxaBamMap.txt", "B.taxaBamMap.txt", "D.taxaBamMap.txt", "ABD.taxaBamMap.txt", "WAP.taxaBamMap.txt", "ALL.taxaBamMap.txt", "all.*.taxaBamMap.txt", "final.*.taxaBamMap.txt", "popdep/tb.N500_popdep_final.taxaBamMap.txt", "popdep/tb.N500_gam_credible_deep.taxaBamMap.txt", "popdep/tb.N500_gam_credible_deep_mapq30.taxaBamMap.txt"]
+    files: ["A.taxaBamMap.txt", "B.taxaBamMap.txt", "D.taxaBamMap.txt", "ABD.taxaBamMap.txt", "WAP.taxaBamMap.txt", "ALL.taxaBamMap.txt", "all.*.taxaBamMap.txt", "final.*.taxaBamMap.txt", "final.*.taxaMergeMap.txt", "scan3src.*.taxaBamMap.txt", "scan3src.*.taxaMergeMap.txt", "bak20261123/", "newD.*.taxaBamMap.txt", "popdep/tb.N500_popdep_final.taxaBamMap.txt", "popdep/tb.N500_gam_credible_deep.taxaBamMap.txt", "popdep/tb.N500_gam_credible_deep_mapq30.taxaBamMap.txt"]
     knowledge: domain/taxa_bam_map.yaml
   - id: "06maf"
     role: 29-way Triticeae MAF alignments and Wheat-Aegilops syntenic base matrices
@@ -61,17 +70,45 @@ folders:
         role: MAF subset to Wheat-Aegilops-complex prefixes
       - path: syntenic_sites_k2/
         role: Per-chromosome k≥2 syntenic base matrix (0-based ref_pos); ancestral-allele source for LoF polarization
-  - id: popdep_bench
-    role: Truncated BAM panels for PopDep benchmarks
-    subpaths:
-      - chr10000000/
-      - chr10000000_N200/
-      - path: head2head_20260619_175321/
-        role: PopDep vs PopDepFull vs PopDepCrossChr monitor TSVs (1M chr × 96 taxa, Jun 2026)
-        files:
-          - monitor_popdep_rel.tsv
-          - monitor_popdepfull_rel.tsv
-          - monitor_popdepcrosschr_rel.tsv
+  - id: "07germplasm"
+    role: >
+      Merged germplasm annotation export, keyed by merged_taxon against
+      final.ALL.taxaMergeMap.txt. Sample-level passport, taxonomy, study and the
+      two curation attributes every popstruct/PCA/composite join reads.
+    path: /data/home/tusr1/01projects/vmap4/00data/07germplasm
+    files:
+      - path: anno_merged_layer2_germplasm.json
+        role: >
+          All 6,211 merged taxa. Top level carries ploidy_group, population and the
+          studies list; germplasm.attribute_values carries evolution_classified and
+          ploidy_classified (operator-verified), germplasm.biological_status.name
+          the raw MCPD status, germplasm.taxonomy the current classification.
+      - path: anno_final_layer2_germplasm_{AA,AABB,AABBDD,DD,other}.json
+        role: Per-ploidy-group slices of the same export
+      - path: anno_final_layer2_germplasm.index.json
+        role: Counts, per-group class tallies and missing_germplasm per slice
+    caveats:
+      - >
+        biological_status.name mixes two conventions for "no status": 1,776 records
+        leave it null, while 1,118 write the literal string "unsure"; 15 records
+        carry "Other" for statuses outside the four-class scheme (Spelt, Indian
+        dwarf wheat, domesticated emmer).
+      - >
+        ploidy_classified is "other" for 10 Ae. speltoides (S_0001-S_0010) and the 6
+        per-chromosome wj_1A-wj_6A BAMs, which have no germplasm record.
+      - Regenerated 2026-12-11 with corrected taxonomy (151 of 5,709 tree samples changed label).
+  - id: "08cloned_gene"
+    role: Canonical wheat cloned-gene evidence and anchored gene-model intervals
+    path: /data/home/tusr1/01projects/vmap4/00data/08cloned_gene
+    readme: README.md
+    assembly: Chinese Spring IWGSC RefSeq v1.0
+    annotation: IWGSC RefSeq Annotation v1.1
+    coordinate_system: 1-based inclusive
+    files:
+      - path: wheat_gene_loci.tsv
+        role: S1 and S2 evidence rows expanded by locus, including unplaced records
+      - path: cs10_v11_anchored_gene_intervals.tsv
+        role: One anchored gene model per gene on chr1A..chr7D across S1 and S2; location_status marks tentative matches
   - id: "09einkorn_ref"
     role: Einkorn reference genomes for aneuploidy analysis
     path: /data/home/tusr1/01projects/vmap4/00data/09einkorn_ref
@@ -226,10 +263,15 @@ folders:
         role: MSF and MRF bigWig classification tracks (not the multi-GB MNase score bw)
         source: https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE153289
   - id: software
-    role: Third-party binaries not in conda run/stats/anno (Beagle jar, SINGER)
-    path: /data/home/tusr1/01projects/vmap4/00data/software
+    role: Third-party binaries staged under the user home (SINGER; optional Beagle jar)
+    path: /data/home/tusr1/software
+    note: >
+      Moved from 00data/software on 2026-12-02. Compatibility symlink remains at
+      {home_dir}/00data/software -> /data/home/tusr1/software. Beagle 5.4 is also
+      installable via bioconda in environment_popstruct.yml (beagle=5.4_22Jul22.46e).
+      SINGER has no conda package.
     files:
       - path: beagle/beagle.22Jul22.46e.jar
-        role: Beagle 5.4 (Browning) for missing-genotype imputation
+        role: Beagle 5.4 (Browning) jar fallback for missing-genotype imputation
       - path: singer-0.1.9-linux/
         role: SINGER 0.1.9-beta Linux (singer_master, singer binary, convert_to_tskit)

@@ -1,0 +1,2816 @@
+kind: workspace_module
+id: vmap4_18stats_genome
+title: Stats runs (successor of 16stats.genome) and HNU re-alignment
+version: "1.0"
+path: /data/home/tusr1/01projects/vmap4/18stats.genome
+purpose: >
+  Successor module after 16stats.genome reached NN=99. Also holds the HNU
+  35-sample re-alignment attempts that were started here before the stats
+  overflow. Numbered runs 01–99. Full: new stats launches use 20stats.genome.
+default_job: test_plink
+publish_base: /data1/dazheng_tusr1/vmap4.VCF.v1/
+
+runs:
+  - folder: 01run_hnu35_realign
+    summary: HNU 35-sample re-alignment from USB fastq (bwa-mem2).
+    status: partial
+
+  - folder: 02run_hnu35_realign_local
+    summary: >
+      Same HNU re-alignment after staging fastq on local disk; alignment
+      overlaps the copy. Completed 2026-11-07; all 35 BAMs were transferred to
+      /data/public_data/wheat/01_Vmap/01_bam/new_D.
+    status: completed_2026-11-07
+
+  - folder: 03run_ck_remap_pheno_consistency
+    summary: >
+      Compare the 19 CK-remap accessions with the other WAP accessions on
+      days to heading, plant height, and thousand-grain weight.
+    nf_cmd_ref: "doc/progress/2026-11-05.md — NF replay: CK-remap phenotype consistency"
+    entry_nf: workflow/Genetics/subworkflows/tmp/ck_remap_pheno_consistency.nf
+    mod: ck_remap_consistency
+    job: phenotype_qc
+    params:
+      remap_tsv: /data/home/tusr1/git/DBone/src/main/resources/curation_dict/curation_germplasm_combine_sample_ck_remap.tsv
+      heading_pheno: /data/home/tusr1/01projects/vmap4/00data/13phenotype/wap_days_to_heading.pheno.tsv
+      height_pheno: /data/home/tusr1/01projects/vmap4/00data/13phenotype/wap_plant_height.pheno.tsv
+      tgw_pheno: /data/home/tusr1/01projects/vmap4/00data/13phenotype/wap_thousand_grain_weight.pheno.tsv
+      n_perm: 2000
+      seed: 1
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/phenotype_qc/stats/ck_remap_consistency/
+    status: completed
+
+  - folder: 04run_wap_f3_refchr
+    summary: >
+      test_wap_f3_refchr from main_raw. Same MAC>=5, PopDep keep80, excess-het
+      P>1e-6 and WAP MAC>=1 as test_wap_f3_common_refchr, without MAF>=0.01.
+      --thin 0.003564 targets about 5 million panel-pass sites, then linear
+      chromosome recode.
+    nf_cmd_ref: "doc/progress/2026-11-06.md — NF replay: wap f3 refchr 5 million"
+    screen: wapf3ref
+    entry_nf: workflow/Genetics/subworkflows/tmp/wap_f3_refchr_extract.nf
+    mod: test_wap_f3_refchr
+    job: test_plink
+    params:
+      refchr_thin_rate: 0.003564
+      refchr_target_n: 5000000
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_wap_f3_refchr/
+    status: completed_2026-11-06
+
+  - folder: 05run_ref_ibs_lineage_d
+    summary: >
+      Re-plot the D-subgenome reference-IBS scatter with the 600 DD samples
+      coloured by coarse dd_lineage (L1 / L1/L2 / L2 / L3 / new_download) while
+      AABBDD keeps its genome-formula colour. Reads the published
+      sample/D.info.{scount,smiss}; no genotypes or IBS distances recomputed.
+      Adds D.sample.ref_ibs.reg_vs_miss.lineage.png beside the ploidy set.
+    nf_cmd_ref: "doc/progress/2026-11-09.md — NF replay: D ref IBS coloured by DD lineage"
+    entry_nf: workflow/Genetics/subworkflows/tmp/ref_ibs_lineage_d.nf
+    mod: test_common_inter
+    job: test_plink
+    params:
+      sample_lineage_file: /data/home/tusr1/git/DBone/src/main/resources/curation_dict/curation_d_token_taxonomy.tsv
+      ref_ibs_run_tag: "20261109-mapfix"
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_inter/plots/
+    note: >
+      Also backfills the missing *.reg_vs_map{,.ploidy}.png for A/B/D/Others
+      after fixing the TaxaID->Sample key in ref_ibs.ref_ibs_vs_mapping.
+    status: completed_2026-11-09
+
+  - folder: 06run_f3_refchr_plink1
+    summary: >
+      Republish the PLINK 1 bed/bim/fam of test_wap_f3_refchr from its
+      published pfiles. recode_refchr had written them only in the recompute
+      work dir, so plink1 consumers (circos LD blocks, PLINK 1.9 --r2 dprime)
+      could not read the set.
+    nf_cmd_ref: "doc/progress/2026-11-12.md — NF replay: republish f3 refchr plink1"
+    screen: f3refplink1
+    entry_nf: workflow/Genetics/subworkflows/tmp/republish_plink1_from_pfile.nf
+    mod: test_wap_f3_refchr
+    job: test_plink
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_wap_f3_refchr/
+    artefacts:
+      - A_test.plink.bed
+      - B_test.plink.bed
+      - D_test.plink.bed
+      - Others_test.plink.bed
+    status: completed_2026-11-12
+
+  - folder: 07run_new_D_bam_md5
+    summary: >
+      Per-sample MD5 for the 37 re-aligned new_D BAMs, written next to each BAM
+      as D_0565.rmdup.bam.md5 ("<md5>  D_0565.rmdup.bam"), the same convention
+      as the other bam1 population dirs. Four md5sum workers over ~1.7 TB.    screen: newd_md5
+    script: run_md5_new_D.sh
+    bam_dir: /data/public_data/wheat/01_Vmap/01_bam/new_D
+    logs: logs/done.log
+    artefacts:
+      - /data/public_data/wheat/01_Vmap/01_bam/new_D/D_0565.rmdup.bam.md5
+    outcome: 37/37 md5 files (~1.7 TB), no .md5.check copies
+    status: completed_2026-11-12
+
+  - folder: 08run_combine_low_ibs_segments
+    summary: >
+      Per-window hom-SNP IBS for the pairs that failed the 0.999 merge cutoff,
+      with a per-window population background and a germplasm-recurrence filter,
+      to test whether low-IBS positions form a private contiguous segment
+      (hybrid / introgression / recombination signature) or a shared hypervariable
+      locus. Scores 60 merged pairs as a negative control.
+    entry_nf: workflow/Genetics/subworkflows/tmp/combine_low_ibs_segments.nf
+    script: src/python/genetics/genomics/sample/combine_low_ibs_segments.py
+    mod: test_common_inter
+    job: test_plink
+    params:
+      window_bp: 1000000
+      low_max: 0.98
+      high_min: 0.995
+      bg_max_frac: 0.1
+      min_run_mb: 5
+      control_pairs: 60
+      min_hom: 50
+      min_mismatch: 2
+      track_bin_mb: 1
+    note: >
+      The window floor is 50 usable sites and a low window must disagree at >= 2
+      homozygous sites, so one genotyping error cannot flip the 0.98 call. Windows
+      below the floor are kept with is_tested=False and drawn as a dashed gap.
+      Windows are 1 Mb bins on linear vmap4 reference chromosomes
+      (plink_segment_to_ref_position), so a chromosome's two PLINK arms are one
+      chromosome in every table. --combine_track_pairs S1:S2 draws one figure
+      folder per pair, published as plots/pair_plots/<S1>__<S2>/ with {A,B,D}.png,
+      bins.{A,B,D}.tsv, pair.summary.tsv and pair.segments.tsv (the 1 Mb
+      ibs_track.png was dropped on 2026-11-18);
+      --combine_track_bin_mb sets the panel bin width (default 1 Mb). Without
+      --combine_track_pairs the largest private-segment pairs are drawn; add
+      --combine_track_all true to write a folder for every scored pair
+      (277 failed pairs + 60 merged controls; ~53 min, ~1.3 GB).
+      publishDir needs the glob file outputs (pair_plots/*/*.{png,tsv}): a
+      directory output with pattern "pair_plots/**" publishes nothing.
+    inputs:
+      pairs: src/resource/sample_combine/combine_pairs_not_merged_hom_ibs.tsv
+      groups: src/resource/sample_combine/combine_groups_not_merged_hom_ibs.tsv
+      decisions: src/resource/sample_combine/combine_map.pair_decisions.tsv
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_inter/
+    nf_cmd_ref: "doc/progress/2026-11-12.md — NF replay: failed combine pairs, private low-IBS segments"
+    status: completed_2026-11-12
+
+  - folder: 36run_combine_low_ibs_segments_test_common_only
+    summary: >
+      Same per-window hom-SNP IBS scan and per-pair figure bundles as
+      08run_combine_low_ibs_segments, run against test_common_only.
+    entry_nf: workflow/Genetics/subworkflows/tmp/combine_low_ibs_segments.nf
+    mod: test_common_only
+    job: test_plink
+    params:
+      track_all: true
+      track_bin_mb: 1
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_only/
+    note: Nextflow finished 2026-11-16 21:29 with 1/1 succeeded.
+    status: completed_2026-11-16
+
+  - folder: 37run_combine_merge_decision_test_common_inter
+    summary: >
+      Apply the merge-decision gates to the published test_common_inter scan
+      (no genotypes read). Writes one decision row per pair with the failing
+      gates spelled out.
+    entry_nf: workflow/Genetics/subworkflows/tmp/combine_merge_decision.nf
+    script: src/python/genetics/genomics/sample/combine_low_ibs_segments.py
+    mod: test_common_inter
+    job: test_plink
+    params:
+      genome_merge: 0.999
+      genome_review_min: 0.995
+      run_max_mb: 5
+      frac_max: 0.01
+      frac_reject: 0.10
+      private_mb_max: 20
+      private_mb_reject: 100
+      min_coverage: 2
+    artefacts:
+      - all.sample.combine_merge_decision.merge_decision.tsv
+      - all.sample.combine_merge_decision.merge_decision.summary.tsv
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_inter/info/
+    status: completed_2026-11-16
+
+  - folder: 41run_combine_low_ibs_map_unmerged_test_common_inter
+    summary: >
+      Pair plots for every non-Watkins pair with merges=False in
+      combine_map.pair_decisions.tsv, scored on test_common_inter.
+    entry_nf: workflow/Genetics/subworkflows/tmp/combine_low_ibs_segments.nf
+    script: src/python/genetics/genomics/sample/combine_low_ibs_segments.py
+    mod: test_common_inter
+    job: test_plink
+    params:
+      pair_set: map_unmerged
+      track_all: true
+      track_bin_mb: 1
+    inputs:
+      decisions: src/resource/sample_combine/combine_map.pair_decisions.tsv
+      combine_map: src/resource/sample_combine/combine_map.tsv
+    pairs: 529
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_inter/
+    artefacts:
+      - info/all.sample.combine_low_ibs_segments.*.tsv
+      - plots/pair_plots/<S1>__<S2>/
+    note: >
+      527 pair folders; the two P0255 pairs have no 1 Mb window with 10
+      informative sites (0.42x depth). Decisions on this set: 355
+      keep_separate / 172 review / 0 merge.
+    status: completed_2026-11-17
+
+  - folder: 42run_combine_low_ibs_map_unmerged_test_common_only
+    summary: >
+      Same 529 non-Watkins unmerged pairs on test_common_only, for a
+      cross-test-set consistency check of the IBS profile.
+    entry_nf: workflow/Genetics/subworkflows/tmp/combine_low_ibs_segments.nf
+    mod: test_common_only
+    job: test_plink
+    params:
+      pair_set: map_unmerged
+      track_all: true
+      track_bin_mb: 1
+    pairs: 529
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_only/
+    note: >
+      529 pair folders. This set keeps low-MAF sites (maf-only filter, no
+      all-group-rare exclusion), so its absolute hom-IBS sits below
+      test_common_inter (median genome 0.877 vs 0.985; per-window n_comp and
+      window IBS both lower). The 0.98/0.995/0.999 gates are calibrated on
+      test_common_inter and do not transfer here. Decisions: 489 keep_separate /
+      39 review / 1 merge.
+    status: completed_2026-11-17
+
+  - folder: 43run_combine_merge_decision_test_common_only
+    summary: >
+      Merge-decision gates applied to the test_common_only scan.
+    entry_nf: workflow/Genetics/subworkflows/tmp/combine_merge_decision.nf
+    mod: test_common_only
+    job: test_plink
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_only/info/
+    status: completed_2026-11-17
+
+  - folder: 46run_combine_negctrl_test_common_inter
+    summary: >
+      Nine known genotype duplicates (combine_map merges=True, Watkins excluded)
+      scored with the same window scan, as negative controls for the merge gate.
+      Ploidy mix: 6 AABBDD, 2 AABB, 1 DD; released hom_ibs 0.99901-0.99997.
+    entry_nf: workflow/Genetics/subworkflows/tmp/combine_low_ibs_segments.nf
+    mod: test_common_inter
+    job: test_plink
+    params:
+      pair_set: extra_only
+      track_all: true
+      track_pairs: "ABD_1040:P0511,ABD_0175:P1512A,ABD_0564:P1072A,ABD_0246:P1498A,ABD_0644:P1343A,ABD_1090:CS_sg_2017_60X,AB_0091:AB_0163,AB_0084:AB_0134,D_0031:D_0135"
+    status: completed_2026-11-17
+
+  - folder: 47run_combine_negctrl_test_common_only
+    summary: >
+      Same nine control pairs on test_common_only, to measure the scale offset.
+      Worst-subgenome hom-IBS drops by 0.00003-0.00686 on hexaploid pairs
+      (1 - IBS inflated 4-5x) and rises slightly for the DD pair; the current
+      0.999 gate therefore rejects 7 of 9 known duplicates on this set.
+    entry_nf: workflow/Genetics/subworkflows/tmp/combine_low_ibs_segments.nf
+    mod: test_common_only
+    job: test_plink
+    params:
+      pair_set: extra_only
+      track_all: true
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_only/plots/pair_plots/
+    note: >
+      Suggested bars on this set, from the controls: hexaploid genome_min >=
+      0.990 (lowest known duplicate 0.99150), tetraploid >= 0.996 (lowest
+      0.99637); diploid stays on test_common_inter.
+    status: completed_2026-11-17
+
+  - folder: 48run_republish_combine_scan_inter
+    summary: >
+      Republish the full 529-pair test_common_inter scan tables from its cached
+      work dir after the extra_only control run overwrote them in
+      stats/<mod>/info. A cached task does not re-run its publishDir, so
+      -resume cannot restore them.
+    entry_nf: workflow/Genetics/subworkflows/tmp/republish_combine_scan.nf
+    mod: test_common_inter
+    job: test_plink
+    status: completed_2026-11-17
+
+  - folder: 49run_republish_combine_scan_only
+    summary: Same republish for the test_common_only scan.
+    entry_nf: workflow/Genetics/subworkflows/tmp/republish_combine_scan.nf
+    mod: test_common_only
+    job: test_plink
+    status: completed_2026-11-17
+
+  - folder: 50run_combine_replot_panels_inter
+    summary: >
+      Re-render every plots/pair_plots/<S1>__<S2>/{A,B,D}.png from the published
+      bins.<sg>.tsv, to fix the legend overlapping the curves and the repeated
+      "gap" legend entries. No genotypes are read.
+    entry_nf: workflow/Genetics/subworkflows/tmp/combine_replot_panels.nf
+    mod: test_common_inter
+    job: test_plink
+    status: completed_2026-11-17
+
+  - folder: 51run_combine_replot_panels_only
+    summary: Same panel re-render for test_common_only.
+    entry_nf: workflow/Genetics/subworkflows/tmp/combine_replot_panels.nf
+    mod: test_common_only
+    job: test_plink
+    status: completed_2026-11-17
+
+  - folder: 52run_combine_negctrl_full_inter
+    summary: >
+      Full negative-control set: every merged non-Watkins pair (364) from
+      combine_map.pair_decisions.tsv, plotted into the separate
+      plots/pair_plots_negctrl/ folder.
+    entry_nf: workflow/Genetics/subworkflows/tmp/combine_low_ibs_segments.nf
+    mod: test_common_inter
+    job: test_plink
+    params:
+      pair_set: map_merged
+      pair_plot_dir: pair_plots_negctrl
+      track_all: true
+    pairs: 364
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_inter/plots/pair_plots_negctrl/
+    note: >
+      Output prefix is all.sample.combine_merged_control, not the full-scan
+      prefix, so these tables never overwrite the failed-pair scan. Nextflow
+      finished 2026-11-18 14:52 with 1/1 succeeded.
+    status: completed_2026-11-18
+
+  - folder: 53run_combine_negctrl_full_only
+    summary: Same 364 merged non-Watkins pairs on test_common_only.
+    entry_nf: workflow/Genetics/subworkflows/tmp/combine_low_ibs_segments.nf
+    mod: test_common_only
+    job: test_plink
+    params:
+      pair_set: map_merged
+      pair_plot_dir: pair_plots_negctrl
+      track_all: true
+    pairs: 364
+    note: Nextflow finished 2026-11-18 14:54 with 1/1 succeeded.
+    status: completed_2026-11-18
+
+  - folder: 58run_hex_f3_common_only_plink1
+    summary: >
+      Build the missing PLINK1 bed/bim/fam for test_hex_f3_common_only_refchr so
+      the window scan can read it (the extraction published only pfiles).
+    entry_nf: workflow/Genetics/subworkflows/tmp/republish_plink1_from_pfile.nf
+    mod: test_hex_f3_common_only_refchr
+    job: test_plink
+    status: completed_2026-11-19
+
+  - folder: 59run_hex_combine_low_ibs_mapall
+    summary: >
+      Hexaploid merge evidence: all AABBDD pairs (491 unmerged + 354 merged
+      controls) scored on test_hex_f3_common_only_refchr, with per-chromosome
+      panels for every pair.
+    entry_nf: workflow/Genetics/subworkflows/tmp/combine_low_ibs_segments.nf
+    mod: test_hex_f3_common_only_refchr
+    job: test_plink
+    params:
+      pair_set: map_all
+      ploidy_filter: AABBDD
+      track_all: true
+    pairs: 845
+    note: >
+      Ploidy comes from the test_common_only sample table via
+      --combine_samples because this mod has no stats tree yet. Prefix
+      all.sample.combine_all_pairs. Nextflow finished 2026-11-19 22:26 with 1/1
+      succeeded.
+    status: completed_2026-11-19
+
+  - folder: 45run_test_hex_f3_common_only_refchr
+    summary: >
+      Hexaploid test library: f3 panel filter + hexaploid --keep, --mac 1,
+      --maf 0.05 and thin 0.032, merged by subgenome and recoded onto linear
+      chromosomes. 1,902,206 ABD sites over 7,138 samples (A 802,241 / B
+      990,183 / D 109,782), close to the 2 M target.
+    entry_nf: workflow/Genetics/subworkflows/tmp/wap_f3_refchr_extract.nf
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_hex_f3_common_only_refchr/
+    status: completed_2026-11-17
+
+  - folder: 60run_v2_merge_audit
+    summary: >
+      Apply the ploidy-stratified v2 merge rule to every non-Watkins pair and
+      rebuild the final groups, then count the variation-library samples after
+      the <1x coverage filter. Reads the two window scans per test set plus the
+      taxaBamMap coverage column.
+    script: audit_v2_groups.py
+    mod: [test_common_inter, test_common_only]
+    job: test_plink
+    params:
+      diploid_bar: 0.999
+      tetraploid_bar: 0.996
+      hexaploid_bar: 0.990
+    artefacts:
+      - v2_pair_calls.tsv
+      - v2_groups.tsv
+      - v2_groups_by_project.tsv
+      - v2_projects_summary.tsv
+      - v2_threshold_sweep.tsv
+      - v2_answer.tsv
+    project_breakdown:
+      WAP+VMap3: {groups: 4000, multi_member: 393, samples: 4418, kept_ge1x: 3999}
+      IPK: {groups: 784, multi_member: 2, samples: 786, kept_ge1x: 753}
+      HZAU: {groups: 289, multi_member: 0, samples: 289, kept_ge1x: 286}
+      Watkins: {groups: 1044, multi_member: 1042, samples: 2795, kept_ge1x: 1043}
+    note: >
+      Cohort membership is read from the curation tables (name prefixes fail for
+      CRR*/Du*/WE*/DE*/IDE* Watkins and JZ* HZAU, and WAP names need the
+      trailing-A alias). No group spans projects. All v2 change vs the released
+      map sits in the WAP+VMap3 bucket plus 2 IPK pairs.
+    outcome: >
+      889 non-Watkins same-ploidy pairs; 448 merge under the default bars (364
+      released). 6,117 groups (1,437 multi-member + 4,680 singletons); 6,081
+      samples keep >=1x summed coverage, 36 dropped. Strict bars reproduce the
+      released map (1,360 vs 1,361 merged groups), validating the regrouping.
+    note: >
+      The AABBDD and AABB bars sit inside dense IBS bands on test_common_only, so
+      the pair and sample counts are a range until the dedicated hexaploid scan
+      and more AABB controls settle them.
+    status: completed_2026-11-19
+
+  - folder: 09run_P0255_depth_dist
+    summary: >
+      Per-segment mean depth and per-segment depth density for P0255, mirroring the
+      earlier CS_mp_2018_8X analysis. Reads the pre-computed mosdepth outputs
+      <sample>.mosdepth.{summary,global.dist}.txt from 00data/04depth/08WAP; no
+      mosdepth re-run. Outputs stay in the run folder, not the data1 publish tree.
+    script: src/python/genetics/genomics/variant/mosdepth_bam_depth_plot.py
+    input_dir: /data/home/tusr1/01projects/vmap4/00data/04depth/08WAP
+    params:
+      samples: P0255
+    artefacts:
+      - p0255_mean_depth_by_segment.png
+      - p0255_mean_depth_by_segment.tsv
+      - p0255_mean_depth_by_segment.genome_depth_density.png
+      - p0255_mean_depth_by_segment.genome_depth_density.tsv
+      - by_chromosome/ (42 per-segment depth density plots)
+      - P0255_depth_density_panels.png
+    nf_cmd_ref: "doc/progress/2026-11-12.md — NF replay: P0255 per-segment mean depth + depth density"
+    status: completed_2026-11-12
+
+  - folder: 10run_P0255_depth_dist_publish
+    summary: >
+      Plot-only publish of the P0255 depth analysis through publishDir. Runs
+      subworkflows/tmp/mosdepth_bam_depth_dist.nf, which stages the prepared
+      mosdepth summary/global.dist from 00data/04depth/08WAP and writes PNG/TSV
+      into benchmark/stats/popdep_bench.
+    entry_nf: workflow/Genetics/subworkflows/tmp/mosdepth_bam_depth_dist.nf
+    input_dir: /data/home/tusr1/01projects/vmap4/00data/04depth/08WAP
+    screen: depdist
+    params:
+      samples: P0255
+      stem: p0255_mean_depth_by_segment
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/plots/p0255_mean_depth_by_segment/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/info/
+    nf_cmd_ref: "doc/progress/2026-11-12.md — NF replay: depth-dist publish workflow"
+    status: completed_2026-11-12
+
+  - folder: 11run_cs_depth_dist_publish
+    summary: >
+      Same depth publish entry for the CS reference trio (CS_mp_2018_8X,
+      CS_sg_2014_3X, CS_sg_2017_60X) from 00data/04depth/03ABD, restoring the
+      reference set beside P0255 after the earlier ad-hoc publish tree was gone.
+    entry_nf: workflow/Genetics/subworkflows/tmp/mosdepth_bam_depth_dist.nf
+    input_dir: /data/home/tusr1/01projects/vmap4/00data/04depth/03ABD
+    screen: depdist_cs
+    params:
+      samples: CS_mp_2018_8X,CS_sg_2014_3X,CS_sg_2017_60X
+      stem: cs_mean_depth_by_segment
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/plots/cs_mean_depth_by_segment/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/info/
+    nf_cmd_ref: "doc/progress/2026-11-12.md — NF replay: depth-dist publish workflow"
+    status: completed_2026-11-12
+
+  - folder: 12run_P0255_site_depth
+    summary: >
+      Scratch runs for the samtools-based per-site depth sampler: 10- and 30-window
+      smoke tests used to pick window size and to fix the log-x bar widths. Not
+      published; superseded by 13run/14run.
+    script: src/python/genetics/genomics/variant/bam_site_depth.py
+    input_bam: /data/home/tusr1/01projects/vmap4/00data/02bam/bam1/ABD/P0255_deduped.bam
+    artefacts:
+      - smoke.site_depth.dist.png
+      - smoke.window_mean_depth.dist.png
+    status: scratch_2026-11-12
+
+  - folder: 13run_bam_site_depth_publish
+    summary: >
+      First publish of the per-site depth analysis: random windows per segment contig
+      sampled with samtools depth (integer per-site histogram plus fractional
+      window-mean depth), for P0255 and CS_mp_2018_8X.
+    entry_nf: workflow/Genetics/subworkflows/tmp/bam_site_depth_dist.nf
+    screen: sitedepth
+    params:
+      bams: "P0255=bam1/ABD/P0255_deduped.bam, CS_mp_2018_8X=bam1/ABD/CS_mp_2018_8X.bam"
+      windows_per_chr: 100
+      window_bp: 4000
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/plots/bam_site_depth/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/info/
+    nf_cmd_ref: "doc/progress/2026-11-12.md — NF replay: per-site depth from sampled BAM windows"
+    note: Superseded by 14run after the log-x bar widths were widened.
+    status: completed_2026-11-12
+
+  - folder: 14run_bam_site_depth_publish_v2
+    summary: >
+      Republish of the per-site depth figures with per-bin bar widths; same sampling
+      parameters and samples as 13run. Nextflow would not re-execute the cached tasks
+      of 13run (the Python module is not part of the task hash), and a same-run rerun
+      needed a new session, so this is a fresh run folder.
+    entry_nf: workflow/Genetics/subworkflows/tmp/bam_site_depth_dist.nf
+    screen: sitedepth3
+    params:
+      bams: "P0255=bam1/ABD/P0255_deduped.bam, CS_mp_2018_8X=bam1/ABD/CS_mp_2018_8X.bam"
+      windows_per_chr: 100
+      window_bp: 4000
+      seed: 1
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/plots/bam_site_depth/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/info/
+    nf_cmd_ref: "doc/progress/2026-11-12.md — NF replay: per-site depth from sampled BAM windows"
+    status: completed_2026-11-12
+
+  - folder: 15run_bam_site_depth_no_overlap
+    summary: >
+      Attempted republish with samtools depth -s (suppress overlapping mate bases) to
+      remove the alternating even/odd bars in the P0255 histogram. Nextflow failed the
+      process because the Groovy boolean interpolated into Python as `true`.
+    entry_nf: workflow/Genetics/subworkflows/tmp/bam_site_depth_dist.nf
+    status: failed_2026-11-14
+    note: Superseded by 16run after the `'True'`/`'False'` fix in the entry script.
+
+  - folder: 16run_bam_site_depth_no_overlap
+    summary: >
+      Republish of the per-site depth figures with samtools depth -s, which removes the
+      even/odd alternation caused by overlapping mates. Same samples and sampling
+      parameters as 14run; CS_mp_2018_8X results are unchanged because its mates do not
+      overlap.
+    entry_nf: workflow/Genetics/subworkflows/tmp/bam_site_depth_dist.nf
+    screen: sitedepth5
+    params:
+      bams: "P0255=bam1/ABD/P0255_deduped.bam, CS_mp_2018_8X=bam1/ABD/CS_mp_2018_8X.bam"
+      windows_per_chr: 100
+      window_bp: 4000
+      seed: 1
+      site_depth_exclude_overlapping_mates: true
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/plots/bam_site_depth/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/info/
+    nf_cmd_ref: "doc/progress/2026-11-14.md — NF replay: per-site depth with overlapping mates suppressed"
+    status: completed_2026-11-14
+
+  - folder: 17run_depth_tier_site_depth
+    summary: >
+      Samples P0255 together with the five ABD depth tiers (ABD_0005 2.37x,
+      ABD_0048 3.00x, ABD_0785 5.00x, ABD_0739 8.00x, ABD_0073 9.99x) and publishes
+      both per-sample histograms and a cross-sample comparison: absolute density plus
+      a relative cumulative distribution drawn against each sample's Poisson
+      expectation. Establishes that P0255 is a pile-up library (2.14% of bases
+      covered, 13x on those) rather than an evenly thin one (tiers cover 84-95%).
+    entry_nf: workflow/Genetics/subworkflows/tmp/bam_site_depth_dist.nf
+    screen: depthtier
+    params:
+      bams: "P0255, ABD_0005, ABD_0048, ABD_0785, ABD_0739, ABD_0073"
+      windows_per_chr: 100
+      window_bp: 4000
+      seed: 1
+      compare: true
+      compare_subdir: depth_shape_compare
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/plots/depth_shape_compare/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/info/
+    nf_cmd_ref: "doc/progress/2026-11-16.md — NF replay: P0255 vs the five ABD depth tiers"
+    status: completed_2026-11-16
+
+  - folder: 18run_P0255_near_depth_search
+    summary: >
+      Screen of all 8,288 mosdepth summary/global.dist pairs across the nine
+      00data/04depth cohorts for chr1-42 genome mean, uncovered fraction and
+      concentration (mean / covered-mean). No BAM is read. Identifies 261 samples at
+      0.25-0.65x (Watkins 252, Nature 7, HZNU 1, WAP 1) and shows P0255 is an outlier
+      in shape, not just depth.
+    script: screen_near_depth.py
+    artefacts:
+      - near_depth_coverage.info.tsv
+    status: completed_2026-11-16
+
+  - folder: 19run_P0255_near_depth_compare
+    summary: >
+      Per-site depth sampling of P0255 beside the four nearest Watkins samples
+      (CRR877573/CRR877120/CRR878239/CRR875822) and the nearest Nature sample
+      (SAMEA10944359), with the cross-sample comparison figures.
+    entry_nf: workflow/Genetics/subworkflows/tmp/bam_site_depth_dist.nf
+    screen: neardepth
+    params:
+      bams: "P0255, CRR877573, CRR877120, CRR878239, CRR875822, SAMEA10944359"
+      compare: true
+      compare_subdir: near_depth_compare
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/plots/near_depth_compare/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/info/
+    nf_cmd_ref: "doc/progress/2026-11-16.md — NF replay: P0255 vs near-depth samples (per-site sampling)"
+    status: completed_2026-11-16
+
+  - folder: 20run_cohort_depth_shape_scatter
+    summary: >
+      Publish the cohort-wide scatter of genome mean depth vs covered fraction with
+      a Poisson reference line, full range plus a 0-1.5x zoom, P0255 starred.
+    entry_nf: workflow/Genetics/subworkflows/tmp/depth_shape_cohort_scatter.nf
+    screen: cohortsct
+    params:
+      cohort_table: /data/home/tusr1/01projects/vmap4/18stats.genome/18run_P0255_near_depth_search/near_depth_coverage.info.tsv
+      stem: cohort_depth_shape
+      highlight: P0255
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/plots/near_depth_compare/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/info/
+    nf_cmd_ref: "doc/progress/2026-11-16.md — NF replay: cohort depth-shape scatter"
+    status: completed_2026-11-16
+
+  - folder: 21run_mapq_check_lowdepth_camp
+    summary: >
+      First attempt at the mapq_check panel set for the CAMP BAM and the low-depth
+      P0255 peers. Failed: the QC gate runs `samtools view <bam> <region>` and the
+      companion `.bai` was not staged, so every task died at
+      fixed_window_mapq30 with exit 1.
+    entry_nf: workflow/Genetics/subworkflows/tmp/mapq_check_selected.nf
+    status: failed_2026-11-16
+
+  - folder: 23run_mapq_check_lowdepth_camp_v2
+    summary: >
+      Retry without stageAs so the original BAM basename is kept. Still failed for
+      the same reason: Nextflow does not auto-stage the `.bai` for a symlinked input.
+    entry_nf: workflow/Genetics/subworkflows/tmp/mapq_check_selected.nf
+    status: failed_2026-11-16
+
+  - folder: 24run_mapq_check_lowdepth_camp_v3
+    summary: >
+      Final mapq_check run: the BAM and its `.bai` are both declared as process
+      inputs with fixed staged names (`input.bam` / `input.bam.bai`) so the QC
+      gate's region query resolves the index. Produces the 13 aneuploidy_check-style
+      panels per sample plus `.mapq_depth_bin.tsv`, `.mapq_qc.tsv` and a combined
+      `popdep_bench.mapq_qc_gate.tsv`, published under popdep_bench instead of
+      aneuploidy_check.
+    entry_nf: workflow/Genetics/subworkflows/tmp/mapq_check_selected.nf
+    screen: mapqcamp3
+    params:
+      bams: "6-371, P0255, CRR877573, CRR877120, CRR878239, CRR875822, SAMEA10944359"
+      coverages: "6-371=0.35, P0255=0.42, CRR877573=0.35, CRR877120=0.34, CRR878239=0.34, CRR875822=0.35, SAMEA10944359=0.32"
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/plots/mapq_check/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/info/mapq_check/
+    nf_cmd_ref: "doc/progress/2026-11-16.md — NF replay: mapq_check panels for the CAMP BAM and low-depth peers"
+    status: completed_2026-11-16
+
+  - folder: 22run_camp_6371_site_depth
+    summary: >
+      Per-site depth sampling for the external CAMP BAM 6-371 together with P0255 and
+      the five nearest low-depth samples, with the cross-sample comparison figures.
+      6-371 lands in the normal shallow cluster (0.345x, 71.6% uncovered, covered mean
+      1.21x, max depth 46).
+    entry_nf: workflow/Genetics/subworkflows/tmp/bam_site_depth_dist.nf
+    screen: campdepth
+    params:
+      bams: "6-371, P0255, CRR877573, CRR877120, CRR878239, CRR875822, SAMEA10944359"
+      compare: true
+      compare_subdir: camp_lowdepth_compare
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/plots/camp_lowdepth_compare/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/info/
+    nf_cmd_ref: "doc/progress/2026-11-16.md — NF replay: CAMP 6-371 site depth vs low-depth peers"
+    status: completed_2026-11-16
+
+  - folder: 25run_bam_quality_screen
+    summary: >
+      Threshold calibration for the mosdepth-only BAM quality screen. Not published;
+      kept as the record of which metrics were tried and rejected (raw mean/covered
+      ratio, Poisson zero-inflation, depth-binned peer median) before settling on the
+      per-subgenome coverage ratio against a Poisson expectation.
+    script: src/python/genetics/genomics/variant/mosdepth_bam_qc_screen.py
+    artefacts:
+      - screen_raw.info.tsv
+      - screen_flagged.info.tsv
+    status: scratch_2026-11-16
+
+  - folder: 26run_bam_quality_screen_publish
+    summary: >
+      First publish of the quality screen (absolute-tail rule). Superseded by 27run.
+    entry_nf: workflow/Genetics/subworkflows/tmp/mosdepth_bam_qc_screen.nf
+    screen: bamqc
+    status: superseded_2026-11-16
+
+  - folder: 27run_bam_quality_screen_v2
+    summary: >
+      Current quality screen output: 8,326 samples screened from mosdepth only, 120
+      flagged (1.44%). P0255 is the only sample flagged on the organelle axis; the 37
+      old D_0565-D_0601 alignments are flagged pileup|unplaced while their 10new_D
+      realignments pass; 49 chr_dropout hits reproduce the breachr aneuploidy list.
+    entry_nf: workflow/Genetics/subworkflows/tmp/mosdepth_bam_qc_screen.nf
+    screen: bamqc2
+    params:
+      depth_root: /data/home/tusr1/01projects/vmap4/00data/04depth
+      cohorts: 01A,02AB,03ABD,04D,05HZNU,06Nature,07S,08WAP,09Watkins,10new_D,11CAMP
+      stem: bam_quality_screen
+      highlight: P0255
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/plots/bam_quality_screen/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/info/
+    nf_cmd_ref: "doc/progress/2026-11-16.md — NF replay: cohort BAM quality screen"
+    status: completed_2026-11-16
+
+  - folder: 28run_bam_quality_poisson
+    summary: >
+      Current quality screen. Adds the two distribution-shape tests: the per-site Fano
+      factor from the mosdepth depth distribution (Poisson gives 1; P0255 is 10.2 at the
+      same depth a healthy library shows 1.1) and the 1 Mb window CV from the existing
+      mapq_depth_bin tables. Both are normalised against cohort x depth peers because
+      raw dispersion is systematically high for non-ABD material (cohort medians: 01A
+      6.85, 04D 8.41, 07S 48.0 vs 08WAP 1.88). 134 of 8,326 samples flagged (1.61%);
+      P0255 is the only sample on four rules and the only organelle hit.
+    entry_nf: workflow/Genetics/subworkflows/tmp/mosdepth_bam_qc_screen.nf
+    screen: bamqcp
+    params:
+      depth_root: /data/home/tusr1/01projects/vmap4/00data/04depth
+      window_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/aneuploidy_check/info/mapq_check
+      cohorts: 01A,02AB,03ABD,04D,05HZNU,06Nature,07S,08WAP,09Watkins,10new_D,11CAMP
+      stem: bam_quality_screen
+      highlight: P0255
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/plots/bam_quality_screen/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/info/
+    nf_cmd_ref: "doc/progress/2026-11-16.md — NF replay: Poisson dispersion + window uniformity screen"
+    status: completed_2026-11-16
+
+  - folder: 29run_bam_quality_annotated
+    summary: >
+      Republish of the quality screen with the figures split by failure mode. Points are
+      labelled aneuploidy (from the independent aneuploidy_check summary, 261 samples),
+      poor sample (this screen's library/alignment rules, 58), chrUn-excess only (16) or
+      pass (7,991); the worst six of each class are named on the plot. Adds a
+      chr_dosage_vs_depth panel, the one axis where aneuploidy separates (median
+      chr_min_frac 0.571 vs 0.940 for pass), and regenerates every other panel with the
+      same legend so no stale two-colour figure remains.
+    entry_nf: workflow/Genetics/subworkflows/tmp/mosdepth_bam_qc_screen.nf
+    screen: bamqca2
+    params:
+      depth_root: /data/home/tusr1/01projects/vmap4/00data/04depth
+      window_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/aneuploidy_check/info/mapq_check
+      aneuploidy_summary: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/aneuploidy_check/info/sample_aneuploidy_summary.tsv
+      stem: bam_quality_screen
+      highlight: P0255
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/plots/bam_quality_screen/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/info/
+    nf_cmd_ref: "doc/progress/2026-11-17.md — NF replay: annotated BAM quality screen"
+    status: completed_2026-11-17
+
+  - folder: 30run_bam_quality_legend_style
+    summary: >
+      Same screen and classes as 29run, republished after the plotting code moved onto
+      the shared conventions. The custom in-axes coloured-text key is replaced by
+      plot_scatter_with_thresholds from infra.utils.graph: hue is sample_class with the
+      A/B/D accessible palette, the threshold line, P0255 highlight marker, shared font
+      constants and the below-axes frameless legend all come from the helper. No change
+      to any metric or to the class counts (aneuploidy 261, poor sample 58, chrUn-only
+      16, pass 7,991).
+    entry_nf: workflow/Genetics/subworkflows/tmp/mosdepth_bam_qc_screen.nf
+    screen: bamqcs
+    params:
+      depth_root: /data/home/tusr1/01projects/vmap4/00data/04depth
+      window_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/aneuploidy_check/info/mapq_check
+      aneuploidy_summary: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/aneuploidy_check/info/sample_aneuploidy_summary.tsv
+      stem: bam_quality_screen
+      highlight: P0255
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/plots/bam_quality_screen/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/info/
+    nf_cmd_ref: "doc/progress/2026-11-17.md — NF replay: republish BAM quality screen figures"
+    status: completed_2026-11-17
+
+  - folder: 50run_poor_sample_mapq_check
+    summary: >
+      mapq_check figure sets for the 58 poor_sample hits of the quality screen, replotted
+      from the existing aneuploidy_check mapq tables (no BAM rescan) and published to
+      popdep_bench so each hit can be inspected per chromosome. 65 sample folders now
+      under plots/mapq_check (58 new + 7 earlier hand-picked low-depth BAMs), 13 PNGs each.
+      The 39 04D hits are the D_0565-D_0601 misaligned batch on the original bam1/D BAMs,
+      the same inputs the screen scored.
+    entry_nf: workflow/Genetics/subworkflows/tmp/mosdepth_aneuploidy_mapq_check_replot.nf
+    screen: poormapq
+    params:
+      mod: popdep_bench
+      input_mod: aneuploidy_check
+      mapq_replot_samples_file: /data/home/tusr1/01projects/vmap4/18stats.genome/50run_poor_sample_mapq_check/poor_samples.txt
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/plots/mapq_check/
+    nf_cmd_ref: "doc/progress/2026-11-17.md — NF replay: mapq_check replot for the 58 poor samples"
+    status: completed_2026-11-17
+
+  - folder: 51run_lowdepth_merge_audit
+    summary: >
+      Low-depth triage tables. Depth is the final.ALL.taxaBamMap coverage column (mean over
+      the cohort's own subgenome set, the same quantity the combine map's 2x floor uses),
+      partner status is read from both the released map and the DBone curated germplasm
+      rows, and per-pair hom-SNP IBS comes from combine_map.pair_decisions.tsv.
+      lowdepth_final.nonwatkins_singleton_lt2x.tsv is the deletion-candidate list: 416
+      non-Watkins samples under 2x that are released singletons (Nature 308, HZNU 67, 01A
+      39, WAP 1, AB 1). Watkins (611 under 2x) is separated because its pairs merge
+      unconditionally.
+    scripts: 18stats.genome/51run_lowdepth_merge_audit/audit3.py
+    outputs:
+      - lowdepth_final.all.tsv
+      - lowdepth_final.nonwatkins_lt2x.tsv
+      - lowdepth_final.nonwatkins_singleton_lt2x.tsv
+    status: completed_2026-11-17
+
+  - folder: 52run_bam_quality_dedup_newd
+    summary: >
+      Quality screen re-run after collect_mosdepth_outputs learned to let a later cohort
+      replace an earlier one for the same sample token. 00data/04depth/04D still holds the
+      pre-realignment mosdepth for D_0565-D_0601 while 10new_D holds the current BAMs, so
+      the earlier screen double-counted them (37 of 58 poor samples were stale dupes).
+      Result: 8,289 rows, 97 flags, poor_sample 24, 04D flags 44 -> 7 (the L1W subgroup).
+    entry_nf: workflow/Genetics/subworkflows/tmp/mosdepth_bam_qc_screen.nf
+    screen: bamqcd
+    params:
+      depth_root: /data/home/tusr1/01projects/vmap4/00data/04depth
+      window_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/aneuploidy_check/info/mapq_check
+      aneuploidy_summary: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/aneuploidy_check/info/sample_aneuploidy_summary.tsv
+      stem: bam_quality_screen
+      highlight: P0255
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/plots/bam_quality_screen/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/info/
+    nf_cmd_ref: "doc/progress/2026-11-17.md — NF replay: quality screen with stale-cohort dedupe"
+    status: completed_2026-11-17
+
+  - folder: 53run_poor_mapq_check_v2
+    summary: >
+      mapq_check replot for the corrected 24 poor_sample hits (the 58 list was inflated by
+      the stale 04D copies). ABD_0315 stays out because the aneuploidy class outranks
+      poor_sample. Note the aneuploidy_check mapq tables predate the D_0565-D_0601
+      realignment, so figures for that block still show the superseded bam1/D BAMs.
+    entry_nf: workflow/Genetics/subworkflows/tmp/mosdepth_aneuploidy_mapq_check_replot.nf
+    screen: poormapq2
+    params:
+      mod: popdep_bench
+      input_mod: aneuploidy_check
+      mapq_replot_samples_file: /data/home/tusr1/01projects/vmap4/18stats.genome/53run_poor_mapq_check_v2/poor_samples.txt
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/plots/mapq_check/
+    nf_cmd_ref: "doc/progress/2026-11-17.md — NF replay: mapq_check replot for the corrected 24 poor samples"
+    status: completed_2026-11-17
+
+  - folder: 54run_newd_mapq_rescan
+    summary: >
+      mapq_check rescan of the 37 realigned D_0565-D_0601 BAMs from
+      /data/public_data/wheat/01_Vmap/01_bam/new_D so their published figure sets stop
+      showing the superseded bam1/D alignments that the aneuploidy_check mapq tables were
+      built from. Writes fresh *.mapq_depth_bin.tsv / *.mapq_qc.tsv under
+      popdep_bench/info/mapq_check and the 13 PNGs per sample under
+      popdep_bench/plots/mapq_check. run_local.config caps the executor at 96 cpus.
+    entry_nf: workflow/Genetics/subworkflows/tmp/mapq_check_selected.nf
+    screen: newdmapq
+    params:
+      mod: popdep_bench
+      bam_dir: /data/public_data/wheat/01_Vmap/01_bam/new_D
+      run_local_config: run_local.config
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/plots/mapq_check/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/info/mapq_check/
+    nf_cmd_ref: "doc/progress/2026-11-17.md — NF replay: new_D mapq rescan, complete command"
+    status: completed_2026-11-17
+
+  - folder: 56run_newd_mapq_replot
+    summary: >
+      Replot of the 37 new_D mapq figure sets from the tables 54run published, after the
+      mapq heatmap colour-centre bug was fixed (the centre was the all-bin median, 0 for a
+      single-subgenome sample, which TwoSlopeNorm rejects). Also made taxa_bam_index.tsv and
+      flagged_samples.tsv optional in mosdepth_aneuploidy_mapq_check_replot.nf so a
+      cross-module replot is not blocked on label tables.
+    entry_nf: workflow/Genetics/subworkflows/tmp/mosdepth_aneuploidy_mapq_check_replot.nf
+    screen: newdreplot2
+    params:
+      mod: popdep_bench
+      input_mod: popdep_bench
+      mapq_replot_samples_file: /data/home/tusr1/01projects/vmap4/18stats.genome/56run_newd_mapq_replot/newd_samples.txt
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/plots/mapq_check/
+    nf_cmd_ref: "doc/progress/2026-11-17.md — NF replay: replot all 37 new_D mapq figure sets"
+    status: completed_2026-11-17
+
+  - folder: 57run_poor_mapq_check_v3
+    summary: >
+      mapq_check replot for the final 26 poor_sample members (the 24 from the first pass plus
+      AB_0092 and ABD_0792, added by the subgenome-composition rule). All 26 have the full
+      13-figure set. Run after mosdepth_aneuploidy_mapq_check_replot.nf stopped requiring the
+      label tables, so it can read TSVs from aneuploidy_check while publishing to popdep_bench.
+    entry_nf: workflow/Genetics/subworkflows/tmp/mosdepth_aneuploidy_mapq_check_replot.nf
+    screen: poormapq3b
+    params:
+      mod: popdep_bench
+      input_mod: aneuploidy_check
+      mapq_replot_samples_file: /data/home/tusr1/01projects/vmap4/18stats.genome/57run_poor_mapq_check_v3/poor_samples.txt
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/plots/mapq_check/
+    nf_cmd_ref: "doc/progress/2026-11-17.md — NF replay: mapq_check replot for the final 26 poor samples"
+    status: completed_2026-11-17
+
+  - folder: 55run_bam_quality_subgenome
+    summary: >
+      Quality screen with the subgenome-composition rule. measure_sample reports sg_share_A/B/D
+      and flag_bam_quality adds subgenome_imbalance when the worst populated subgenome is more
+      than 10% off its peer share (peer shares renormalised over the sample's populated set, so
+      whole-subgenome drop-outs stay with the aneuploidy caller; the rule is off below 1x).
+      14 samples trip it, 10 already aneuploidy-class; the 4 new poor_sample hits are AB_0144,
+      AB_0205, AB_0092 and ABD_0792. Final counts: pass 7,989 / aneuploidy 261 / poor_sample 26
+      / unplaced_only 13, 101 flagged of 8,289.
+    entry_nf: workflow/Genetics/subworkflows/tmp/mosdepth_bam_qc_screen.nf
+    screen: bamqcsg
+    params:
+      depth_root: /data/home/tusr1/01projects/vmap4/00data/04depth
+      window_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/aneuploidy_check/info/mapq_check
+      aneuploidy_summary: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/aneuploidy_check/info/sample_aneuploidy_summary.tsv
+      stem: bam_quality_screen
+      highlight: P0255
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/plots/bam_quality_screen/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/info/
+    nf_cmd_ref: "doc/progress/2026-11-17.md — NF replay: quality screen with the subgenome-composition rule"
+    status: completed_2026-11-17
+
+  - folder: 13run_newd_map_apply
+    summary: >
+      Repoint the 37 re-aligned D samples in final.D / final.ALL to the new_D
+      BAMs and their mosdepth means, so the production map stops pointing at the
+      2023 02bam/bam1/D files. Only the coverage and BAM columns of the
+      D_0565-D_0601 rows change; every other line stays byte-identical.
+    script: apply_newd_to_final_maps.py
+    maps_edited:
+      - /data/home/tusr1/01projects/vmap4/00data/05taxaBamMap/final.D.taxaBamMap.txt
+      - /data/home/tusr1/01projects/vmap4/00data/05taxaBamMap/final.ALL.taxaBamMap.txt
+    backups: final.{D,ALL}.taxaBamMap.txt.bak20261112
+    outcome: 37 rows rewritten in each map; line counts unchanged (7742 / 8289)
+    status: completed_2026-11-12
+
+  - folder: 14run_wap_site_saturation
+    summary: >
+      Expected-rarefaction curves for the WAP variant site library against
+      sample size N = 50..2000 (step 50) plus 2012. Two site sets: the
+      published test_wap_f3_refchr pfiles (3,954,676 sites) and the published
+      test_wap pfiles (WAP MAC>=2 set, thinned to 0.5 %, counts scaled by 200).
+      Inputs are per-site plink2 --geno-counts of the published pfiles; no
+      genotype re-read of main_raw.
+    script: site_saturation.py
+    gcount_inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_wap_f3_refchr/{A,B,D,Others}_test.plink2.pgen
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_wap/chr*.wap.pgen
+    params:
+      n_samples_total: 2012
+      sample_sizes: "50..2000 step 50, plus 2012"
+      wap_thin_rate: 0.005
+    artefacts:
+      - refchr_saturation.tsv
+      - wap_raw_saturation.tsv
+      - refchr_saturation.png
+      - wap_raw_saturation.png
+    note: outputs stay in the run folder; no data1 publishDir.
+    status: completed_2026-11-12
+
+  - folder: 15run_wap_site_saturation_publish
+    summary: >
+      Publish the WAP sample-size saturation curves through publishDir. Runs
+      subworkflows/tmp/wap_site_saturation.nf: plink2 --geno-counts per pfile for
+      the test_wap_f3_refchr library and the test_wap/chr*.wap.pgen discovery set,
+      then genetics.genomics.variant.site_saturation for the curves.
+    nf_cmd_ref: "doc/progress/2026-11-14.md — NF replay: WAP site saturation into stats/test_wap_f3_refchr"
+    screen: wapsat4
+    entry_nf: workflow/Genetics/subworkflows/tmp/wap_site_saturation.nf
+    library_python: src/python/genetics/genomics/variant/site_saturation.py
+    job: test_plink
+    mod: test_wap_f3_refchr
+    params:
+      total_samples: 2012
+      sample_sizes: "50..2000 step 50, plus 2012"
+      discovery_thin_rate: 0.005
+      library_label: test_wap_f3_refchr
+      discovery_label: test_wap
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_wap_f3_refchr/plots/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_wap_f3_refchr/info/
+    artefacts:
+      - plots/test_wap_f3_refchr.saturation.png
+      - plots/test_wap.saturation.png
+      - info/test_wap_f3_refchr.saturation.tsv
+      - info/test_wap.saturation.tsv
+    note: >
+      The earlier run in this folder published the same curves under
+      stats/wap_site_saturation; that older copy is superseded but still on disk.
+    status: completed_2026-11-14
+
+  - folder: 16run_test_hex_f3_refchr
+    summary: >
+      test_hex_f3_refchr: same panel filter, --mac 1 and --thin 0.003564 as
+      test_wap_f3_refchr, with --wap_keep test_hex/test_hex.keep instead of the WAP
+      keep list. The hexaploid set is 7,138 samples (WAP 2,012, Watkins 2,795,
+      IPK/Nature 786, HZNU 289, ABD 1,256). Published A/B/D/Others pfiles hold
+      4,799,038 sites (A 1,589,748 / B 1,543,054 / D 1,622,333 / Others 43,903).
+    nf_cmd_ref: "doc/progress/2026-11-14.md — NF replay: test_hex_f3_refchr extraction"
+    screen: hexf3ref
+    entry_nf: workflow/Genetics/subworkflows/tmp/wap_f3_refchr_extract.nf
+    job: test_plink
+    mod: test_hex_f3_refchr
+    params:
+      wap_keep: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_hex/test_hex.keep
+      refchr_thin_rate: 0.003564
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_hex_f3_refchr/
+    outcome: 53 tasks, 1 h 33 min, 181 CPU hours
+    status: completed_2026-11-14
+
+  - folder: 17run_test_hex_f3_saturation_publish
+    summary: >
+      Same saturation entry as 15run for the hexaploid set: library
+      test_hex_f3_refchr (4,799,038 sites) and discovery test_hex
+      (13,030,099 sites at thin 0.005, scaled by 200), N = 50..7100 step 50 plus
+      7,138.
+    nf_cmd_ref: "doc/progress/2026-11-14.md — NF replay: hexaploid site saturation"
+    screen: hexsat2
+    entry_nf: workflow/Genetics/subworkflows/tmp/wap_site_saturation.nf
+    library_python: src/python/genetics/genomics/variant/site_saturation.py
+    job: test_plink
+    mod: test_hex_f3_refchr
+    params:
+      total_samples: 7138
+      sample_sizes: "50..7100 step 50, plus 7138"
+      discovery_thin_rate: 0.005
+      library_label: test_hex_f3_refchr
+      discovery_label: test_hex
+      annotate_sample_size: 2000
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_hex_f3_refchr/plots/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_hex_f3_refchr/info/
+    artefacts:
+      - plots/test_hex_f3_refchr.saturation.png
+      - plots/test_hex.saturation.png
+      - info/test_hex_f3_refchr.saturation.tsv
+      - info/test_hex.saturation.tsv
+    status: completed_2026-11-14
+
+  - folder: 18run_hex_f3_refchr_plink1
+    summary: >
+      Republish the PLINK 1 bed/bim/fam of test_hex_f3_refchr from its published
+      pfiles, mirroring the earlier test_wap_f3_refchr republish so plink1
+      consumers (circos LD blocks, PLINK 1.9 --r2 dprime) can read the hexaploid
+      set. Only the plink1 triple is written; the existing pgen/psam/pvar stay.
+    nf_cmd_ref: "doc/progress/2026-11-16.md — NF replay: test_hex_f3_refchr plink1 republish"
+    screen: hexf3plink1
+    entry_nf: workflow/Genetics/subworkflows/tmp/republish_plink1_from_pfile.nf
+    job: test_plink
+    mod: test_hex_f3_refchr
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_hex_f3_refchr/
+    outcome: 4 tasks; bim line counts match pvar (1,589,748 / 1,543,054 / 1,622,333 / 43,903)
+    status: completed_2026-11-16
+
+  - folder: 19run_test_hex_refchr
+    summary: >
+      FIRST attempt at test_hex_refchr: a pure linear-chromosome recode of the
+      merged test_hex pfiles (13,030,099 sites). Superseded on 2026-11-16 by
+      24run_nof3_hex_refchr, which rebuilds the set from main_raw without the
+      panel filter at ~5 M sites, matching test_hex_f3_refchr.
+    nf_cmd_ref: "doc/progress/2026-11-16.md — NF replay: test_hex_refchr recode"
+    screen: hexrefchr
+    entry_nf: workflow/Genetics/subworkflows/tmp/refchr_recode_from_mod.nf
+    job: test_plink
+    mod: test_hex_refchr
+    params:
+      source_mod: test_hex
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_hex_refchr/
+    outcome: 4 tasks, 3 min 43 s
+    status: superseded_2026-11-16
+
+  - folder: 20run_test_wap_refchr_saturation
+    summary: >
+      Saturation of the non-f3 WAP library. Library set is the rebuilt
+      test_wap_refchr (no panel filter: keep WAP, --mac 1, --thin 0.0022546,
+      4,989,183 sites); discovery set stays test_wap (mac 2, thin 0.005, x200).
+      Re-run after the 2026-11-16 rebuild to replace the superseded 8.67M
+      curves that had been produced from the pure recode of test_wap.
+    nf_cmd_ref: "doc/progress/2026-11-16.md — NF replay: nof3 refchr rebuild and saturation"
+    screen: nof3sat
+    entry_nf: workflow/Genetics/subworkflows/tmp/wap_site_saturation.nf
+    job: test_plink
+    mod: test_wap_refchr
+    params:
+      total_samples: 2012
+      sample_sizes: "50..2000 step 50, plus 2012"
+      discovery_thin_rate: 0.005
+      library_label: test_wap_refchr
+      discovery_label: test_wap
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_wap_refchr/plots/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_wap_refchr/info/
+    status: completed_2026-11-16
+
+  - folder: 21run_test_hex_refchr_saturation
+    summary: >
+      Same saturation entry for the rebuilt non-f3 hexaploid library
+      (test_hex_refchr: keep hex, --mac 1, --thin 0.0017750, 4,826,776 sites);
+      discovery set test_hex. Re-run after the rebuild, superseding the 13.03M
+      recode curves.
+    nf_cmd_ref: "doc/progress/2026-11-16.md — NF replay: nof3 refchr rebuild and saturation"
+    screen: nof3sat
+    entry_nf: workflow/Genetics/subworkflows/tmp/wap_site_saturation.nf
+    job: test_plink
+    mod: test_hex_refchr
+    params:
+      total_samples: 7138
+      sample_sizes: "50..7100 step 50, plus 7138"
+      discovery_thin_rate: 0.005
+      library_label: test_hex_refchr
+      discovery_label: test_hex
+      annotate_sample_size: 2000
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_hex_refchr/plots/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_hex_refchr/info/
+    status: completed_2026-11-16
+
+  - folder: 23run_nof3_wap_refchr
+    summary: >
+      Rebuild test_wap_refchr as the non-panel-filter counterpart of
+      test_wap_f3_refchr, replacing the earlier pure recode of test_wap.
+      New entry nof3_refchr_extract.nf: main_raw + --keep WAP + --mac 1 +
+      --thin, then subgenome merge and linear-chromosome recode. Publishes
+      pfiles and the plink1 triple. 4,989,183 sites (A 1,770,776 / B 1,811,436
+      / D 1,339,716 / Others 67,255).
+    nf_cmd_ref: "doc/progress/2026-11-16.md — NF replay: nof3 refchr rebuild and saturation"
+    screen: nof3ref / nof3rec
+    entry_nf: workflow/Genetics/subworkflows/tmp/nof3_refchr_extract.nf
+    job: test_plink
+    mod: test_wap_refchr
+    params:
+      king_group_keep: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_wap/test_wap.keep
+      thin_rate: 0.0022546
+      min_mac: 1
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_wap_refchr/
+    status: completed_2026-11-16
+
+  - folder: 24run_nof3_hex_refchr
+    summary: >
+      Same rebuild for the hexaploid set: 4,826,776 sites (A 1,729,805 /
+      B 1,739,049 / D 1,288,966 / Others 68,956) from 7,138 hexaploid samples.
+    nf_cmd_ref: "doc/progress/2026-11-16.md — NF replay: nof3 refchr rebuild and saturation"
+    screen: nof3ref / nof3rec
+    entry_nf: workflow/Genetics/subworkflows/tmp/nof3_refchr_extract.nf
+    job: test_plink
+    mod: test_hex_refchr
+    params:
+      king_group_keep: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_hex/test_hex.keep
+      thin_rate: 0.0017750
+      min_mac: 1
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_hex_refchr/
+    status: completed_2026-11-16
+
+  - folder: 25run_site_saturation_compare
+    summary: >
+      Two overlay figures that put the MAC >= 1 library share of a panel-filtered
+      set beside its unfiltered counterpart. The y axis is the share of each set's
+      own sites, so sets of different size are directly comparable. New entry
+      site_saturation_compare.nf; one invocation per pair, both publishing into
+      stats/test_plink/site_saturation_compare.
+    nf_cmd_ref: "doc/progress/2026-11-16.md — NF replay: f3 vs no-f3 MAC>=1 share"
+    screen: satcmp / satcmp2
+    entry_nf: workflow/Genetics/subworkflows/tmp/site_saturation_compare.nf
+    library_python: src/python/genetics/genomics/variant/site_saturation.py
+    job: test_plink
+    mod: site_saturation_compare
+    pairs:
+      - stem: wap_library_mac1_f3_vs_nof3
+        labels: "wap_f3 vs wap"
+        sets: "test_wap_f3_refchr vs test_wap_refchr"
+        total_samples: 2012
+        sample_size_max: 2000
+      - stem: hex_library_mac1_f3_vs_nof3
+        labels: "hex_f3 vs hex"
+        sets: "test_hex_f3_refchr vs test_hex_refchr"
+        total_samples: 7138
+        sample_size_max: 7100
+    annotate_sample_size: 2000
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/site_saturation_compare/plots/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/site_saturation_compare/info/
+    artefacts:
+      - plots/wap_library_mac1_f3_vs_nof3.png
+      - plots/hex_library_mac1_f3_vs_nof3.png
+      - info/wap_library_mac1_f3_vs_nof3.tsv
+      - info/hex_library_mac1_f3_vs_nof3.tsv
+    status: completed_2026-11-16
+
+  - folder: 13run_scan3_maf_dist_test_merge_scan3
+    summary: >
+      MAF distribution for the merged scan3 pfiles (12 A/B/D chromosomes) per
+      sub-genome, mirroring test_thin's four variant MAF panels, plus a low-MAF
+      (0-0.01) binned comparison against test_thin. New tmp entry
+      scan3_maf_dist.nf: plink2 --freq per chromosome, then streamed MAF vectors
+      per sub-genome (no pgen merge and no pooled afreq materialised).
+    note: >
+      The registry already lists 13run_newd_map_apply, but that entry has no
+      folder on disk; 13 was the next free on-disk NN in this module.
+    nf_cmd_ref: "doc/progress/2026-11-12.md — NF replay: scan3 merged MAF distribution vs test_thin"
+    screen: scan3_maf_dist
+    entry_nf: workflow/Genetics/subworkflows/tmp/scan3_maf_dist.nf
+    mod: test_merge_scan3
+    job: test_plink
+    params:
+      subgenomes: "A:002,014,032,038 B:003,004,010,016,028 D:012,030,042"
+      chr_set: 42
+      thin_afreq_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_thin/variant
+      compare_max_maf: 0.01
+      compare_bins: 100
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_merge_scan3/
+    artefacts:
+      - plots/{A,B,D}.variant.maf.dist.0.01.linear.png
+      - plots/{A,B,D}.variant.maf.dist.0.01.log.png
+      - plots/{A,B,D}.variant.maf.dist.0.05.linear.png
+      - plots/{A,B,D}.variant.maf.dist.0.5.log.png
+      - plots/all.variant.maf.compare_0.01.png
+      - plots/all.variant.maf.compare_0.01.log.png
+      - info/all.variant.maf.compare_0.01.info.tsv
+      - thresholds/{A,B,D}.variant.maf.th.tsv
+      - plots/{A,B,D}.variant.maf.scatter.png
+      - plots/{A,B,D}.variant.maf.hexbin.png
+    note: >
+      Re-run on 2026-11-17 to republish the {A,B,D}.variant.maf.{scatter,hexbin}.png
+      MAF-vs-AN companions.
+    status: completed_2026-11-12
+
+  - folder: 15run_scan3_maf_mac_diag
+    summary: >
+      Diagnostic for the MAF floor turnover: bins test_thin A.info.afreq and the
+      scan3 merged A.chr002 afreq by minor allele count (MAF * OBS_CT) rather than
+      by MAF, showing the turnover is an allele-count-class effect (test_thin has no
+      MC1 and peaks at MC4; scan3 keeps MC1 and peaks at MC2-3). No publishDir.
+    script: maf_mac_diag.py
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_thin/variant/A.info.afreq
+      - 18stats.genome/13run_scan3_maf_dist_test_merge_scan3/work/99/19ef6f4683217a0a04771b786cf0d0/A.chr002.afreq
+    note: >
+      NN 15 is shared with 15run_bam_site_depth_no_overlap and
+      15run_wap_site_saturation_publish, which were created concurrently; the
+      slug disambiguates. Scratch diagnostic only, no Nextflow session.
+    nf_cmd_ref: "doc/progress/2026-11-14.md — why the MAF floor turns over"
+    status: completed_2026-11-14
+
+  - folder: 25run_ck_remap_pair_ibs
+    summary: >
+      First pass of the CK-remap internal-pair IBS comparison on test_common_only:
+      all 171 pairs among the 19 curation-remap accessions scored from the
+      published A/B/D square matrices and placed against the 200,000-pair random
+      AABBDD reference. Superseded by 26run/27run after cluster tables and the
+      per-sample summary were added.
+    entry_nf: workflow/Genetics/subworkflows/tmp/cohort_pair_ibs_compare.nf
+    job: test_plink
+    mod: test_common_only
+    out_mod: ck_remap_ibs
+    params:
+      cohort_tsv: /data/home/tusr1/git/DBone/src/main/resources/curation_dict/curation_germplasm_combine_sample_ck_remap.tsv
+    status: superseded_2026-11-16
+
+  - folder: 26run_ck_remap_pair_ibs_clusters
+    summary: >
+      Same comparison with connected-component clusters at hom-SNP IBS >= 0.99
+      and a per-sample IBS spread table. Split the cohort into a 16-sample block,
+      the P1574A/P1878A pair, and P0366. Figures still used grouped histograms
+      that hid the 171 cohort pairs beside the 200,000 random ones.
+    entry_nf: workflow/Genetics/subworkflows/tmp/cohort_pair_ibs_compare.nf
+    job: test_plink
+    mod: test_common_only
+    out_mod: ck_remap_ibs
+    status: superseded_2026-11-16
+
+  - folder: 27run_ck_remap_pair_ibs_plots
+    summary: >
+      Final CK-remap IBS pass: cohort-only histogram with random p50/p95/p99
+      reference lines (combined and per subgenome), cohort-vs-random KDE,
+      PLINK/hom-SNP plane, and the ordered 19x19 hom-SNP heatmap.
+    nf_cmd_ref: "doc/progress/2026-11-16.md — NF replay: CK-remap internal pair IBS"
+    entry_nf: workflow/Genetics/subworkflows/tmp/cohort_pair_ibs_compare.nf
+    job: test_plink
+    mod: test_common_only
+    out_mod: ck_remap_ibs
+    params:
+      cohort_tsv: /data/home/tusr1/git/DBone/src/main/resources/curation_dict/curation_germplasm_combine_sample_ck_remap.tsv
+      cohort_id_columns: dict_bam_iid,germplasm_combine_name
+      cluster_metric: hom_ibs
+      cluster_cutoff: 0.99
+      bins: 60
+    library_python: src/python/genetics/genomics/sample/combine_ibs_validate.py
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/ck_remap_ibs/
+    note: >
+      Republish since 2026-12-02 copies only *heatmap.png into this tree.
+      Histograms, KDEs, and the scatter are no longer published. pair_plots
+      and IBS0 figures in the same folder are not regenerated.
+    artefacts:
+      - info/ck_remap.sample.cohort_ibs.{samples,pairs,summary,sample_summary,clusters,cohort}.tsv
+      - thresholds/ck_remap.sample.cohort_ibs.th.tsv
+      - plots/ck_remap.sample.cohort_ibs.vs_random.{plink_ibs,hom_ibs}.{kde,hist}.png
+      - plots/ck_remap.sample.cohort_ibs.vs_random.hom.{A,B,D}.hist.png
+      - plots/ck_remap.sample.cohort_ibs.vs_random.scatter.png
+      - plots/ck_remap.sample.cohort_ibs.hom_ibs.heatmap.png
+    outcome: >
+      171 pairs / 19 samples. Median PLINK IBS 0.969 (random 0.795) and hom-SNP
+      IBS 0.993 (random 0.814); 121 pairs above random p99, all 171 above p95.
+    status: completed_2026-11-16
+
+  - folder: 17run_rebuild_chr002_blib_mao1
+    summary: >
+      Thins the blib MAO=1 chr002 rerun (04runScreens/rebuild/gen/VCF, 522 GB,
+      7,675 samples) to a PLINK2 pfile with plink2 --vcf --make-pgen --thin 0.01,
+      keeping the comparison against production. New tmp entry
+      rebuild_blib_mao1_thin.nf. The MAO=1 task finished (70,099,217 variants
+      loaded, 700,991 retained); the production-side task was stopped because it
+      converted at ~500 variants/s (~14 h ETA).
+    nf_cmd_ref: "doc/progress/2026-11-16.md — blib MAO=1 chr002 rerun: singletons were the missing class"
+    screen: mao1_thin
+    entry_nf: workflow/Genetics/subworkflows/tmp/rebuild_blib_mao1_thin.nf
+    mod: test_rebuild_chr002
+    job: test_plink
+    params:
+      vcf_mao1: 04runScreens/rebuild/gen/VCF/chr002.vcf.gz
+      vcf_mao2: /data1/dazheng_tusr1/vmap4.VCF.v1/chr002.vcf.gz
+      thin_rate: 0.01
+      thin_seed: 20261116
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_rebuild_chr002/
+    status: partial_2026-11-16
+
+  - folder: 18run_rebuild_chr002_blib_mao1_compare
+    summary: >
+      Runs plink2 --freq on the MAO=1 thin pfile and on test_thin/chr002.thin,
+      republishes the MAO=1 pfile, then compares the low end of the site-frequency
+      spectrum by allele-copy class (compare_minor_count_low_end) and by MAF
+      (compare_maf_low_end). New tmp entry blib_mao1_low_end_compare.nf.
+    nf_cmd_ref: "doc/progress/2026-11-16.md — blib MAO=1 chr002 rerun: singletons were the missing class"
+    screen: mao1_cmp
+    entry_nf: workflow/Genetics/subworkflows/tmp/blib_mao1_low_end_compare.nf
+    mod: test_rebuild_chr002
+    job: test_plink
+    params:
+      pfile_mao1: 18stats.genome/17run_rebuild_chr002_blib_mao1/work/e3/8b37ce99e8f1329f757a595244b106/blib_MAO1
+      pfile_mao2: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_thin/chr002.thin
+      compare_max_mc: 40
+      compare_max_maf: 0.01
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_rebuild_chr002/
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_rebuild_chr002/
+    artefacts:
+      - process/test_rebuild_chr002/blib_MAO1.{pgen,psam,pvar}
+      - process/test_rebuild_chr002/variant/blib_MAO1.afreq
+      - plots/chr002.maf_mao1_vs_mao2.png
+      - plots/chr002.maf_mao1_vs_mao2.x_count.png
+      - plots/chr002.maf_mao1_vs_mao2.maf.png
+    outcome: >
+      MAO=1 keeps 70.1 M chr002 sites, 19.3 % of them singletons (MC1/MC2 = 1.02);
+      the production thin reference has MC1 = 0. The MAF-axis turnover survives but
+      is a binning/AN-mixing effect; on the allele-copy axis the mode moves from
+      MC2-4 to MC1-2.
+    status: completed_2026-11-16
+
+  - folder: 21run_scan3_hex_maf_structure
+    summary: >
+      Population-structure test for the low-MAF hump: subsets the merged scan3 A
+      chromosomes to the hexaploid panel (5,058 merged names, exclude A/AB/D/S) and
+      to WAP alone (1,720 names), then compares MAF histograms, allele-copy spectra
+      and MAF within OBS_CT bands against test_hex / test_wap. New tmp entry
+      scan3_hex_maf_structure.nf plus build_hex_keep.py for the keep lists.
+    nf_cmd_ref: "doc/progress/2026-11-16.md — SUPP — population structure does not explain the low-MAF hump"
+    screen: scan3_hex_maf
+    entry_nf: workflow/Genetics/subworkflows/tmp/scan3_hex_maf_structure.nf
+    mod: test_scan3_hex_maf
+    job: test_plink
+    params:
+      subgenomes: "A:002,014,032,038"
+      subsets: all,hex,wap
+      keep_dir: 18stats.genome/21run_scan3_hex_maf_structure
+      hex_maf_info: /data1/.../stats/test_hex/info/A.variant.maf.info.tsv
+      wap_maf_info: /data1/.../stats/test_wap/info/A.variant.maf.info.tsv
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_scan3_hex_maf/
+    artefacts:
+      - plots/A.structure.maf.compare.png
+      - plots/A.structure.mc.compare.png
+      - plots/A.all.maf_by_an.png
+      - info/A.structure.maf.compare.info.tsv
+      - thresholds/scan3_hex_A.variant.maf.th.tsv
+    outcome: >
+      Peak MAF tracks MAC_min/AN_max, not group composition: scan3 all 2.5e-4
+      (AN 10,180), scan3 hex 2.5e-4 (9,306), scan3 WAP-only 3.5e-4 (3,112),
+      test_hex 2.5e-4 (12,778), test_wap 5.5e-4 (3,702). Per-sample call rate is
+      0.89-0.92 everywhere, so missingness is not group-specific. The hump persists
+      in the structure-free WAP subset, so population structure is not its cause.
+    status: completed_2026-11-16
+
+  - folder: 40run_maf_hump_an_model
+    summary: >
+      Null-model test for the low-MAF hump: compares the observed MAF histogram
+      against (a) AN permuted across sites, (b) AN replaced by the median, and
+      (c) MAC redrawn from a 1/i spectrum on the real AN, plus a bin-width sweep.
+      Shows the hump is the discrete MAF ladder aliasing against 1e-4 bins, not an
+      AN or MAC effect.
+    script: maf_hump_model.py
+    inputs:
+      - /data1/.../process/test_rebuild_chr002/variant/blib_MAO1.afreq
+      - 18stats.genome/13run_scan3_maf_dist_test_merge_scan3/work/99/19ef6f.../A.chr002.afreq
+      - /data1/.../process/test_thin/variant/A.info.afreq
+    outcome: >
+      1e-4 bins hold 1.0-1.3 allele-count classes at AN~1e4, so bins alternate
+      between one and two MAC classes (AN=13,440: bin3 = MC3+MC4 = 24.7 %). At
+      5e-4 bins (5-7 classes) every set is monotone decreasing from bin 1. AN
+      permuted reproduces the observed curve; AN constant still humps; 1/i MAC gives
+      a monotone decline. Nothing published; run-folder figures only.
+    note: >
+      Correction to 17run/18run/21run: the blib MAC floor fills MC1 but does not
+      cause the hump, and population structure is unrelated to it.
+    status: completed_2026-11-16
+
+  - folder: 50run_maf_hump_class_decomp
+    summary: >
+      Explains the low-MAF hump from the MAF-vs-AN companion: splits every 1e-4 MAF
+      bin by minor-allele-count class, i.e. counts the stripes a vertical slice of
+      that figure crosses, and tests bin widths aligned to the 1/AN ladder.
+    script: maf_class_decomp.py
+    inputs:
+      - /data1/.../process/test_rebuild_chr002/variant/blib_MAO1.afreq
+      - 18stats.genome/13run_scan3_maf_dist_test_merge_scan3/work/99/19ef6f.../A.chr002.afreq
+      - /data1/.../process/test_thin/variant/A.info.afreq
+    outcome: >
+      blib_MAO1 bin3 = MAC3 56,612 + MAC4 28,162 = 97,609 of 97,609 (peak) -- two
+      stripe heads coincide there. With bins set to the ladder step 1/AN_median the
+      curve becomes monotone (7.0/16.7/15.8/12.6/8.9/6.4 %). Visibility scales with
+      1e-4 x AN_median: 1.34 for blib_MAO1 (strong hump), 1.01 for scan3 A (flat
+      plateau), 0.37 for test_wap (sparse comb at 5.5e-4).
+    artefact_note: run-folder figures and TSVs only; no data1 publish.
+    status: completed_2026-11-18
+    follow_up: >
+      On 2026-11-18 the same day added MAC panels to the three MAF companion runs
+      (18run, 13run, 21run): plot_mac_panels_from_arrays publishes
+      {prefix}.mac_vs_an.{scatter,hexbin}.png (y capped at 0.01 x AN_max, ~2 hexagon
+      rows per MAC unit) and {prefix}.mac.dist{,.log}.png. MAC = 1 was confirmed real
+      (integer ALT_FREQS x OBS_CT, MAC=1 coverage equals MAC=2), and it survives the
+      blib -c 2 threshold because that threshold bounds library evidence rather than
+      the called copy number; 104,340 MAC=0 sites on scan3 A chr002 show the same gap.
+    sfs_binning_note: >
+      A monotone site-frequency spectrum becomes a hump on a 1e-4 MAF grid because
+      MAF = MAC/AN and AN spans 5.3x on chr002: one MAC class smears over about
+      MAC x 4e-4 of MAF, so low bins are fed by 2-4 classes at once while bins above
+      5e-4 see >=5 and converge to the smooth 1/m law. Diagnosis and a threshold sweep
+      are in 18stats.genome/60run_maf_sfs_binning_advice. Pool below >= 5 x (1/AN_med)
+      (5e-4 at AN~10k) or plot the MAC axis; 1e-4 bins cannot resolve the low end.
+    mac1_audit: >
+      Carrier audit on 2026-11-18 (audit_mac1_carriers.py, mac1_carrier_audit.tsv)
+      corrected the merge explanation: all 120 sampled MAC=1 sites have exactly one
+      carrier (REF dosage 1), and 105 of those carriers are single-source taxa
+      (87.5 %), so scan3's iac merge only accounts for the remaining 12.5 %. The blib
+      -c value is an occurrence threshold at library build time, not a MAC floor on the
+      final genotype matrix; enforce a real floor with plink2 --mac 2 on the pfile.
+
+  - folder: 28run_ck_remap_pair_ibs_common_inter
+    summary: >
+      Same CK-remap internal-pair IBS comparison as 27run, but sourced from
+      test_common_inter instead of test_common_only, publishing to a separate
+      out_mod so both datasets exist side by side. Source matrices Jul 13,
+      hom-SNP pair tables Sep 6 and random reference Sep 7 are read only.
+    nf_cmd_ref: "doc/progress/2026-11-16.md — NF replay: CK-remap internal pair IBS on test_common_inter"
+    screen: ckibs_inter
+    entry_nf: workflow/Genetics/subworkflows/tmp/cohort_pair_ibs_compare.nf
+    job: test_plink
+    mod: test_common_inter
+    out_mod: ck_remap_ibs_common_inter
+    params:
+      cohort_tsv: /data/home/tusr1/git/DBone/src/main/resources/curation_dict/curation_germplasm_combine_sample_ck_remap.tsv
+      cohort_id_columns: dict_bam_iid,germplasm_combine_name
+      cluster_metric: hom_ibs
+      cluster_cutoff: 0.99
+      bins: 60
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/ck_remap_ibs_common_inter/
+    note: Publish tree removed 2026-12-02. cohort_pair_ibs_compare now errors on this out_mod.
+    outcome: >
+      171 pairs / 19 samples; median PLINK IBS 0.9909 (random 0.9650) and hom-SNP
+      IBS 0.9983 (random 0.9741); same clusters as the test_common_only run
+      (16-sample block plus P1574A/P1878A, P0366 apart).
+    status: completed_2026-11-16
+
+  - folder: 29run_ck_remap_ibs_three_way
+    summary: >
+      First pass of the three-way IBS view (random vs combine-declared vs CK
+      cohort) on the test_common_only matrices. Combine pairs are expanded from
+      combine_map.tsv groups. Figures used a shared linear histogram axis, so the
+      200,000 random pairs flattened the other two groups; superseded by 30run.
+    entry_nf: workflow/Genetics/subworkflows/tmp/cohort_combine_ibs_three_way.nf
+    job: test_plink
+    source_mod: test_common_only
+    out_mod: ck_remap_ibs_three_way
+    status: superseded_2026-11-16
+
+  - folder: 30run_ck_remap_ibs_three_way_v2
+    summary: >
+      Final three-way IBS view: adds a duplicate-band KDE zoom and an ECDF per
+      metric (new generic plot_ecdf_lines in infra.utils.graph), which is what
+      makes 171 cohort pairs comparable with 200,000 random pairs. Combine pairs
+      come from combine_map.tsv (1361 multi-member groups -> 5139 pairs, 3
+      blocked, 5129 scored as AABBDD).
+    nf_cmd_ref: "doc/progress/2026-11-16.md — NF replay: three-way IBS (random / combine / CK)"
+    entry_nf: workflow/Genetics/subworkflows/tmp/cohort_combine_ibs_three_way.nf
+    job: test_plink
+    source_mod: test_common_only
+    out_mod: ck_remap_ibs_three_way
+    params:
+      cohort_tsv: /data/home/tusr1/git/DBone/src/main/resources/curation_dict/curation_germplasm_combine_sample_ck_remap.tsv
+      combine_map: /data/home/tusr1/git/script/src/resource/sample_combine/combine_map.tsv
+      ploidy_group: AABBDD
+      bins: 60
+    library_python: src/python/genetics/genomics/sample/combine_ibs_validate.py
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/ck_remap_ibs_three_way/
+    note: Live CK distribution figures as of 2026-12-02. Heatmaps stay in stats/ck_remap_ibs.
+    artefacts:
+      - info/ck_remap.three_way.summary.tsv
+      - info/ck_remap.{cohort,combine}.pairs.tsv
+      - info/ck_remap.three_way.inputs.tsv
+      - thresholds/ck_remap.three_way.th.tsv
+      - plots/ck_remap.three_way.{plink_ibs,hom_ibs}.{kde,kde.zoom,ecdf,hist}.png
+      - plots/ck_remap.three_way.hom.{A,B,D}.kde.png
+    outcome: >
+      Median hom-SNP IBS: random 0.8136, combine 0.9893, cohort 0.9930. Combine
+      pairs sit at 1.00 above random p99 and cohort at 0.71; cohort vs combine
+      KS 0.292 (p 5e-13), the gap being P0366 and the P1574A/P1878A pair, not the
+      16-sample block.
+    status: completed_2026-11-16
+
+  - folder: 29run_check_p0255_ibs
+    summary: >
+      IBS among the four check samples (6-371, ABD_0492, ABD_1136, P0255)
+      restricted to the test_common_only variant sites, i.e. the 2,691,959
+      variants in 00data/.../test_plink/process/test_common_only/chrNNN.common.only.pvar.
+      Genotypes come from 04runScreens/31run_check_p0255 (4-taxon FastCall3 scan,
+      all/vLib), not from a re-call, so no production file is read for genotypes.
+    entry: run-local scripts (extract_common_sites.sh, build_pairs.py,
+      compute_ibs_direct.py, summarize_ibs.py)
+    job: test_plink
+    source_mod: test_common_only
+    site_set: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_common_only/chrNNN.common.only.pvar
+    genotype_source: /data/home/tusr1/01projects/vmap4/04runScreens/31run_check_p0255/out/all/gen/VCF
+    artefacts:
+      - info/ibs_direct.pairs.tsv
+      - info/ibs_direct.by_subgenome.tsv
+      - info/check_p0255_ibs.summary.tsv
+      - info/check_p0255_{plink,hom}_ibs.matrix.tsv
+      - info/check_p0255_{ibs,hom_ibs}.heatmap.png
+      - ibs/{A,B,D,Others}.ibs.mibs
+      - ibs_hom_snp/{A,B,D,Others}.ibs_hom_snp.mibs
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/check_p0255_ibs/
+    republish_entry: workflow/Genetics/subworkflows/tmp/check_p0255_ibs_republish.nf
+    republish_run: 37run_check_p0255_ibs_republish
+    pair_plots_run: 38run_check_p0255_pair_plots
+    pair_plots_entry: workflow/Genetics/subworkflows/tmp/pair_ibs_plots.nf
+    pair_plots_publish: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/check_p0255_ibs/plots/pair_plots/
+    note: >
+      Two metrics are stored. The PLINK matrices come from
+      `plink --distance ibs square` on 4-sample bfiles. Because that value shifts
+      with the number of loaded samples (0.958 on a 3-sample subset of the cohort
+      vs 0.982 in the published 7,675-sample matrix for the same pair), the
+      reported numbers use an explicit per-site formula
+      IBS = (n_same + 0.5*n_half)/n_called, which reproduces the published cohort
+      values (A 0.9841 vs 0.9815, B 0.9778 vs 0.9751, D 0.9841 vs 0.9826).
+    status: completed_2026-11-16
+
+  - folder: 31run_ck_remap_pheno_groups
+    summary: >
+      First pass of "do the CK genetic clusters separate phenotypically".
+      P0366 is a single sample and therefore absent from the cluster table;
+      it was folded into the panel, hiding the sample being asked about.
+      Superseded by 32run.
+    entry_nf: workflow/Genetics/subworkflows/tmp/ck_remap_pheno_groups.nf
+    job: phenotype_qc
+    mod: ck_remap_groups
+    status: superseded_2026-11-16
+
+  - folder: 48run_p0255_realign_check
+    summary: >
+      Library-integrity audit and full re-alignment of P0255. Verifies the
+      /mnt/usb3/18T_1/P0255 fastq (gzip CRC), reuses the prebuilt ABD bwa index,
+      and re-runs bwa mem with 64 threads to test whether the
+      archived BAM's 40% mapping rate is an alignment artefact.
+    entry: run-local scripts (prep_ref.sh, realign.sh, run_gzip_test.sh)
+    artefacts:
+      - fastq_qc/P0255_{1,2}.seqkit_stats.tsv
+      - logs/P0255_{1,2}.gziptest.tsv
+      - ref/abd_iwgscV1.fa (plain FASTA, 14.79 GB)
+      - ref_idx/abd_iwgscV1.fa (+ linked amb/ann/bwt/pac/sa)
+      - align/P0255.realign.sorted.bam (+ .bai, flagstat.txt, idxstats.txt, stats.txt)
+    note: >
+      Needs conda env `align` for bwa 0.7.17 and uses `stats` samtools (the
+      align env samtools is broken on libcrypto). Reference is decompressed from
+      the bgzip copy under 00data/03ref/03ABD. No index is built: ref_idx/ links
+      the prebuilt 10kWheat/00data/abd_iwgscV1.fa.gz.{amb,ann,bwt,pac,sa}
+      (ann 14547848638 bp over 45 contigs, identical to our .fai) beside that
+      FASTA. The FASTA (14.79 GB) is run-local and not published.
+    outcome: >
+      64-thread re-alignment reproduced the archived BAM: primary mapping 41.68%
+      (152,454,496 / 365,763,038) against 40.07% archived, with an identical
+      unmapped read set (213,308,542) and an identical MAPQ profile on chr0:1-4Mb
+      (mean 8.0, 82.4% below 20, 14.2% at or above 30). The 9,831,698-read gap is
+      exactly sentieon duplicate removal, all of it from mapped reads. The mapped
+      reads are themselves unusable: 51.67% MAPQ 0, only 18.97% at MAPQ>=30
+      (7.91% of the whole library), 54.4 of 150 bp aligned after clipping and a
+      4.67% error rate; 21-mer overlap between disjoint read subsets implies a
+      source about two orders of magnitude smaller than the wheat genome.
+      Conclusion: the library is not a normal wheat template, so the low rate is
+      not an alignment artefact.
+    status: completed_2026-11-17
+
+  - folder: 49run_p0255_kmer_taxonomy
+    summary: >
+      Alignment-free (MinHash / sourmash) taxonomic screen of the P0255 library,
+      answering which organism the fastq actually comes from without using the
+      wheat reference. Also screens a normal wheat library (P0003) and the CAMP
+      re-sequencing of the same accession (6-371) as controls.
+    entry: run-local scripts (sample_reads.sh, sample_control_random.sh,
+      make_sketches.sh, parallel_get.sh, classify.sh, classify_euk.sh,
+      summarize.py)
+    tools_env: conda kmer (environment_kmer.yml at the repo root)
+    databases:
+      - db/euk-plants.k51.sig.zip: sourmash 2025.01 NCBI eukaryote plants, k=51 scaled=10000, 2245 genomes
+      - db/euk-fungi.k51.sig.zip: same release, fungi
+      - db/euk-other.k51.sig.zip: same release, non-plant non-metazoa eukaryotes
+      - db/refseq-k51.sbt.zip: 2020 RefSeq SBT, k=51; contains no plant genomes
+    artefacts:
+      - results/SUMMARY.tsv
+      - results/*.plants.{search,gather}.csv
+      - results/*.wheatref.search.csv
+      - sketch/*.sig.zip
+    outcome: >
+      P0255 is rice. Containment of its k-mers in the exact FASTA the archived BAM
+      was aligned to is 0.0013, against 0.8469 for the wheat control and 0.8293 for
+      6-371. Gather against the plant set explains 73.6% of the sample and 99.6% of
+      that is Oryza (top hit Oryza nivara, ANI 0.99); Triticum+Aegilops contribute
+      0.17%. Fungi 0.45%, other eukaryotes 0.13%. The accession P0255 is wheat (6-371
+      proves it); the archived library is a rice sample, i.e. a swap.
+    status: completed_2026-11-17
+
+
+  - folder: 50run_kmer_taxonomy_report
+    summary: >
+      Publishes the alignment-free taxonomy screen as a Nextflow entry
+      (subworkflows/tmp/kmer_taxonomy_screen.nf): optional sketching, sourmash
+      search+gather per sample x database, containment in one nominated reference,
+      then tables and figures.
+    entry_nf: workflow/Genetics/subworkflows/tmp/kmer_taxonomy_screen.nf
+    library_python: src/python/genetics/genomics/sample/kmer_taxonomy.py
+    tests: tests/test_kmer_taxonomy.py
+    job: benchmark
+    mod: kmer_taxonomy
+    tools_env: sourmash steps use conda kmer (environment_kmer.yml); the report
+      step uses conda stats because it needs pandas/matplotlib
+    inputs:
+      - signatures: 49run_p0255_kmer_taxonomy/sketch/*.sig.zip
+      - databases: 49run_p0255_kmer_taxonomy/db/euk-{plants,fungi,other}.k51.sig.zip
+      - reference: 49run_p0255_kmer_taxonomy/sketch/wheat_ref.sig.zip
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/kmer_taxonomy/
+    artefacts:
+      - plots/kmer_taxonomy.containment.plants.<sample>.png
+      - plots/kmer_taxonomy.explained_composition.png
+      - plots/kmer_taxonomy.reference_containment.png
+      - info/kmer_taxonomy.{containment,explained,reference_containment}.tsv
+      - info/raw/*.{search,gather}.csv
+    outcome: >
+      Triticeae explains 0.886 of camp_6371 and 0.880 of the normal wheat control,
+      but only 0.001 of P0255, whose k-mer mass is 0.733 Oryza. Containment in
+      abd_iwgscV1 is 0.8293 / 0.8469 / 0.0013 respectively.
+    status: completed_2026-11-18
+
+
+  - folder: 51run_bam_quality_fano_linear
+    summary: >
+      Republish-only entry that adds a linear-y version of the Fano-ratio versus
+      depth panel to the existing bam_quality_screen output, drawn from the
+      published per-sample table so no BAM or mosdepth directory is re-read.
+    entry_nf: workflow/Genetics/subworkflows/tmp/bam_quality_fano_linear_replot.nf
+    library_python: src/python/genetics/genomics/variant/mosdepth_bam_qc_screen.py
+      (replot_fano_depth_linear)
+    job: benchmark
+    mod: popdep_bench
+    input_table: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/info/bam_quality_screen.flagged.tsv
+    artefacts:
+      - plots/bam_quality_screen/bam_quality_screen.fano_ratio_vs_depth.linear.png
+      - logs/bam_quality_screen.fano_linear_replot.log
+    note: >
+      plot_quality_screen now emits both axes on a fresh run; this entry exists for
+      already-screened cohorts. Linear ylim 0-16 covers the observed 0.184-14.27.
+    status: completed_2026-11-18
+
+
+  - folder: 32run_ck_remap_pheno_groups_v2
+    summary: >
+      Final CK cluster-vs-phenotype comparison. Cohort members missing from the
+      group table become their own "unclustered" group, so the 16-sample block,
+      the P1574A/P1878A pair and P0366 are all tested against the panel on
+      heading, height and thousand-grain weight.
+    nf_cmd_ref: "doc/progress/2026-11-16.md — NF replay: CK phenotype by genetic cluster"
+    entry_nf: workflow/Genetics/subworkflows/tmp/ck_remap_pheno_groups.nf
+    module_nf: workflow/Genetics/modules/local/static/phenotype/phenotype_groups.nf
+    library_python: src/python/genetics/phenotype/cohort_consistency.py
+    job: phenotype_qc
+    mod: ck_remap_groups
+    params:
+      groups_tsv: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/ck_remap_ibs/info/ck_remap.sample.cohort_ibs.clusters.tsv
+      n_perm: 2000
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/phenotype_qc/stats/ck_remap_groups/
+    outcome: >
+      No separation. Group means span 0.24 / 0.22 / 0.42 panel SD for heading,
+      height and grain weight, and all three groups share the same displacement
+      from the panel. Only heading shows a group gap (1.16 days, p = 0.003),
+      which is 0.24 panel SD and looks like a CK-slot block effect.
+    status: completed_2026-11-16
+
+  - folder: 33run_ck_pair_plots_smoke
+    summary: >
+      Smoke attempt of the per-pair IBS plots at a 0.9975 threshold. Failed
+      because the pairs-only path had no coverage_min / check_status columns
+      and windowed_hom_ibs required them.
+    entry_nf: workflow/Genetics/subworkflows/tmp/pair_ibs_plots.nf
+    job: test_plink
+    status: failed_2026-11-16
+
+  - folder: 34run_ck_pair_plots_smoke2
+    status: failed_2026-11-16
+    note: Same column requirement; superseded by 35run.
+
+  - folder: 35run_ck_pair_plots_smoke3
+    summary: >
+      Smoke attempt that produced the bundle but published only the summary,
+      because publishDir used `*/*.png` against a pair_plots base instead of
+      `pair_plots/*/*.png`.
+    entry_nf: workflow/Genetics/subworkflows/tmp/pair_ibs_plots.nf
+    status: superseded_2026-11-16
+
+  - folder: 36run_ck_pair_plots_smoke4
+    summary: >
+      Smoke run confirming the `pair_plots/*/*.png` publishDir pattern; wrote
+      one pair bundle to stats/ck_remap_ibs_smoke.
+    entry_nf: workflow/Genetics/subworkflows/tmp/pair_ibs_plots.nf
+    status: completed_2026-11-16
+    note: >
+      Published to stats/ck_remap_ibs_smoke. That directory was removed
+      2026-12-02, and pair_ibs_plots now errors on this out_mod.
+
+  - folder: 37run_ck_pair_plots
+    summary: >
+      The full per-pair IBS figure set for the CK pairs with hom-SNP IBS >= 0.95
+      (121 of 171), published under stats/ck_remap_ibs/plots/pair_plots/. Same
+      bundle as the combine low-IBS track minus pair.segments.tsv.
+    nf_cmd_ref: "doc/progress/2026-11-16.md — NF replay: CK per-pair IBS plots above 0.95"
+    screen: ckpairplots
+    entry_nf: workflow/Genetics/subworkflows/tmp/pair_ibs_plots.nf
+    library_python: src/python/genetics/genomics/sample/combine_low_ibs_segments.py
+    job: test_plink
+    source_mod: test_common_only
+    out_mod: ck_remap_ibs
+    params:
+      pair_table: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/ck_remap_ibs/info/ck_remap.sample.cohort_ibs.pairs.tsv
+      min_hom_ibs: 0.95
+      window_bp: 1000000
+      bin_mb: 1.0
+    publish_stats:
+      - plots/pair_plots/<sample1>__<sample2>/{A,B,D}.png
+      # ibs_track.png was published by this run but deleted on 2026-11-18;
+      # the figure is no longer produced.
+      - plots/pair_plots/<sample1>__<sample2>/bins.{A,B,D}.tsv
+      - plots/pair_plots/<sample1>__<sample2>/pair.summary.tsv
+      - info/pair_plots.pair_summary.tsv
+    outcome: >
+      121 pair folders, 484 PNG, 484 TSV. Per-pair genome hom-SNP IBS
+      0.9894-0.9979 because the CK pairs are bimodal and the 0.95 cutoff only
+      trims the 0.87-0.90 mode.
+    note: >
+      Not republished into stats/ck_remap_ibs after 2026-12-02. pair_ibs_plots
+      errors when out_mod is ck_remap_ibs.
+    status: completed_2026-11-16
+
+  - folder: 38run_ck_pair_plots_negctrl
+    summary: >
+      Negative controls for the CK pair plots: 8 pairs deliberately below the
+      0.95 cutoff, covering both low modes. P0366 against P1878A / P1574A /
+      P0037 / P2083A (its lowest, middle and highest partner) and P1574A
+      against P0726 / P0037 / P1989A / P1959A (the block range). Published to a
+      separate pair_plots_negctrl directory so the 121-pair set is untouched.
+    nf_cmd_ref: "doc/progress/2026-11-16.md — NF replay: CK negative-control pair plots (P0366, P1574A)"
+    entry_nf: workflow/Genetics/subworkflows/tmp/pair_ibs_plots.nf
+    library_python: src/python/genetics/genomics/sample/combine_low_ibs_segments.py
+    job: test_plink
+    source_mod: test_common_only
+    out_mod: ck_remap_ibs
+    params:
+      pair_table: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/ck_remap_ibs/info/ck_remap.sample.cohort_ibs.pairs.tsv
+      pair_plot_dir: pair_plots_negctrl
+      extra_pairs_only: true
+      extra_pairs: "P0366:P1878A,P0366:P1574A,P0366:P0037,P0366:P2083A,P1574A:P0726,P1574A:P0037,P1574A:P1989A,P1574A:P1959A"
+    publish_stats:
+      - plots/pair_plots_negctrl/<sample1>__<sample2>/{A,B,D}.png
+      # ibs_track.png was published by this run but the figure is no longer
+      # produced.
+      - info/pair_plots_negctrl.pair_summary.tsv
+    outcome: >
+      8 pair folders, 32 PNG, 32 TSV, all low hom-SNP IBS. D holds 0.962-0.973
+      while A and B sit at 0.855-0.887; P0366 is uniquely low in B
+      (0.767-0.781).
+    note: Not republished into stats/ck_remap_ibs after 2026-12-02.
+    status: completed_2026-11-16
+
+  - folder: 39run_ck_remap_relatedness
+    summary: >
+      KING IBS0 for the 19 CK samples plus 28 random AABBDD panel samples, to
+      test whether the low CK pair IBS means "same germplasm, different
+      progeny" or "different germplasm". IBS0 is expressed against the median
+      of unrelated pairs in the same matrices.
+    nf_cmd_ref: "doc/progress/2026-11-16.md — NF replay: CK relatedness classes from KING IBS0"
+    entry_nf: workflow/Genetics/subworkflows/tmp/cohort_relatedness_classes.nf
+    library_python: src/python/genetics/genomics/sample/identity.py
+    job: test_plink
+    source_mod: test_common_only
+    out_mod: ck_remap_ibs
+    params:
+      keep_file: keep.ck_random.final.txt
+      cohort_table: /data/home/tusr1/git/DBone/src/main/resources/curation_dict/curation_germplasm_combine_sample_ck_remap.tsv
+    publish_stats:
+      - info/ck_remap.relatedness_baseline.tsv
+      - info/ck_remap.relatedness_classes.tsv
+      - info/ck_remap.relatedness_pairs.tsv
+      - plots/ck_remap.ibs_vs_ibs0.{A,B,D}.png
+      - plots/ck_remap.ibs0_ratio.png
+    outcome: >
+      Unrelated-pair IBS0 is A 0.2651 / B 0.2368 / D 0.0365, so D carries almost
+      no power. The 16 block and P1574A/P1878A are each one genotype (ratio
+      0.02) and are first-degree to each other (0.50 A, 0.55 B) = full-sib
+      level, so "one cross, different lines" explains 18 of 19 slots. P0366 is
+      the exception: A says first-degree (0.41) while B says unrelated (0.85),
+      and its nearest neighbours are the same five non-CK samples in every
+      subgenome.
+    note: >
+      IBS0 figures are not republished into stats/ck_remap_ibs after 2026-12-02.
+      cohort_relatedness_classes errors on that out_mod.
+    status: completed_2026-11-16
+    followups:
+      - artifact: 18stats.genome/39run_ck_remap_relatedness/ck_sample_overview.tsv
+        summary: >
+          Per-sample table for the 19 CK slots: identity, coverage, dedup
+          status, cluster, het rate A/B/D, mean and minimum hom-SNP IBS to the
+          other CK slots, IBS0 ratio A/B/D, and heading / height / grain
+          weight.
+      - finding: >
+          P0366 carries a divergent B segment at 5B:115-245 Mb (0.23 vs
+          0.985-0.997 for every normal CK pair; the same coordinates are
+          0.99 in A and D). Its low B bins have normal n_comp, so this is
+          genotype, not callability.
+
+  - folder: 26run_saturation_uncertainty
+    summary: >
+      Material-sampling uncertainty for the saturation curves. Exports each
+      subgenome pfile sample-major with plink2 --export A, keeps only carrier
+      genotypes as a CSR (site, sample, dosage), then draws 500 (WAP) / 200
+      (hexaploid) random permutations of individuals. One permutation covers every
+      sample size at once: per site the rank of the first carrier gives the MAC>=1
+      discovery point and the arrival rank of the second alt allele gives MAC>=2,
+      so LD and shared ancestry enter the variance. Verified against exhaustive
+      subset enumeration at T=4 and checked against plink2 --geno-counts through
+      the total ALT-allele count.
+    script: saturation_uncertainty_driver.py
+    library_python: src/python/genetics/genomics/variant/saturation_uncertainty.py
+    test: tests/test_saturation_uncertainty.py
+    cohorts:
+      - stem: wap_f3
+        mod: test_wap_f3_refchr
+        total_samples: 2012
+        reps: 500
+      - stem: hex_f3
+        mod: test_hex_f3_refchr
+        total_samples: 7138
+        reps: 200
+    carrier_cache: work_carriers/<stem>.<subgenome>.csr.v2.npz
+    artefacts:
+      - <stem>.analytic.tsv
+      - <stem>.permutations.tsv
+      - <stem>.tsv
+      - <stem>.n95.tsv
+      - <stem>.band.png
+      - <stem>.cv.png
+      - <stem>.ratio.png
+    note: >
+      v1 CSR caches (same name without .v2) came from an attempt that had the
+      plink2 --export A allele direction inverted and the sample index offset; they
+      are stale and were not read. The published figures from 27run were removed
+      2026-12-02. The live saturation comparison is stats/site_saturation_compare.
+    status: completed_2026-11-17
+
+  - folder: 27run_saturation_uncertainty_publish
+    summary: >
+      Publishes the uncertainty summary, the 95% prediction band, the CV and the
+      ratio-to-expectation figures from the tables produced by 26run. The plotting
+      runs inside the process, so published figures come from the pipeline.
+    entry_nf: workflow/Genetics/subworkflows/tmp/saturation_uncertainty_publish.nf
+    job: test_plink
+    mod: saturation_uncertainty
+    params:
+      table_dir: /data/home/tusr1/01projects/vmap4/18stats.genome/26run_saturation_uncertainty
+      cohorts: "wap_f3:WAP panel-filtered:2012,hex_f3:Hexaploid panel-filtered:7138"
+      annotate_sample_size: 2000
+    publish_plots: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/saturation_uncertainty/plots/
+    publish_info: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/saturation_uncertainty/info/
+    note: >
+      Publish tree removed 2026-12-02. saturation_uncertainty_publish.nf now
+      errors and points at site_saturation_compare.nf.
+    status: completed_2026-11-17
+
+  - folder: 61run_rebuild_scan3_merge_chr002
+    summary: >
+      Merged scan3 built from the --blib_MAO 1 rebuild library: FastCall3 -mod scan3
+      with -a 04runScreens/rebuild/vLib/a_iwgscV1.fa.gz, -b all.A.taxaBamMap.txt,
+      -c 2_1_122798052.lib.gz (70,059,217 sites), -o 04runScreens/rebuild/gen
+      (indiCounts, 7,675 taxa) and -p a merge map filtered to those 7,675 sources
+      (5,586 merged taxa; ABD_0915/ABD_0938 absent from the rebuild). New tmp entry
+      rebuild_scan3_merge_region.nf takes the region from -d, so only chr2:1-20 Mb is
+      genotyped (~11 M sites) instead of the full 122.8 Mb chromosome.
+    nf_cmd_ref: "doc/progress/2026-11-19.md — SUPP — MAO=1 rebuild hump, its pooling threshold, and a merged scan3"
+    screen: rb_scan3
+    entry_nf: workflow/Genetics/subworkflows/tmp/rebuild_scan3_merge_region.nf
+    mod: test_rebuild_scan3
+    job: test_plink
+    params:
+      region: 2:1,20000000
+      lib: 04runScreens/rebuild/vLib/2_1_122798052.lib.gz
+      source_dir: 04runScreens/rebuild/gen
+      merge_map: 18stats.genome/61run_rebuild_scan3_merge_chr002/rebuild.A.taxaMergeMap.txt
+      tiger_jar: TIGER_F3_20261028.jar
+      threads: 24
+      memory_gb: 200
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_rebuild_scan3/vcf/
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_rebuild_scan3/logs/
+    note: >
+      Chromosome 2 of the A reference is 122,798,051 bp, so "200 Mb" would be the whole
+      chromosome (~4 days at the measured ~23 kb/min). The 20 Mb prefix is ~14-15 h and
+      ~64 GB. Region is a parameter; change --region to extend or shrink. The screen
+      socket was cleaned mid-run, so monitor run_logs/scan3_merge2.log rather than the
+      console. Nextflow finished 2026-11-20 07:54 with EXIT=0 and 1/1 succeeded;
+      chr002.merged.vcf.gz is published.
+    artefacts:
+      - vcf/chr002.merged.vcf.gz
+      - logs/scan3.merged.log
+      - rebuild.A.taxaMergeMap.txt (filtered merge map, run folder)
+      - filter_merge_map.py
+    status: completed_2026-11-20
+
+  - folder: 62run_ck_jimai22_ibs_v3
+    summary: >
+      Regenerated the CK-remap + Jimai22 cohort IBS heatmap after the axis
+      label change: plain sample IDs on both axes and one tick per row, with
+      P0332 and JZ546 included in the Jimai22 group.
+    nf_cmd_ref: "doc/progress/2026-11-19.md — NF replay: ck jimai22 ibs heatmap labels"
+    entry_nf: workflow/Genetics/subworkflows/tmp/cohort_pair_ibs_compare.nf
+    mod: test_common_only
+    job: test_plink
+    params:
+      cohort_tsv: 18stats.genome/62run_ck_jimai22_ibs_v3/ck_jimai22.cohort.tsv
+      cohort_label: "CK remap + Jimai22 (5)"
+      cohort_output_prefix: ck_jimai22.sample.cohort_ibs
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/ck_remap_ibs/
+    note: >
+      The hom-SNP heatmap remains a live figure. A rerun publishes only
+      *heatmap.png into this tree.
+    status: completed_2026-11-19
+
+  - folder: 63run_combine_gate_design
+    summary: >
+      Publish the combine merge-gate design (window `low` and genome bar) from
+      the existing per-pair 1 Mb window scans of test_common_inter and
+      test_common_only: grouped-bar distributions of window and genome IBS
+      (duplicate noise and informative-site strata, random null, Watkins),
+      the genome-bar trade-off, the segment rate per `low`/`min_run`, and the
+      cross-test-set 1 - AUC comparison. Released keep/merge labels are a
+      reference overlay only.
+    nf_cmd_ref: "doc/progress/2026-11-22.md — NF replay: combine gate design"
+    entry_nf: workflow/Genetics/subworkflows/tmp/combine_gate_design.nf
+    mod: [test_common_inter, test_common_only]
+    job: test_plink
+    params:
+      gate_mods: test_common_inter,test_common_only
+      gate_labels: inter,only
+      gate_decisions: src/resource/sample_combine/combine_map.pair_decisions.tsv
+      gate_lows: 0.99,0.98,0.97,0.96,0.95,0.94,0.93,0.92,0.90,0.88
+      gate_min_runs: 5,10
+      gate_bars: 0.990,0.992,0.994,0.995,0.996,0.997,0.998,0.999,0.9995
+      gate_min_comp: 100
+      gate_min_sites: 500
+      gate_window_bins: 30
+      gate_genome_bins: 60
+      gate_zoom_xlim: 0.98,1.0
+      gate_ratio_low_edge: 0.99
+      gate_ratio_band_width: 0.0005
+      gate_bridge_mins: 0.99,0.985
+      gate_max_gap_windows: 1
+      gate_max_bad_grid: 2,3,5,8,10,15,20,30
+      gate_mismatch_caps: 0,1,2
+      gate_good_floors: ""
+      gate_close_bad_gap_windows: 0
+      gate_track_pairs: ABD_0108__ABD_0208,ABD_0489__P0665
+      gate_track_caps: 0,1
+      gate_cache_dir: 18stats.genome/63run_combine_gate_design/cache
+    publish_stats:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_inter/{plots,info}/
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_only/{plots,info}/
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/combine_gate_design/{plots,info}/
+    note: >
+      The cross-test-set directory was removed 2026-12-02. combine_gate_compare
+      is no longer called. Per-mod figures under stats/test_common_inter and
+      stats/test_common_only stay.
+    status: completed_2026-11-22
+  - folder: 66run_combine_bad_breadth
+    summary: >
+      Evaluates whether "bad breadth" - the share of fixed-size genome regions
+      (5/10/20/50 Mb) containing at least one window that fails the mismatch rule -
+      can serve as a combine gate. Run-local analysis over the published
+      per-window bins; nothing is published to data1.
+    entry_nf: null
+    drivers:
+      - 18stats.genome/66run_combine_bad_breadth/bad_breadth.py
+      - 18stats.genome/66run_combine_bad_breadth/plot_breadth.py
+    inputs:
+      bin_root: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_only/plots
+      decisions: src/resource/sample_combine/combine_map.pair_decisions.v2.tsv
+    outputs:
+      - 18stats.genome/66run_combine_bad_breadth/bad_breadth.per_pair.tsv
+      - 18stats.genome/66run_combine_bad_breadth/breadth.sweep.tsv
+      - 18stats.genome/66run_combine_bad_breadth/breadth.{stacked,vs_pct}{,.residual}.{AABBDD,AABB}.png
+    promoted_to_stage: >
+      Published through workflow/Genetics/subworkflows/tmp/combine_gate_design.nf
+      (process combine_gate_breadth, --gate_breadth) on 2026-11-23; the run-local
+      scripts above remain the exploratory version. Publish targets are the normal
+      stats trees: stats/<mod>/info/...bad_breadth.{per_pair,<ploidies>.sweep}.tsv
+      and stats/<mod>/plots/...bad_breadth.<ploidy>.10Mb{.residual}.stacked.png
+      plus ...10Mb.residual.vs_share.png.
+    metric_definition: >
+      breadth_pct = regions with >=1 bad window / regions with >=1 tested window,
+      a region being bin_start // region_mb within one chromosome and subgenome.
+      A window is bad when n_comp - n_match > 2.
+    conclusion: >
+      Not a new axis. Spearman 0.984 against bad_pct_judged at 10 Mb (0.991 / 0.976
+      / 0.965 at 5 / 20 / 50 Mb), and AUC against the v1 label is worse on the full
+      population (0.0175 vs 0.0053). Inside narrow bad_pct bands the merged and
+      keep-apart breadth medians coincide, so no conditional information is added.
+      Merged max breadth always exceeds keep-apart min at every region size, so no
+      cap separates the classes; a cap low enough to reject the spread-bad pairs
+      also rejects 4 of the 6 hexaploid and 8 of the 11 tetraploid pairs v2 newly
+      merges.
+    status: completed_2026-11-23
+
+  - folder: 67run_combine_bad_pct_vs_het
+    summary: >
+      Tests whether the combine bad-share cap should scale with the merged pair's
+      heterozygosity instead of the fixed 3.0 % / 0.5 %. Joins the v2 pair
+      decisions to the per-sample heterozygosity of the same test set each pair
+      was measured on, sweeps candidate caps only inside the bar+block residual
+      where the share is the sole decider, and adds a within-pair A/B/D
+      sub-genome test that is free of between-germplasm divergence. Run-local
+      analysis over published tables; nothing is published to data1.
+    entry_nf: null
+    drivers:
+      - 18stats.genome/67run_combine_bad_pct_vs_het/bad_pct_vs_het.py
+    inputs:
+      decisions: src/resource/sample_combine/combine_map.pair_decisions.v2.tsv
+      het: >-
+        /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/{test_common_only,test_common_inter}/info/<A|B|D>.sample.het.rate.info.tsv
+      subgenome_metrics: >-
+        /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_only/info/all.sample.combine_gate.ibs1_runs.per_subgenome.tsv
+    outputs:
+      - 18stats.genome/67run_combine_bad_pct_vs_het/bad_pct_vs_het.per_pair.tsv
+      - 18stats.genome/67run_combine_bad_pct_vs_het/bad_pct_vs_het.residual.tsv
+      - 18stats.genome/67run_combine_bad_pct_vs_het/cap_recommendation.tsv
+      - 18stats.genome/67run_combine_bad_pct_vs_het/subgenome_within_pair.stats.tsv
+      - 18stats.genome/67run_combine_bad_pct_vs_het/report.md
+      - 18stats.genome/67run_combine_bad_pct_vs_het/het_vs_badpct.<ploidy>{,.residual}.png
+      - 18stats.genome/67run_combine_bad_pct_vs_het/k_sweep.<ploidy>.png
+    conclusion: >
+      bad_pct does rise with merged heterozygosity, and the within-pair sub-genome
+      slope (+1.18 pp bad share per pp het, p=1e-45) rules out a pure
+      between-germplasm confound. Inside the bar+block residual the local slope is
+      only +0.60 pp per pp (bootstrap 95 % CI 0.50-0.69), so the recommended
+      hexaploid cap is `bad_pct <= 0.53 + 0.60 * het_pct`, i.e. 3.0 % at the
+      cohort mean 4.1 % and 1.7 / 2.3 / 3.5 % at 2 / 3 / 5 %. It merges 315
+      hexaploid pairs against 309 for the fixed cap, changes 6 pairs, loses no
+      released merge, and still rejects the worst pair. AABB has no within-pair
+      signal (slope -0.25, p=0.31) and a narrow het range, so 3.0 % stays; DD
+      stays at 0.5 % (non-binding, 3 survivors).
+    status: completed_2026-11-23
+
+  - folder: 65run_combine_map_v2
+    summary: >
+      Builds the v2 germplasm combine map and the release tables from it: applies
+      the per-ploidy three-way gate (judged bad share + longest bad block + pooled
+      hom-SNP IBS, each read on the test set that can resolve it) to every
+      candidate pair, rebuilds the connected components per curated germplasm, and
+      writes the per-sub-genome TIGER merge map plus a taxaBamMap keyed by merged
+      taxon. Run-local driver only; all logic lives in the library module.
+    entry_nf: null
+    driver: 18stats.genome/65run_combine_map_v2/build_combine_map_v2.py
+    module: src/python/genetics/genomics/sample/combine_map_v2.py
+    params:
+      stats_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats
+      tbm_dir: /data/home/tusr1/01projects/vmap4/00data/05taxaBamMap
+      taxa_map: final.ALL.taxaBamMap.txt
+      decisions: src/resource/sample_combine/combine_map.pair_decisions.tsv
+      rule: "mismatch<=2"
+    gate:
+      AABBDD: "test_common_only, ibs>=0.996, longest<=8 Mb, bad_pct<=4.2"
+      AABB: "test_common_only, ibs>=0.996, longest<=8 Mb, bad_pct<=4.2"
+      DD: "test_common_inter, ibs>=0.996, longest<=8 Mb, bad_pct<=0.5"
+      AA: "excluded by policy (never merges)"
+      watkins_only: "merges on curation, no window scan"
+    naming:
+      - "--suffix '' writes the release names and replaces the v1 files; the"
+      - "default '--suffix .v2' keeps a parallel set beside them."
+      - "With no suffix the pair audit is combine_map.pair_decisions.gated.tsv,"
+      - "because combine_map.pair_decisions.tsv is this build's input."
+    outputs:
+      - src/resource/sample_combine/combine_map.pair_decisions.gated.tsv
+      - src/resource/sample_combine/combine_map.gate_summary.tsv
+      - src/resource/sample_combine/combine_map.tsv
+      - src/resource/sample_combine/final.<A|B|D|ALL>.taxaMergeMap.txt
+      - 01projects/vmap4/00data/05taxaBamMap/final.<A|B|D|ALL>.taxaBamMap.txt
+      - 01projects/vmap4/00data/05taxaBamMap/final.<A|B|D|ALL>.{taxaBamMap.audit.tsv,taxaMergeMap.txt}
+    result_2026_11_23_pct4.2:
+      merged_pairs: "5115 (v1 5136 of 5665 candidates)"
+      AABBDD: "320 merged of 843 (v1 354)"
+      AABB: "20 merged of 37 (v1 7)"
+      DD: "3 merged of 5 (v1 3)"
+      AA: "0 merged of 2 (never)"
+      watkins: "4772 merged of 4778 on curation"
+      combine_map_rows: "6211 rows / 8288 members / 1352 multi-member"
+      previous_3pct: "6211+14 rows / 1338 multi-member; AABBDD 309, AABB 17"
+    notes:
+      - The emitted taxaMergeMap and taxaBamMap list identical taxon names per
+        sub-genome, because both come from the same sub-genome subset, so a merge
+        spanning sub-genomes is dropped from each and its members return as
+        singletons.
+      - The unsuffixed run replaces the v1 snapshots in place, which is safe
+        because each sub-genome's input map is read before that sub-genome's
+        output is written. Pre-rebuild copies are kept as
+        *.bak20261123 under 00data/05taxaBamMap.
+      - src/resource/sample_combine/fastcall3_scan3_merge_map.*.tsv were derived
+        from the 2026-10-28 merge maps and are stale since this rebuild.
+    status: completed_2026-11-23
+
+  - folder: 64run_combine_three_gate
+    summary: >
+      Redraw only the three-gate panels for the combine decision from the
+      per-pair tables of 63run: three-metric scatter (total bad length, longest
+      bad block, worst-subgenome genome hom-SNP IBS) from three camera angles,
+      the three pairwise 2-D projections, a verdict grid over every
+      (total, longest, genome bar) combination per reference population, and an
+      unlabeled bin table showing each metric's released merge/keep split so the
+      cliff can be read without treating the v1 label as ground truth.
+    nf_cmd_ref: "doc/progress/2026-11-22.md — NF replay: combine three-gate view"
+    entry_nf: workflow/Genetics/subworkflows/tmp/combine_gate_design.nf
+    mod: [test_common_inter, test_common_only]
+    job: test_plink
+    params:
+      gate_mods: test_common_inter,test_common_only
+      gate_labels: inter,only
+      gate_three_only: true
+      gate_three_ploidies: AABBDD,AABB,AA,DD
+      gate_three_rules: "mismatch<=2,mismatch<=1"
+      gate_three_total_caps: 200,300,350,400,500,600
+      gate_three_longest_caps: 3,5,8,10,20,50
+      gate_three_bars: 0.985,0.990,0.994,0.995,0.996,0.997
+      gate_three_candidate_total: 400
+      gate_three_candidate_longest: 5
+      gate_candidate_longest_by_ploidy: AABBDD=30,AABB=5,DD=2,AA=5
+      gate_three_genome_metric: pooled
+      gate_three_candidate_bar: 0.996
+      gate_three_display_total: 1000
+      gate_three_display_longest: 100
+      gate_three_display_genome_min: 0.9
+      gate_relax: true
+      gate_drill: true
+      gate_drill_ploidies: AABBDD
+      gate_drill_rule: mismatch<=2
+      gate_drill_bar_from: 0.996
+      gate_drill_bar_to: 0.994
+      gate_drill_pair_folders: dup=pair_plots_negctrl,fail=pair_plots
+      gate_candidate_share_by_ploidy: AABBDD=0.03,AABB=0.035,DD=0.005
+      gate_candidate_total_by_ploidy: AA=400
+      gate_judged: true
+      gate_judged_ploidies: AABBDD,AABB,AA,DD
+      gate_judged_rules: mismatch<=2
+      gate_judged_caps: 0.005,0.01,0.015,0.02,0.025,0.03,0.035,0.04,0.05
+      gate_judged_candidate_share: ""
+      gate_judged_display_pct: 20
+      gate_judged_bin_pct: 0.5
+      gate_judged_zoom_pct: 10
+      gate_judged_zoom_bin_pct: 0.1
+    publish_stats:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_inter/{plots,info}/
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_only/{plots,info}/
+    extra_outputs:
+      - "{plots}/all.sample.combine_gate.<label>.<rule>.relaxation.<ploidy>.{longest_bad_mb,genome_pooled}.{zoom,wide,is_deciding}.png"
+      - "{plots}/all.sample.combine_gate.<label>.<rule>.relaxation.<ploidy>.genome_pooled.{zoom,wide}.linear_y.png"
+      - "{info}/all.sample.combine_gate.<label>.<rule>.relaxation.<ploidy>.sweep.tsv"
+      - "{plots}/all.sample.combine_gate.<label>.<rule>.pair_ibs.<pair>.{A,B,D,genome}{,.full}.png"
+      - "{info}/all.sample.combine_gate.<label>.<rule>.bar_relax.<bar>.{pairs,window_ibs}.tsv"
+      - "{plots}/all.sample.combine_gate.<label>.<rule>.judged_bad_share.<ploidy>.{ibs1_runs.bad_pct_judged.stacked,ibs1_runs.bad_pct_judged.stacked.zoom,ibs1_runs.bad_pct_judged.stacked.zoom.linear_y,vs_span_share,share_vs_pooled}.png"
+      - "{info}/all.sample.combine_gate.<label>.<rule>.judged_bad_share.<ploidy>.sweep.tsv"
+    status: completed_2026-11-22
+    follow_up: >
+      Watkins high-coverage scan (added 2026-11-23) ran from this same cwd with
+      `-resume`, because only the new `combine_gate_watkins` stage was pending:
+      `--gate_watkins_pairs_tsv` takes sample1/sample2 plus coverage1/coverage2,
+      subsets the three bfiles with `--keep`, and scores the cohort with the
+      published window parameters. Panels redraw from the published per-pair
+      table via `--gate_watkins_panels_only` without repeating the scan.
+      Relaxation study (combine_gate_relax, added 2026-11-22): one knob at a time,
+      the other two caps held at their candidates, so each row/panel answers "if I
+      move only this cap, what changes". Adopted setting: longest ceiling 8 Mb for
+      the judged bad share, with longest kept as a structural net: AABBDD
+      share<=3% & longest<=30 Mb, AABB share<=3.5% & longest<=5 Mb, DD
+      share<=0.5% & longest<=2 Mb, all with pooled>=0.996. On `only` that is
+      328+6 / 6+10 / 3+1, against 304+8 / 6+11 / 3+2 for the total-based gate.
+      The share replaces the total cap (redundant: no duplicate with a passing
+      share has total>600 Mb) but not the block cap, which catches single
+      30-186 Mb anomalies the share averages away. The share is test-set specific
+      (1.25% median on `only`, 0.025% on `inter`) and must be re-derived per set;
+      pooled cannot be lowered (0.9955 admits 2 more keep-apart pairs) or raised
+      (0.997 costs 28 duplicates). Bar frames publish a `.linear_y` copy next to the log-count one,
+      and the 0.99-1.000 zoom drops out-of-frame pairs (stated in the axis label)
+      instead of pooling them, because 385 of 843 hexaploid pairs sit below 0.99.
+
+  - folder: 73run_inter_aa_dd_panels
+    summary: >
+      Re-publish the test_common_inter bad-share and relaxation panels so AA and
+      DD are complete, and carry the histogram-stacking fix into every panel.
+    entry_nf: workflow/Genetics/subworkflows/tmp/combine_gate_design.nf
+    mod: [test_common_inter]
+    job: test_plink
+    params:
+      gate_mods: test_common_inter
+      gate_labels: inter
+      gate_bridge_mins: 0.99
+      gate_three_only: true
+      gate_three_ploidies: AABBDD,AABB,AA,DD
+      gate_three_rules: mismatch<=2
+      gate_relax: true
+      gate_judged: true
+      gate_judged_ploidies: AABBDD,AABB,AA,DD
+      gate_candidate_share_by_ploidy: AABBDD=0.03,AABB=0.035,DD=0.005
+      gate_candidate_longest_by_ploidy: AABBDD=30,AABB=5,DD=2,AA=5
+      gate_three_candidate_bar: 0.996
+      gate_three_genome_metric: pooled
+    publish_stats:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_inter/{plots,info}/
+    note: >
+      AA gained 11 panels it had never had (4 bad-share, 7 relaxation). It was
+      suppressed by a `window_set.nunique() < 2` guard in both reports: AA is
+      excluded by policy, so it can never have a released-merge row. The panels
+      are now drawn from the single class and the title names the absent one.
+      DD gained `relaxation.DD.longest_bad_mb.is_deciding`, which needed the same
+      relaxation: its two keep-apart pairs both sit below the 0.996 bar, so the
+      residual held one class. AA still has no longest-is-deciding panel and no
+      share_vs_pooled, both correct - no AA pair clears the bar, and AA has no
+      share cap in the gate.
+    status: completed_2026-11-23
+
+  - folder: 74run_only_relax_fix
+    summary: >
+      Same two stages for test_common_only, needed because a stacking bug in
+      `_relaxation_figures` had made every relaxation histogram draw all pairs
+      twice instead of splitting merge from keep.
+    entry_nf: workflow/Genetics/subworkflows/tmp/combine_gate_design.nf
+    mod: [test_common_only]
+    job: test_plink
+    params:
+      gate_mods: test_common_only
+      gate_labels: only
+      gate_bridge_mins: 0.985
+      gate_three_only: true
+      gate_relax: true
+      gate_judged: true
+      gate_judged_ploidies: AA,DD
+    publish_stats:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_only/{plots,info}/
+    note: >
+      The bug: the inner `_counts` accepted a `population` argument and never used
+      it, so both series were the histogram of all pairs - each bar double height,
+      only the upper colour visible. Confirmed from the caller (merge and keep
+      summed to 843/843 on AABBDD). Fixed by masking on `values.index`, which also
+      keeps the residual panels correct because their values come from a smaller
+      frame. Sweep tables were never affected, so every threshold conclusion
+      stands; only the panels lacked the contrast.
+    status: completed_2026-11-23
+
+  - folder: 72run_combine_project_summary
+    summary: >
+      Per-project row and merge-group counts of the release combine map, v1
+      against the current gate, in the table shape used when describing the
+      release (project / germplasm / bams / rows / groups).
+    entry_py: 72run_combine_project_summary/build_project_summary.py
+    inputs:
+      v1: src/resource/sample_combine/combine_map.tsv at HEAD (git show)
+      v2: src/resource/sample_combine/combine_map.tsv (current release)
+    outputs:
+      - 72run_combine_project_summary/project_summary.tsv
+    note: >
+      A row is attributed by its `sources` column, and the rule is asserted
+      against the published v1 figures (4,077 / 786 / 289 / 1,044 rows; 319 / 0 /
+      0 / 1,042 groups) so a drift fails instead of producing a plausible table.
+      WAP and VMap3 share one bucket because a row may hold members of both; the
+      VMap3-only subset is printed separately (v2: 2,085 rows / 35 groups).
+      Result v1 -> 4.2 %: rows 6,196 -> 6,211, groups 1,361 -> 1,352. IPK does not
+      merge at all under the adopted gate - all 11 IPK pairs sit at pooled IBS
+      0.837-0.9936, below the 0.996 floor - whereas the 60run audit's 0.990
+      hexaploid bar had given it 2 groups.
+    status: completed_2026-11-23
+
+  - folder: 71run_scan3_subset_refresh
+    summary: >
+      Re-cut the TIGER `-mod scan3` merge-map subsets from the current release
+      merge maps, after the 4.2 % rebuild made the 2026-10-28 subsets stale. Also
+      the run that established the old generator can no longer be used.
+    entry_py: 71run_scan3_subset_refresh/recut_scan3_subsets.py
+    inputs:
+      merge_maps: src/resource/sample_combine/final.<A|B|D|ALL>.taxaMergeMap.txt
+      combine_map: src/resource/sample_combine/combine_map.tsv
+    outputs:
+      - src/resource/sample_combine/fastcall3_scan3_merge_map.<A|B|D|ALL>.tsv
+    note: >
+      A line qualifies when it has two or more sources, which is exactly what
+      `-mod scan3` on the old jar accepts, so no taxaBamMap lookup is needed. The
+      script asserts the ALL count equals the multi-member component count of
+      `combine_map.tsv` (1,352), which is what makes a silently truncated subset
+      fail rather than publish. Supersedes
+      `16stats.genome/40run_combine_map/build_scan3_merge_map.py` for this
+      purpose: that script resolves members against
+      `final.<sg>.taxaBamMap.txt`, which is now keyed by merged taxon name, so it
+      emits every taxon as a singleton (see the `out/` folder here).
+    status: completed_2026-11-23
+
+  - folder: 70run_combine_pct4
+    summary: >
+      Single-knob sensitivity: the v2 polyploid bad-share cap moved from 3 % to
+      4 % with the identity bar and the block cap held, to check whether the
+      adopted ceiling is cutting a cluster or a tail. Same library and rule table
+      as the release.
+    entry_py: 70run_combine_pct4/analyze_pct4.py
+    inputs:
+      decisions: src/resource/sample_combine/combine_map.pair_decisions.tsv
+      per_pair_only: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_only/info/all.sample.combine_gate.ibs1_runs.per_pair.tsv
+      per_pair_inter: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_inter/info/all.sample.combine_gate.ibs1_runs.per_pair.tsv
+    library: src/python/genetics/genomics/sample/combine_map_v2.py
+    outputs:
+      - "pct4.vs_adopted.summary.tsv (per ploidy plus combined, with component counts)"
+      - "pct4.vs_adopted.pairs.tsv (all 13 admitted pairs with judged span and thin depth)"
+      - "pct4.vs_adopted.bands.tsv (admissions by their share band)"
+    note: >
+      AABBDD 309 -> 319 and AABB 17 -> 20, 13 admitted and none blocked, because
+      all 13 fail only the share under 3 %. The cap is on a plateau: 3.75 %, 4.0 %
+      and 4.249 % admit the same 13, and nothing more is admitted up to 6 %, since
+      past ~4.2 % the identity bar and block cap take over. That is why the exact
+      value barely matters and why 4 % is safe rather than marginal. The >=2x
+      Watkins q90 share (4.484 %) sits inside the same plateau.
+    status: completed_2026-11-23
+
+  - folder: 69run_combine_watkins_q75
+    summary: >
+      Counterfactual gate: what the hexaploid release looks like if the three
+      AABBDD caps are taken from the 75th centile of the high-coverage Watkins
+      pairs instead of the adopted 0.996 / 8 Mb / 3.0 %. Run-local driver reuses
+      `evaluate_pairs_v2` with a substituted rule table, so the verdict logic is
+      the release's, not a reimplementation.
+    entry_py: 69run_combine_watkins_q75/compare_watkins_q75.py
+    inputs:
+      decisions: src/resource/sample_combine/combine_map.pair_decisions.tsv
+      per_pair_only: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_only/info/all.sample.combine_gate.ibs1_runs.per_pair.tsv
+      per_pair_inter: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_inter/info/all.sample.combine_gate.ibs1_runs.per_pair.tsv
+      watkins_per_pair: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_only/info/all.sample.combine_gate.watkins_highcov.per_pair.tsv
+    library: src/python/genetics/genomics/sample/combine_map_v2.py
+    entry_py_flips: 69run_combine_watkins_q75/list_q75_flips.py
+    outputs:
+      - "watkins_q75.vs_adopted.summary.tsv (one row per scenario: adoption, >=1x centiles, >=3x centiles)"
+      - "watkins_q75.vs_adopted.pairs.tsv (the 38 AABBDD pairs whose verdict flips)"
+      - "watkins_q75.vs_adopted.merges.tsv (merged components under the >=1x centile gate)"
+      - "aabbdd.q75_flips.tsv (flip pairs with the responsible ceiling and thinner depth)"
+      - "aabbdd.q75_flips.ge2x.tsv / .summary.ge2x.tsv (same, with the >=2x centiles)"
+      - "watkins_q75.all_scenarios.flips.tsv (every scenario's flips in one table)"
+      - "aabbdd.q75_flips.summary.tsv (counts per flip direction and condition)"
+      - "aabbdd.coverage.tsv / .summary.tsv (thinner-endpoint depth for all 843 AABBDD pairs)"
+    note: >
+      Centiles are recomputed from the Watkins per-pair table at a stated depth
+      floor rather than read from the published `quantiles.tsv`, because the
+      finding is that they move with depth: q75 identity 0.99534 at >=1x, 0.99695
+      at >=2x, 0.99734 at >=3x, 0.99778 at >=5x; q75 share 4.12 / 2.68 / 2.31 /
+      1.85 %. The block centile does not move at all (6 Mb at >=1x and >=2x, 5 Mb
+      at >=3x), because 4-6 Mb artefacts are a property of the assemblies rather
+      than of the read depth. A germplasm property would not move with sequencing
+      effort, so the identity and share centiles describe the measurement.
+      Outcome per floor on AABBDD: >=1x 323 merges (+26/-12), >=2x 263 (-46/+0),
+      >=3x 226 (-83/+0). Only the loosest floor swaps pairs; the stricter two are
+      pure tightening, and every blocked pair would clear all three adopted caps.
+    status: completed_2026-11-23
+
+  - folder: 68run_combine_judged_zoom_drop
+    summary: >
+      Re-render of the judged bad-share panels for `test_common_only` from the
+      per-pair table already published by 63run. The 0-10 % linear-count zoom now
+      leaves the pairs above its ceiling out of the histogram instead of pooling
+      them into the last bar: on `only` / `mismatch<=2` the tail is 350 of 843
+      hexaploid pairs (302 above 20 %), and the pooled bar set the count axis so
+      the band the frame exists for was drawn at a few pixels. Nothing else is
+      re-rendered; the other judged frames and the three-gate panels are untouched.
+    nf_cmd_ref: "doc/progress/2026-11-23.md — NF replay: judged bad-share linear zoom, judged stage only"
+    entry_nf: workflow/Genetics/subworkflows/tmp/combine_gate_design.nf
+    mod: [test_common_only]
+    job: test_plink
+    params:
+      gate_mods: test_common_only
+      gate_labels: only
+      gate_bridge_mins: 0.985
+      gate_judged_only: true
+      gate_judged_ploidies: AABBDD,AABB,DD
+      gate_judged_rules: mismatch<=2
+      gate_judged_zoom_pct: 10
+      gate_judged_zoom_bin_pct: 0.1
+      gate_judged_zoom_drop_outside: true
+    inputs:
+      per_pair: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_only/info/all.sample.combine_gate.ibs1_runs.per_pair.tsv
+      decisions: src/resource/sample_combine/combine_map.pair_decisions.tsv
+      ploidy_samples: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_only/info/all.sample.identity.ploidy_group_ibs.samples.tsv
+    library: src/python/genetics/genomics/sample/combine_gate_design.py
+    publish_stats:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_common_only/{plots,info}/
+    republished:
+      - "{plots}/all.sample.combine_gate.only.mismatch2.judged_bad_share.<ploidy>.ibs1_runs.bad_pct_judged.stacked.zoom.linear_y.png"
+    params_added:
+      - gate_judged_only
+      - gate_judged_zoom_drop_outside
+    note: >
+      `--gate_judged_only` reuses the published per-pair table and skips the
+      three-gate / relaxation / breadth / drill / compare stages, so a restyle of
+      this one stage cannot rewrite the rest of the design. The DD frame is
+      unchanged by the flag: its five pairs all sit inside 0-10 %.
+    status: completed_2026-11-23
+
+  - folder: 75run_release_filter_smoke
+    summary: >
+      Smoke of partial_task release_filter on chr043 + chr044 (Others) with
+      F from chr044. Published to the scratch job benchmark, mod
+      release_filter_smoke, so it does not seed v1_filtered.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: release_filter
+    job: benchmark
+    mod: release_filter_smoke
+    params: {release_filter_source_dir: test_plink/process/main_v1, release_filter_chromosomes: '43,44', release_filter_f_panel_chr: 'Others:44', release_filter_publish_mode: copy}
+    publish: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/{process,stats}/release_filter_smoke
+    nf_cmd_ref: "doc/progress/2026-12-03.md — NF replay: release_filter smoke chr043 chr044"
+    status: completed_2026-12-03
+
+  - folder: 76run_v1_filtered
+    summary: >
+      Full release_filter run main_v1 -> test_plink/process/v1_filtered. Stopped
+      on 2026-12-03 before any chromosome published, because the D-subgenome F
+      recomputed on the kept samples was 0.253. Only process/v1_filtered/sample
+      (keep lists, sample tables, D.f_panel.txt, D.het) and logs/ were written.
+      fcheck/ holds a scratch D F on PopDep keep80 sites (0.572).
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: release_filter
+    job: test_plink
+    mod: v1_filtered
+    work_dir: /data1/dazheng_tusr1/nf_work/76run_v1_filtered
+    screen: v1_filtered
+    params: {release_filter_max_forks: 4}
+    nf_cmd_ref: "doc/progress/2026-12-03.md — NF replay: release_filter v1_filtered full run"
+    status: stopped_2026-12-03_f_panel_review
+
+  - folder: 77run_release_filter_smoke_nohet
+    summary: >
+      Smoke of release_filter without the het step (default
+      release_filter_het_filter=false, min depth 1x, wj_ hexaploid) on chr043.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: release_filter
+    job: benchmark
+    mod: release_filter_smoke_nohet
+    params: {release_filter_source_dir: test_plink/process/main_v1, release_filter_chromosomes: '43', release_filter_publish_mode: copy}
+    publish: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/{process,stats}/release_filter_smoke_nohet
+    nf_cmd_ref: "doc/progress/2026-12-03.md — NF replay: release_filter no-het smoke chr043"
+    status: completed_2026-12-03
+
+  - folder: 78run_v1_filtered
+    summary: >
+      Full release_filter run main_v1 -> test_plink/process/v1_filtered with
+      defaults: depth >= 1x, MAC >= 5, PopDep keep80, no het step.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: release_filter
+    job: test_plink
+    mod: v1_filtered
+    work_dir: /data1/dazheng_tusr1/nf_work/78run_v1_filtered
+    screen: v1_filtered
+    params: {release_filter_max_forks: 4}
+    nf_cmd_ref: "doc/progress/2026-12-03.md — NF replay: release_filter v1_filtered no-het full run"
+    status: completed_2026-12-03
+
+  - folder: 79run_v2_filtered
+    summary: >
+      Drop I/D indels from test_plink/process/v1_filtered into v2_filtered with
+      plink2 --snps-only just-acgt. 16 chromosomes at 8 threads. Does not
+      repeat the sample, MAC or PopDep filters. Counts append n_snp and the
+      step figure adds Indels removed after PopDep keep80.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: release_indel_filter
+    job: test_plink
+    mod: v2_filtered
+    work_dir: /data1/dazheng_tusr1/nf_work/79run_v2_filtered
+    screen: v2_filtered
+    params: {release_indel_source_mod: v1_filtered, release_indel_threads: 8, release_indel_max_forks: 16}
+    nf_cmd_ref: "doc/progress/2026-12-05.md — NF replay: v2_filtered drop indels"
+    status: completed_2026-12-05
+
+  - folder: 80run_test_v2_common
+    summary: >
+      2,000,000 random MAF >= 0.05 sites from test_plink/process/v2_filtered,
+      merged to {A,B,D,Others}_test.plink2. Then MAF windows 0-0.01, 0-0.1,
+      0-0.5 and MAC vs P(het | carries minor allele) at 0-100, 0-200, 0-500,
+      0-1000 with the excess-het line from each subgenome median F.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: test_v2_common
+    job: test_plink
+    mod: test_v2_common
+    work_dir: /data1/dazheng_tusr1/nf_work/80run_test_v2_common
+    screen: test_v2_common
+    params: {test_v2_common_source_mod: v2_filtered, test_v2_common_maf: 0.05, test_v2_common_target_n: 2000000, test_v2_common_threads: 8, test_v2_common_max_forks: 16, het_source_mod: test_v2_common, maf_plot_ranges: "0.01,0.1,0.5"}
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: test_v2_common"
+    status: completed_2026-12-07
+
+  - folder: 81run_test_v2_inbreeding
+    summary: >
+      Hardlink the 2,000,000-site test_v2_common panel into process/test_v2.
+      Compare pooled plink2 --het F with the per-chromosome median and
+      leave-one-chromosome-out F, and redraw the carrier-het heatmap at
+      y-bin width 0.01. Does not redraw the MAF windows.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: test_v2_inbreeding
+    job: test_plink
+    mod: test_v2
+    work_dir: /data1/dazheng_tusr1/nf_work/81run_test_v2_inbreeding
+    screen: test_v2
+    params: {test_v2_source_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_v2_common, carrier_het_bin_width: 0.01, inbreeding_min_obs: 100}
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: test_v2 inbreeding"
+    status: completed_2026-12-07
+
+  - folder: 82run_test_v2_common_inbreeding
+    summary: >
+      Republish inbreeding figures for the MAF >= 0.05 panel onto
+      stats/test_v2_common. Pooled F, per-chromosome median, and
+      leave-one-chromosome-out F. Does not draw the MAF or carrier-het figures.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: test_v2_inbreeding
+    job: test_plink
+    mod: test_v2_common
+    work_dir: /data1/dazheng_tusr1/nf_work/82run_test_v2_common_inbreeding
+    screen: f_common
+    params: {test_v2_source_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_v2_common, inbreeding_min_obs: 100}
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: test_v2_common inbreeding"
+    status: completed_2026-12-07
+
+  - folder: 83run_test_v2
+    summary: >
+      Draw 2,000,000 random sites from test_plink/process/v2_filtered with no
+      MAF filter. MAF windows 0-0.01, 0-0.1, 0-0.5 and MAC vs carrier-het
+      heatmaps at y-bin 0.01. The excess-het line uses the test_v2_common median F.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: test_v2
+    job: test_plink
+    mod: test_v2
+    work_dir: /data1/dazheng_tusr1/nf_work/83run_test_v2
+    screen: test_v2
+    params: {test_v2_draw_source_mod: v2_filtered, test_v2_target_n: 2000000, test_v2_threads: 8, test_v2_max_forks: 16, maf_plot_ranges: "0.01,0.1,0.5", carrier_het_bin_width: 0.01}
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: test_v2 draw"
+    status: completed_2026-12-07
+
+  - folder: 84run_test_v2_carrier_het
+    summary: >
+      Redraw the test_v2 carrier-het heatmaps with F fixed at 0.9 and excess-het
+      lines at P 1e-6, 1e-5, 1e-4, 1e-3, 1e-2 and 0.1. Y bin width 0.01.
+      Reads the published gcount files; does not redraw the sites.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: test_v2_carrier_het
+    job: test_plink
+    mod: test_v2
+    work_dir: /data1/dazheng_tusr1/nf_work/84run_test_v2_carrier_het
+    screen: test_v2_carrier
+    params: {carrier_het_f: 0.9, carrier_het_alphas: "1e-6,1e-5,1e-4,1e-3,1e-2,0.1", carrier_het_bin_width: 0.01}
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: test_v2 carrier het lines"
+    status: completed_2026-12-07
+
+  - folder: 85run_test_v2_carrier_het
+    summary: >
+      Redraw the test_v2 carrier-het heatmaps with F fixed at 0.9 and excess-het
+      lines at P 0.1, 1e-3, 1e-6, 1e-8, 1e-10 and 1e-12. Y bin width 0.01.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: test_v2_carrier_het
+    job: test_plink
+    mod: test_v2
+    work_dir: /data1/dazheng_tusr1/nf_work/85run_test_v2_carrier_het
+    screen: test_v2_carrier
+    params: {carrier_het_f: 0.9, carrier_het_alphas: "0.1,1e-3,1e-6,1e-8,1e-10,1e-12", carrier_het_bin_width: 0.01}
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: test_v2 carrier het lines redraw"
+    status: completed_2026-12-07
+
+  - folder: 86run_test_v2_mac_h
+    summary: >
+      Add MAC vs heterozygous sample count heatmaps for test_v2 at MAC
+      0-100, 0-200, 0-500 and 0-1000. Same F=0.9 and P lines as the
+      carrier-het figures (0.1, 1e-3, 1e-6, 1e-8, 1e-10, 1e-12).
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: test_v2_carrier_het
+    job: test_plink
+    mod: test_v2
+    work_dir: /data1/dazheng_tusr1/nf_work/86run_test_v2_mac_h
+    screen: test_v2_h
+    params: {carrier_het_f: 0.9, carrier_het_alphas: "0.1,1e-3,1e-6,1e-8,1e-10,1e-12", carrier_het_bin_width: 0.01}
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: test_v2 mac h heatmaps"
+    status: completed_2026-12-07
+
+  - folder: 87run_test_v2_maf_het
+    summary: >
+      Add MAF vs heterozygosity frequency heatmaps for test_v2 at MAF
+      0-0.01, 0-0.1 and 0-0.5. Same F=0.9 and P lines as the carrier-het
+      figures (0.1, 1e-3, 1e-6, 1e-8, 1e-10, 1e-12).
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: test_v2_carrier_het
+    job: test_plink
+    mod: test_v2
+    work_dir: /data1/dazheng_tusr1/nf_work/87run_test_v2_maf_het
+    screen: test_v2_maf
+    params: {carrier_het_f: 0.9, carrier_het_alphas: "0.1,1e-3,1e-6,1e-8,1e-10,1e-12", carrier_het_bin_width: 0.01, maf_plot_ranges: "0.01,0.1,0.5"}
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: test_v2 maf het heatmaps"
+    status: completed_2026-12-07
+
+  - folder: 88run_test_v2_maf_an
+    summary: >
+      Redraw test_v2 MAF vs heterozygosity frequency lines using
+      MAF = MAC/AN (median allele number) instead of MAC/(2N).
+      Same F=0.9 and P lines (0.1, 1e-3, 1e-6, 1e-8, 1e-10, 1e-12).
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: test_v2_carrier_het
+    job: test_plink
+    mod: test_v2
+    work_dir: /data1/dazheng_tusr1/nf_work/88run_test_v2_maf_an
+    screen: test_v2_maf_an
+    params: {carrier_het_f: 0.9, carrier_het_alphas: "0.1,1e-3,1e-6,1e-8,1e-10,1e-12", carrier_het_bin_width: 0.01, maf_plot_ranges: "0.01,0.1,0.5"}
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: test_v2 maf lines from AN"
+    status: completed_2026-12-07
+
+  - folder: 89run_test_v2_f_lines
+    summary: >
+      Redraw test_v2 carrier-het, H-count and MAF-het heatmaps with one
+      P < 1e-6 line for each F in 0.2, 0.4, 0.6, 0.8 and 0.9.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: test_v2_carrier_het
+    job: test_plink
+    mod: test_v2
+    work_dir: /data1/dazheng_tusr1/nf_work/89run_test_v2_f_lines
+    screen: test_v2_f
+    params: {carrier_het_fs: "0.2,0.4,0.6,0.8,0.9", mac_het_retain_alpha: 1.0e-6, carrier_het_bin_width: 0.01, maf_plot_ranges: "0.01,0.1,0.5"}
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: test_v2 F lines at 1e-6"
+    status: completed_2026-12-07
+
+  - folder: 90run_test_v2_common_hetf
+    summary: >
+      Recompute plink2 --het F on test_v2_common after keeping sites with
+      MAC>0 and excess-het P >= 1e-6 at fixed F=0.4. Pooled, per-chromosome,
+      and leave-one-chromosome-out F. Published under sample/het_filter and
+      the prefix test_v2_common.hetf.f0.4.p1e-6.inbreeding. Does not replace
+      the unfiltered test_v2_common.inbreeding outputs.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: test_v2_inbreeding
+    job: test_plink
+    mod: test_v2_common
+    work_dir: /data1/dazheng_tusr1/nf_work/90run_test_v2_common_hetf
+    screen: test_v2_hetf
+    params: {test_v2_source_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_v2_common, inbreeding_min_obs: 100, inbreeding_het_f: 0.4, inbreeding_het_alpha: 1.0e-6}
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: test_v2_common het-filter inbreeding"
+    status: completed_2026-12-07
+
+  - folder: 91run_test_v2_common_hex
+    summary: >
+      Pooled, per-chromosome and leave-one-chromosome-out plink2 --het F on
+      test_v2_common, restricted to the 5,049 hexaploid samples in the
+      v1_filtered sample tables. Prefix test_v2_common.hexaploid.inbreeding.
+      Does not replace the full-panel inbreeding tables.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: test_v2_inbreeding
+    job: test_plink
+    mod: test_v2_common
+    work_dir: /data1/dazheng_tusr1/nf_work/91run_test_v2_common_hex
+    screen: test_v2_hex
+    params: {test_v2_source_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_v2_common, inbreeding_min_obs: 100, inbreeding_ploidy_class: hexaploid}
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: test_v2_common hexaploid inbreeding"
+    status: completed_2026-12-07
+
+  - folder: 92run_test_v2_common_hex_hetf
+    summary: >
+      Same hexaploid sample set as 91run. Recomputes geno-counts, keeps sites
+      with MAC>0 and excess-het P >= 1e-6 at F=0.4, then pooled, per-chromosome
+      and LOCO F. Prefix test_v2_common.hexaploid.hetf.f0.4.p1e-6.inbreeding.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: test_v2_inbreeding
+    job: test_plink
+    mod: test_v2_common
+    work_dir: /data1/dazheng_tusr1/nf_work/92run_test_v2_common_hex_hetf
+    screen: test_v2_hexf
+    params: {test_v2_source_dir: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_v2_common, inbreeding_min_obs: 100, inbreeding_ploidy_class: hexaploid, inbreeding_het_f: 0.4, inbreeding_het_alpha: 1.0e-6}
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: test_v2_common hexaploid het-filter inbreeding"
+    status: completed_2026-12-07
+
+  - folder: 93run_test_v2_f_drop_curve
+    summary: >
+      Dropped-site fraction on the test_v2 gcounts as the MAF excess-het
+      threshold F steps from 0.00 to 0.99 by 0.01 at P < 1e-6. The curve and
+      table stay in this run folder.
+    job: test_plink
+    mod: test_v2
+    status: completed_2026-12-07
+
+  - folder: 94run_test_v2_p_drop_curve
+    summary: >
+      Dropped-site fraction on the test_v2 gcounts at F=0.95 as the MAF
+      excess-het P threshold steps from 1e-1 to 1e-12. The curve and table
+      stay in this run folder.
+    job: test_plink
+    mod: test_v2
+    status: completed_2026-12-07
+
+  - folder: 95run_test_v2_maf_het_f095
+    summary: >
+      test_v2 MAF vs heterozygosity heatmaps at F=0.95, one line per P in
+      0.1, 1e-3, 1e-6, 1e-8, 1e-10, 1e-12. MAF windows 0.01, 0.1, 0.5.
+      Published as {sg}.variant.mac.f0.95.heatmap_maf_het.*.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: test_v2_carrier_het
+    job: test_plink
+    mod: test_v2
+    work_dir: /data1/dazheng_tusr1/nf_work/95run_test_v2_maf_het_f095
+    screen: test_v2_maf95
+    params: {carrier_het_f: 0.95, carrier_het_alphas: "0.1,1e-3,1e-6,1e-8,1e-10,1e-12", carrier_het_bin_width: 0.01, maf_plot_ranges: "0.01,0.1,0.5"}
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: test_v2 MAF-het at F 0.95"
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_v2/plots/
+    status: completed_2026-12-07
+
+  - folder: 96run_test_v2_maf_het_f02
+    summary: >
+      test_v2 MAF vs heterozygosity heatmaps at F=0.2, one line per P in
+      0.1, 1e-3, 1e-6, 1e-8, 1e-10, 1e-12. MAF windows 0.01, 0.1, 0.5.
+      Published as {sg}.variant.mac.f0.2.heatmap_maf_het.*.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: test_v2_carrier_het
+    job: test_plink
+    mod: test_v2
+    work_dir: /data1/dazheng_tusr1/nf_work/96run_test_v2_maf_het_f02
+    screen: test_v2_maf02
+    params: {carrier_het_f: 0.2, carrier_het_alphas: "0.1,1e-3,1e-6,1e-8,1e-10,1e-12", carrier_het_bin_width: 0.01, maf_plot_ranges: "0.01,0.1,0.5"}
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: test_v2 MAF-het at F 0.2"
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_v2/plots/
+    status: completed_2026-12-07
+
+  - folder: 97run_v3_filtered
+    summary: >
+      Excess-het filter of test_plink/process/v2_filtered into v3_filtered at
+      fixed F=0.6. A site is kept when its tail P is strictly greater than 1e-6.
+      Sample, MAC, PopDep and indel steps are not repeated.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: release_het_filter
+    job: test_plink
+    mod: v3_filtered
+    work_dir: /data1/dazheng_tusr1/nf_work/97run_v3_filtered
+    screen: v3_filtered
+    params: {release_het_source_mod: v2_filtered, release_het_f: 0.6, release_het_alpha: 1.0e-6, release_het_threads: 8, release_het_max_forks: 4}
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: v3_filtered excess-het at F 0.6"
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v3_filtered/
+    status: completed_2026-12-07
+
+  - folder: 98run_v3_refchr
+    summary: >
+      Recode test_plink/process/v3_filtered onto linear chromosomes in v3_refchr.
+      Each arm pair is merged and rewritten as chr1A..chr7D, with chrUn and Mit.
+      Chl is omitted because chr044 has no pfile.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: release_refchr
+    job: test_plink
+    mod: v3_refchr
+    work_dir: /data1/dazheng_tusr1/nf_work/98run_v3_refchr
+    screen: v3_refchr
+    params: {release_refchr_source_mod: v3_filtered, release_refchr_threads: 8, release_refchr_max_forks: 4}
+    nf_cmd_ref: "doc/progress/2026-12-08.md — NF replay: v3_refchr linear chromosomes"
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v3_refchr/
+    status: completed_2026-12-08
+
+  - folder: 99run_test_v3
+    summary: >
+      Draw 2,000,000 random sites from v3_filtered into test_v3, with no MAF
+      filter. Chromosome shares use n_het (sites in the pfile). Then MAF
+      windows and het heatmaps. The excess-het line uses the test_v2_common
+      median F. Does not wait for v3_refchr. Resumed with -resume on 2026-12-09
+      to add per-subgenome MAF-vs-F_MISS scatters (variant_maf_miss_scatter),
+      including per-MAF-bin mean/median panels, and the sample coverage-vs-missing
+      QC (sample_coverage_missing_scatter) using merged-sample summed coverage
+      from final.ALL.taxaBamMap.txt, coloured by study from
+      ../../00data/07germplasm/anno_merged_layer2_germplasm.json.
+    entry_nf: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: test_v3
+    job: test_plink
+    mod: test_v3
+    work_dir: /data1/dazheng_tusr1/nf_work/99run_test_v3
+    screen: test_v3
+    params: {test_v3_source_mod: v3_filtered, test_v3_target_n: 2000000, maf_plot_ranges: "0.01,0.1,0.5", carrier_het_bin_width: 0.01, test_v3_threads: 8, test_v3_max_forks: 8}
+    nf_cmd_ref: "doc/progress/2026-12-08.md — NF replay: test_v3 draw from v3_filtered"
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_v3/
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/test_v3/
+    status: completed_2026-12-08

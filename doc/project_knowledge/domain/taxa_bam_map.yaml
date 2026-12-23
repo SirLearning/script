@@ -45,6 +45,16 @@ policies:
       IDs P*/PA*). It is disjoint from ABD.taxaBamMap.txt. WAP BAMs live
       under bam1/ABD; the map file is still WAP. See sample_cohorts.yaml.
 
+  - id: new_d_map_set
+    rule: >
+      newD.<A|B|D|ALL>.taxaBamMap.txt is the 37-sample re-aligned D set
+      (D_0565-D_0601, BAMs under /data/public_data/wheat/01_Vmap/01_bam/new_D).
+      Taxa carry the D_ sample ids (not the old CK labels) and the BAM column
+      points at <taxon>.rmdup.bam. It has no A/B-genome membership, but
+      caller.nf --tbm_set validates every sub-genome implied by the job, so
+      newD.A and newD.B exist as exact copies of newD.D for job all/rebuild.
+    see_also: workspace/vmap4_00data.yaml, workspace/vmap4_12depth.yaml
+
   - id: prebuilt_tbm_set
     rule: >
       caller.nf --tbm_set <name> reads <name>.<A|B|D|ALL>.taxaBamMap.txt
@@ -59,6 +69,13 @@ policies:
       map. D_0132 exists only in final.D and final.ALL, so a single global
       merge table containing D_0132 fails on A/B chromosomes; use
       sub-genome-specific tables or run scan3 per sub-genome.
+      scan3 -b must be keyed by source taxa. After the 2026-11-23 4.2% rebuild,
+      final.*.taxaBamMap.txt is keyed by merged names (ALL 6211 rows, 8288 BAM
+      members) and fails scan3 with "Source taxon X not found in taxaBamMap".
+      Use --tbm_set scan3src: scan3src.*.taxaBamMap.txt are the source-keyed
+      copies of bak20261123 (A 7677 / B 7596 / D 7741 / ALL 8288, one BAM each),
+      and scan3src.*.taxaMergeMap.txt are symlinks to the current
+      final.*.taxaMergeMap.txt so -p stays the 4.2% merge table.
 
 examples:
   - sample_id: CS_mp_2018_8X

@@ -1,0 +1,2 @@
+# Placeholder staged when inbreeding uses every sample in the pfile.
+# Processes detect it by filename and omit the plink2 --keep flag.

@@ -1,0 +1,3 @@
+label	country	place	lat	lon	n_samples	frac_Q1	frac_Q2	frac_Q3
+China	China		35.0000	103.0000	3	0.4000	0.3667	0.2333
+United States	United States		39.8000	-98.5000	1	0.0500	0.0500	0.9000

@@ -1,0 +1,6 @@
+sample	Q1	Q2	Q3	admix_cluster	admix_cluster_confident	max_q	biological_status
+S1	0.9000	0.0500	0.0500	C1	C1	0.9000	Other
+S2	0.8000	0.1000	0.1000	C1	C1	0.8000	Other
+S3	0.1000	0.8000	0.1000	C2	C2	0.8000	Other
+S4	0.0500	0.9000	0.0500	C2	C2	0.9000	No data
+S5	0.1000	0.1000	0.8000	C3	C3	0.8000	Other

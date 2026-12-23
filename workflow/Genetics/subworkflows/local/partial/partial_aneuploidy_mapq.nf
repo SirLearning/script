@@ -6,10 +6,15 @@ nextflow.enable.dsl=2
  * Reads final.ALL.taxaBamMap.txt, scans each BAM once, publishes:
  *   {output_dir}/{job}/stats/{mod}/info/mapq_check/{sample}.mapq_depth_bin.tsv
  *
+ * That stats tree is the scan archive. Analysis reads params.mapq_1mb_dir
+ * (test_plink/process/v1_mapq_1mb). A rescan replaces files there only after
+ * the new tables are copied in.
+ *
  * Launch via partial_router.nf --partial_task aneuploidy_mapq
  */
 
 include { bam_mapq_depth_bin_sample } from '../../../modules/local/germplasm/bam_mapq_depth_bin.nf'
+include { collect_mapq_qc_gate } from '../../../modules/local/germplasm/collect_mapq_qc_gate.nf'
 
 workflow RUN_ANEUPLOIDY_MAPQ {
     main:
@@ -50,4 +55,5 @@ workflow RUN_ANEUPLOIDY_MAPQ {
         .filter { sample, _bam -> !skip_existing || !existing_samples.contains(sample) }
 
     bam_mapq_depth_bin_sample(sample_bam)
+    collect_mapq_qc_gate(bam_mapq_depth_bin_sample.out.qc.collect())
 }

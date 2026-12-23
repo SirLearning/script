@@ -1,0 +1,1685 @@
+kind: workspace_module
+id: vmap4_22popstruct_genome
+title: WAP population-structure rebuild (4DTv trees, introgression-filtered ancestry)
+version: "1.0"
+path: /data/home/tusr1/01projects/vmap4/22popstruct.genome
+purpose: >
+  Successor of 20popstruct.genome, which reached 98run and has one NN slot left.
+  Holds the genotype-list work and the rebuild runs that depend on it: A/B/D-only
+  structure matrices, an introgression-filtered ADMIXTURE matrix, and the
+  four-fold degenerate site pool for a Cheng et al. 2024-comparable tree.
+default_job: popstruct
+default_mod: popstruct_wap_f3common
+publish_base: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/
+
+partial_tasks:
+  - popstruct_meta
+  - popstruct_structure
+  - popstruct_sites
+  - popstruct_admixture
+  - popstruct_tree
+  - popstruct_clusters
+  - popstruct_composite
+
+genotype_sources:
+  f3common_merged:
+    path: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/process/popstruct_wap_f3common/merge/wap.wholegenome.pvar
+    sites: 1781577
+    note: >
+      Built from test_wap_f3_common_refchr: WAP MAF >= 0.01 then --thin 0.01895
+      (seed 42). It is a random thin sample, so it carries only about 0.4% of the
+      four-fold degenerate sites (1,788 of 1,133,792). Valid for PCA/ADMIXTURE,
+      not a universe for a 4DTv tree.
+  maf5_merged:
+    path: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/process/popstruct_wap_maf5/merge/wap.wholegenome.pvar
+    sites: 5006494
+    note: >
+      test_wap_f3_common_maf5_refchr: f3 panel pass + WAP --maf 0.05 + --thin
+      0.0865. Source of the 5,006,494-site NJ tree and of the 85run
+      introgression-filtered pool.
+  exon_unthinned:
+    path: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_wap_f3_exon
+    sites: 9197405  # A 2346368 / B 2925846 / D 3925191
+    note: >
+      Published WAP exon set, not thinned (99run in vmap4_16stats_genome.yaml).
+      It was the source of the provisional 4DTv pool because it is the only
+      unthinned published set. The pfiles are arm-coded and exist as
+      pgen/psam/pvar only; no plink1 bed triple is published for them. Superseded
+      as the intended tree source by the incoming v3_refchr set.
+
+site_lists:
+  fourfold_reference_strict:
+    path: /data/home/tusr1/01projects/vmap4/22popstruct.genome/04run_4dtv_position_table/wap.fourfold.strict.snplist
+    sites: 21728466
+    note: >
+      The canonical 4DTv set. Every overlapping CDS annotation calls the position
+      4-fold, so no transcript disagrees. Derived from genes.gff + abd_iwgscV1
+      alone; ids are <segment>-<segment_pos>, usable with plink2 --extract on any
+      pfile from this reference. Per subgenome: A 7,151,286 / B 7,416,860 /
+      D 7,160,320, summing to 21,728,466 over 42 segments.
+  fourfold_reference_any:
+    path: /data/home/tusr1/01projects/vmap4/22popstruct.genome/04run_4dtv_position_table/wap.fourfold.any.snplist
+    sites: 21799153
+    note: >
+      At least one annotation calls 4-fold. Larger by 70,687 positions, which are
+      the ones where transcripts disagree (mixed). Use only when the permissive
+      reading is intended.
+  zerofold_reference_strict:
+    path: /data/home/tusr1/01projects/vmap4/22popstruct.genome/04run_4dtv_position_table/wap.zerofold.strict.snplist
+    sites: 83770745
+    note: Selected-site contrast set; every covering annotation calls 0-fold.
+  degeneracy_table:
+    path: /data/home/tusr1/01projects/vmap4/22popstruct.genome/04run_4dtv_position_table/wap.degeneracy.positions.tsv.gz
+    note: >
+      Per-position table (id, segment, pos, cover, n_fourfold, fold). This is the
+      audit trail for both lists and for any future fold class.
+  fourfold_v3_strict_A:
+    path: /data/home/tusr1/01projects/vmap4/22popstruct.genome/06run_4dtv_v3_intersect/wap.4dtv.v3.A.strict.snplist
+    sites: 551403
+  fourfold_v3_strict_B:
+    path: /data/home/tusr1/01projects/vmap4/22popstruct.genome/06run_4dtv_v3_intersect/wap.4dtv.v3.B.strict.snplist
+    sites: 615091
+  fourfold_v3_strict_D:
+    path: /data/home/tusr1/01projects/vmap4/22popstruct.genome/06run_4dtv_v3_intersect/wap.4dtv.v3.D.strict.snplist
+    sites: 381330
+    note: >
+      The three above are the tree marker sets: reference 4DTv positions that
+      v3_refchr actually carries a variant at. 1,547,824 in total across A/B/D.
+  fourfold_wap_exon_legacy:
+    path: /data/home/tusr1/01projects/vmap4/22popstruct.genome/01run_4dtv_sitelist/wap.wholegenome.4fold.snplist
+    sites: 1133792
+    note: >
+      Superseded by fourfold_reference_strict. It was the 4DTv subset of the old
+      WAP exon variant set only, so it could not see four-fold sites that the WAP
+      panel filter had removed. Kept for audit.
+  fourfold_v3_maf005_ld:
+    path: /data/home/tusr1/01projects/vmap4/22popstruct.genome/07run_4dtv_maf_ld/work/chr*.pruned.prune.in
+    sites: 5741
+    note: >
+      4DTv sites from the v3 cohort (all samples, 59 wild emmer and 98 strangulata
+      included) that survive both MAF >= 0.05 and --indep-pairwise 50 10 0.2.
+      Per subgenome A 2,293 / B 2,713 / D 735. The MAF step is the dominant loss:
+      v3 is the unfiltered caller output, so only 5.6% of 4DTv variants reach MAF
+      0.05 (87,235), and LD then removes 93% of those. Totals in summary.tsv.
+      LD pruning suits ADMIXTURE/PCA, not phylogeny: Cheng et al. 2024 used
+      unpruned 4DTv sites and handled linkage with block bootstrap.
+
+exon_vep_main_v1:
+  run: 05run_exon_vep_main_v1
+  inputs:
+    sites_vcf: sites/{A,B,D}.sites.vcf.gz
+    source: test_plink/process/main_v1 (unfiltered per-chromosome pfiles)
+    bed: test_plink/process/test_wap_f3_exon/annotate/test_wap_f3_exon.extract.bed
+  outputs:
+    - "{A,B,D}.vep.tsv"
+    - "{A,B,D}.vep_summary.html"
+    - "{A,B,D}.vep.log"
+  variants_annotated: {A: 18908627, B: 19320268, D: 18150100}
+  wall_clock: "18:38:15 -> 20:07:42, three subgenomes concurrent at --fork 16"
+  note: >
+    Full exon variant universe for the reference, not a panel subset: main_v1 is
+    the unfiltered caller output. VEP needs no genotypes (the input VCF carries
+    CHROM/POS/REF/ALT only), so the 7k sample columns were never written.
+
+pending:
+  tree_runs: >
+    NJ trees are built for all three subgenomes (08run). IQ-TREE is deliberately
+    not run yet: FastTree was used first to check that the ML reading of this
+    marker set matches NJ, which it does within site-sampling noise.
+  population_scope: >
+    Resolved for the trees: the ingroup+outgroup is every v3 sample, i.e.
+    all hexaploids plus the 59 wild emmer (A, B) and 98 Aegilops tauschii subsp.
+    strangulata (D) carried by v3_refchr.
+  outgroup_sample_cap: >
+    Resolved: no cap. All 59 wild emmer and all 234 D-lineage samples are in the
+    trees.
+  exon_merge_not_built: >
+    test_wap_f3_exon publishes pgen/psam/pvar only, so popstruct_structure cannot
+    merge it without a refchr recode plus a plink1 republish. The v3_refchr pfiles
+    already carry plink1 triples, so this no longer blocks the tree work.
+  next_ml_run: >
+    If an IQ-TREE tree is wanted, the validated route is the same block-bootstrap
+    scheme applied externally (option C): resample 5 Mb blocks, rebuild the
+    alignment, run IQ-TREE per replicate, and count split frequencies. IQ-TREE's
+    native partition resampling (--sampling GENE) needs a ~2,900-line partition
+    file and costs days at this taxon count.
+
+
+
+runs:
+  - folder: 01run_4dtv_sitelist
+    summary: >
+      Derived the four-fold degenerate pool from the VEP coding masks of
+      test_wap_f3_exon and the matching exon pvars, in chr:pos reference
+      coordinates. No MAF floor: the exon set is already WAP MAC>=1. Also wrote
+      the f3common-restricted variant as a diagnostic that documents why a
+      thinned merged pfile cannot host a 4DTv tree (1,788 sites).
+    script: build_4dtv_sitelist.py
+    artefacts:
+      - wap.wholegenome.4fold.snplist
+      - wap.wholegenome.4fold.info.tsv
+      - wap.wholegenome.4fold.maf005.snplist
+      - wap.wholegenome.4fold.maf01.snplist
+      - wap.wholegenome.4fold.f3common.snplist
+    status: completed_2026-12-09
+
+  - folder: 02run_geofilter_admixture_sites
+    summary: >
+      LD-pruned the 85run introgression-filtered site list for the alternative
+      ADMIXTURE matrix. chrUn excluded because unplaced scaffolds have no
+      chromosome position. 1,390,404 input ids, 1,373,038 after the chr filter,
+      64,707 after --indep-pairwise 50 10 0.2.
+    script: prune_geofilter_sites.sh
+    artefacts:
+      - geofilter.prune.in
+      - geofilter.prune.out
+    status: completed_2026-12-09
+
+  - folder: 03run_4dtv_validation
+    summary: >
+      Method check before building the full table: recomputed the degeneracy of
+      25 well-populated transcripts straight from genes.gff + the FASTA and
+      compared every scored position with the existing test_wap_f3_exon VEP
+      annotation. 6,719 positions compared, 6,719 agreed, 0 disagreed. This is
+      what justified deriving 4DTv from the reference instead of running VEP.
+    script: validate_gff_vs_vep.py
+    artefacts:
+      - validate_gff_vs_vep.py
+    status: completed_2026-12-09
+
+  - folder: 04run_4dtv_position_table
+    summary: >
+      Enumerated four-fold degenerate positions for the whole reference from
+      genes.gff (482,598 CDS records, longest transcripts) and abd_iwgscV1, per
+      CDS record in transcription order with the GFF phase honoured and a trailing
+      partial codon dropped. Per position the script stores how many annotations
+      cover it and how many of those call 4-fold, so "strict" (all agree) and "any"
+      (at least one) are both derivable from one pass. 21,728,466 strict and
+      21,799,153 any; 83,770,745 strict 0-fold for the selected-site contrast.
+    script: build_4dtv_position_table.py
+    params:
+      gff: 00data/03ref/07snpeff/genes.gff
+      fasta: 00data/03ref/03ABD/abd_iwgscV1.fa.gz
+    artefacts:
+      - wap.fourfold.strict.snplist
+      - wap.fourfold.any.snplist
+      - wap.zerofold.strict.snplist
+      - wap.degeneracy.positions.tsv.gz
+      - parts/<segment>.degeneracy.positions.tsv.gz
+      - parts/<segment>.done
+    validation: >
+      Against the existing test_wap_f3_exon VEP mask: contig 42 gave 218,542 of
+      218,788 comparable positions agreeing (99.89%); the residue is the transcript
+      set, because VEP annotates every transcript while this pass uses the longest.
+      A second check against the new main_v1 VEP run on segments 1-3 gave 394,000
+      of 394,479 agreeing (99.88%), same cause.
+    note: >
+      Resumable per segment through parts/<segment>.done; the table is written to a
+      temporary name and renamed, because a killed run otherwise leaves a truncated
+      gzip that an existence check would accept. Segment 0 was rebuilt this way
+      after an interrupted first pass.
+    status: completed_2026-12-09
+
+  - folder: 05run_exon_vep_main_v1
+    summary: >
+      VEP annotation of the full exon variant universe. main_v1 (the unfiltered
+      per-chromosome pfiles from the scan3 VCFs) was intersected with the exon BED
+      to a sites-only VCF per subgenome, then annotated with the prepared GFF and
+      the reference FASTA. Three subgenomes ran concurrently at --fork 16 and
+      finished in 1 h 29 min total. 18.9 M / 19.3 M / 18.2 M rows for A/B/D.
+    scripts:
+      - extract_exon_sites.py
+      - run_vep.sh
+    inputs:
+      main_v1: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/main_v1
+      bed: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_wap_f3_exon/annotate/test_wap_f3_exon.extract.bed
+      gff: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_wap_f3_exon/annotate/test_wap_f3_exon.vep.gff3.gz
+    artefacts:
+      - sites/{A,B,D}.sites.vcf.gz
+      - "{A,B,D}.vep.tsv"
+      - "{A,B,D}.vep_summary.html"
+      - "{A,B,D}.vep.log"
+    note: >
+      Vep needed no genotypes: the input VCF is CHROM/POS/REF/ALT only, so the
+      ~7k sample columns of main_v1 were never written. run_vep.log records the
+      start and end stamps per subgenome.
+    status: completed_2026-12-09
+
+  - folder: 06run_4dtv_v3_intersect
+    summary: >
+      Kept the reference 4DTv positions that v3_refchr actually carries a variant
+      at, per subgenome: A 551,403 / B 615,091 / D 381,330 strict (1,547,824
+      total), plus the permissive "any" counts for comparison. Ids match on the
+      pfile form <segment>-<segment_pos>, so no coordinate translation was needed;
+      the v3 pvar keeps those ids unchanged.
+    script: intersect_4dtv_v3.py
+    artefacts:
+      - wap.4dtv.v3.{A,B,D}.strict.snplist
+      - wap.4dtv.v3.summary.tsv
+    note: >
+      Variants scanned: A 467,255,385 / B 462,847,652 / D 301,795,577. These three
+      lists are the tree marker sets.
+    status: completed_2026-12-09
+
+  - folder: 07run_4dtv_maf_ld
+    summary: >
+      Retention of the v3 4DTv marker set under MAF >= 0.05 and
+      --indep-pairwise 50 10 0.2, per chromosome so each task needs one full pgen
+      read. 1,547,824 4DTv variants -> 87,235 at MAF 0.05 -> 5,741 after LD.
+      Per subgenome A 2,293 / B 2,713 / D 735. The MAF step is the dominant loss
+      (5.6% survive) because v3 is the unfiltered caller output.
+    script: run_one.sh, run_all.sh
+    artefacts:
+      - summary.tsv
+      - work/chr*.4dtv.pvar
+      - work/chr*.maf.snplist
+      - work/chr*.pruned.prune.in
+      - work/chr*.nLD.prune.in
+    status: completed_2026-12-09
+
+  - folder: 08run_nj_4dtv_bootstrap
+    summary: >
+      Neighbour-joining tree per subgenome on the v3 4DTv marker set, with 5 Mb
+      block-bootstrap support from 100 replicates. Cohort is every sample
+      v3_refchr carries for that subgenome, so the ingroup is all of v3 and the
+      outgroup is included: A and B carry 59 wild emmer plus 236 tetraploids, D
+      carries 234 Aegilops tauschii of which 98 are subsp. strangulata. Also
+      carries the FastTree validation of the ML reading.
+    script: build_nj_bootstrap.py, export_fasta.py, subset_alignment.py, compare_nj_ml.py, run_ml_validation.sh
+    cohort:
+      A: {taxa: 5475, variants: 515062, blocks: 100}
+      B: {taxa: 5475, variants: 559856, blocks: 100}
+      D: {taxa: 5283, variants: 359784, blocks: 100}
+    filters: "v3 4DTv strict list, --geno 0.2, --maf 0.0001"
+    support:
+      A: {splits: 5472, ge95: 1641, ge70: 2386}
+      B: {splits: 5472, ge95: 1856, ge70: 2658}
+      D: {splits: 5280, ge95: 1049, ge70: 1604}
+    validation: >
+      FastTree GTR+CAT (-nosupport) on a fixed 20k-site draw, compared with an NJ
+      tree on the same 20k draw and with the full-set NJ tree. Normalised RF
+      between methods (0.660 / 0.670 / 0.736 for A / B / D) is the same magnitude
+      as RF between two NJ trees of different site draws (0.629 / 0.615 / 0.714),
+      so at 5,000+ taxa the topology difference is dominated by marker sampling,
+      not by method. Patristic Spearman 0.73-0.88 between methods. Conclusion:
+      the 4DTv marker set is sound for an ML tree, and RF alone is not a useful
+      discriminator at this taxon count.
+    artefacts:
+      - work/{A,B,D}/*.main.nwk
+      - trees/{A,B,D}/*.nj.nj.support.nwk
+      - trees/{A,B,D}/*.nj.nj.support.tsv
+      - trees/{A,B,D}/*.ml20000.nwk and *.ml20000.support.nwk (GTR+CAT, 20k sites; the second carries SH-like support)
+      - work/{A,B,D}/*.ml.fa plus *.ml20000.fa
+      - trees/{A,B,D}/*nj*_vs_*.tsv
+      - run_summary.json
+    note: >
+      rapidnj cannot bootstrap a distance matrix (-b resamples an alignment), so
+      support comes from rebuilding the 1-IBS matrix on resampled 5 Mb blocks.
+      100 replicates give 1% resolution. Heterozygotes are encoded as N in the
+      FASTA because FastTree silently ignores IUPAC codes; they are 0.19% of cells.
+      The FastTree support trees were added 2026-12-11 (script
+      run_fasttree_support.sh) so the FastTree composites can show support too;
+      they are separate from the nosupport trees used in the RF comparison.
+    status: completed_2026-12-11
+
+  - folder: 09run_publish_trees
+    summary: >
+      Archived every population-structure tree into one layout under
+      popstruct/trees/, by family: wap/{pruned,unpruned},
+      wap_f3common/{pruned,unpruned,allmaf},
+      wap_maf5/{all,window100kb,iqtree_n10000}, v3_4dtv/{A,B,D,validation,sites}.
+      Moves nothing; each source file stays where its producing run published it.
+    entry: workflow/Genetics/subworkflows/tmp/publish_popstruct_trees.nf
+    params: {job: popstruct, v3_trees: 22popstruct.genome/08run_nj_4dtv_bootstrap}
+    publish: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/trees/
+    artefacts:
+      - trees/index.tsv (family, cohort, marker set, tips, support, source run)
+      - trees/v3_4dtv/{A,B,D}/v3.4dtv.<sg>.{nj,nj.support}.nwk plus fasttree20k.nwk
+      - trees/wap*/...
+    note: >
+      publishDir needs no pattern here: the declared output is the trees
+      directory itself, and 'trees/**' is matched against files inside the output
+      so it published nothing. Three input dirs are all named info/, so they need
+      stageAs or Nextflow aborts on an input name collision.
+    status: completed_2026-12-10
+
+  - folder: 10run_admixture_v3
+    summary: >
+      ABANDONED. Ran ADMIXTURE on the 4DTv site set, which is wrong: four-fold
+      degenerate sites are a near-neutral coding subset chosen for phylogeny, and
+      their allele-frequency spectrum is not what structure methods assume. Also
+      built the v3 cohort metadata table, which is still used.
+    artefacts:
+      - "v3.sample.popstruct.meta.tsv (5,709 tree samples from anno_merged_layer2_germplasm.json, with taxonomy and area_coarse)"
+    status: abandoned_2026-12-10
+
+  - folder: 11run_v3_common_maf05_ld
+    summary: >
+      The correct structure matrix: common SNPs from the whole v3 call set,
+      MAF >= 0.05 then LD pruning at r^2 0.2 with a 1 Mb physical window.
+      Per subgenome A 28,336 / B 32,065 / D 24,211 sites. ADMIXTURE K=2..20 plus
+      PCA (20 PCs) run on it. Completed: 114/114 ADMIXTURE jobs
+      (2 cohorts x 3 subgenomes x 19 K values).
+    scripts:
+      - prune_phys.sh (per-chromosome MAF + LD prune)
+      - build_common_bed.sh (extract pruned sites from the full v3 pfiles, merge)
+      - build_hexaploid_beds.sh (AABBDD-only subset, MAF re-applied)
+      - grid_admixture.py (clean per-job-directory K grid, resumable, locked)
+      - report_k.py / analyse_k_choice.py (CV shape plus stability and composition)
+      - make_v3_composites.py (composites and PCA panels)
+    key_detail: >
+      `--indep-pairwise 50 10 0.2` counts VARIANTS. At MAF 0.05 density a
+      50-variant window spans ~11 kb, far shorter than a wheat LD block, so it
+      removed only 4-5% of sites (chr1D: 34,740 of 680,284). The 'kb' form
+      measures distance and requires step=1; 'mb' is not a unit and is parsed as a
+      variant count, which prunes nothing. At 1 Mb: chr1D 2,798; at 500 kb: 4,621.
+      Both window sizes were computed; 1 Mb is the primary and the 500 kb lists are
+      kept as an alternative.
+    k_sweep:
+      cohorts:
+        common: {A: 28336, B: 32065, D: 24211, samples: "5475/5475/5283, outgroups in"}
+        hexaploid: {A: 16195, B: 16425, D: 18418, samples: 5030}
+      cv_error: >
+        No interior minimum in either cohort. K=2 -> K=20: A common 0.7030 ->
+        0.5347; A hexaploid 0.7600 -> 0.5801; same shape for B and D. Removing
+        every outgroup does not restore a minimum, so the monotone decay is the
+        panel's continuous structure, not species divergence.
+      cross_seed_ari: >
+        K=3 is the LEAST reproducible K in all three subgenomes (ARI 0.60 / 0.62 /
+        0.61, min 0.39-0.42), while K=4 and K=5 are 1.00. This is why K=3 was a
+        poor primary choice.
+      outgroup_purity: >
+        Components that are >=95% one ploidy group first appear at K=9 (common
+        cohort) and hold one component thereafter, i.e. K>=9 starts spending a
+        component on species separation.
+      conclusion: >
+        Primary K=4, supplementary K=5. Report the CV curve honestly as a boundary
+        solution and justify the choice by cross-seed reproducibility and component
+        composition instead.
+    figures:
+      published: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_v3_4dtv/
+      composites: plots/k{5,10}/v3.4dtv.{A,B,D}.composite.k5|10.png (6 panels)
+      pca: plots/pca/v3.4dtv.{A,B,D}.pca.{area_coarse,biological_status,evolution_classified,ploidy,taxonomy,variance}.png
+      pca_refresh: >
+        Redrawn 2026-12-11 from run folder 16run_v3_meta_refresh after the
+        germplasm export regenerated with corrected taxonomy (151 of 5,709 tree
+        samples changed label; 41 -> 36 levels). The cohort table is rebuilt from
+        the export, gains ploidy_classified and evolution_classified, and turns
+        blank cells into an explicit "No data" level (the old table left NaN, which
+        the figures drew as a "nan" legend entry). evolution_classified is the axis
+        to read for domestication/ploidy class: 100 % filled, and its
+        "unsure (...)" levels carry their own slate instead of a categorical colour.
+        biological_status keeps the raw MCPD strings, where the export writes the
+        literal "unsure" (1,118 records) and "Other" (15: Spelt / Indian dwarf
+        wheat / domesticated emmer); ploidy_classified is 0/other for 10
+        Ae. speltoides and 6 wj_* records.
+      entry_nf_pca_refresh: workflow/Genetics/subworkflows/tmp/publish_pca_v3_refresh.nf
+      pca_project: >
+        plots/pca/v3.4dtv.{A,B,D}.pca.{population,study}.png plus
+        info/v3.4dtv.sample.study.tsv, added 2026-12-11 from run folder
+        14run_pca_study_panels. population = the seven project groups of
+        anno_merged_layer2_germplasm.json; study = the most specific omics study
+        (umbrella VMap_overall dropped, fewest contributing germplasms wins,
+        phenotype-only WAP accessions labelled "WAP (phenotype panel)").
+      entry_nf: workflow/Genetics/subworkflows/tmp/publish_v3_composites.nf
+      entry_nf_project_pca: workflow/Genetics/subworkflows/tmp/publish_pca_study_panels.nf
+      fasttree_composites: >
+        plots/k{5,10}/v3.4dtv.{A,B,D}_fasttree.composite.k5|10.png (6 panels). Same
+        layout as the NJ panels, including the country pie map. The tree is FastTree
+        GTR+CAT on the fixed 20k-site alignment with SH-like support (1,000
+        resamples); those trees are trees/<sg>/<sg>.ml20000.support.nwk, separate
+        from the nosupport trees kept for the RF comparison tables. SH-like support
+        is a local aLRT-style test, not a block-bootstrap frequency, so the two
+        panel families are not interchangeable evidence and the captured log notes
+        which is which.
+      support_scale_gotcha: >
+        FastTree writes support as a 0-1 fraction ("0.992"), the NJ block bootstrap
+        writes a percentage ("97"). support_class normalises both, because comparing
+        the fraction against percentage thresholds would classify every
+        well-supported FastTree branch as "below 70%".
+      support_encoding: >
+        The publication tree is the NJ topology with 100-replicate 5 Mb block
+        bootstrap (trees/<sg>/<sg>.nj.nj.support.nwk), not the raw rapidnj output.
+        Support is encoded as BRANCH COLOUR rather than printed numbers: at 5,475
+        tips an internal node is a few pixels tall, so per-node labels overlap into
+        an unreadable block. Classes match the thresholds quoted elsewhere:
+        >=95% #1b7837 green, 70-95% #f0a830 amber, <70% #b2182b red, with a
+        "Branch support" legend group. plot_composite's support="auto" bins only
+        when the newick carries internal labels, so a raw rapidnj tree is not
+        falsely painted as all-weak.
+      publish_gotcha: >
+        The publish process first declared inputs `plots`/`info` and outputs with
+        the same names, so Nextflow staged the input as a symlink called `plots`,
+        the script wrote through it into the source run folder, and the published
+        `plots` was the input itself -- which is how per-K TSV tables appeared
+        beside the PNGs. Fixed with stageAs: 'src_plots'/'src_info'; PNGs now go to
+        plots/k<K>/ and every table to info/.
+      note: >
+        Composites were drawn for K=5 and K=10 at the user's request. Ancestry
+        bars and pies come from the common-cohort ADMIXTURE (all v3 samples, so the
+        outgroups carry their own components); strips come from the v3 cohort
+        table (biological_status, area_coarse, evolution_classified -- the last
+        covers all 5,709 samples in 25 levels). Map land colouring reaches 175/177
+        Natural Earth features.
+        PCA panels are truncated at PC1/PC2 with the variance of each axis in the
+        label; biological_status uses the shared red-grey-blue gradient.
+    threading_note: >
+      ADMIXTURE's threaded path (-j) is unstable under cross-validation: SIGSEGV
+      and SIGILL appeared with ~18 jobs in flight at -j4, while -j1 always
+      completed and memory was never the constraint (1.8 TB free). The final run
+      used -j2 with 56-85 concurrent jobs and had zero failures.
+    artefacts:
+      - work/chr<chr>.{500kb,1000kb}.prune.in
+      - beds/<sg>.1000kb.common.{bed,bim,fam}; beds/<sg>.hex2.{bed,bim,fam}
+      - grid/<cohort>/<sg>/k<K>.s1/{Q,P,admixture.log}
+      - info/<sg>.<cohort>.k_evidence.tsv
+      - plots/k<K>/v3.4dtv.<sg>.composite.k<K>.png (pending)
+    status: completed_2026-12-10
+
+  - folder: 14run_pca_study_panels
+    summary: >
+      Project- and study-coloured PC1/PC2 panels for the v3 4DTv cohort. The
+      published panels colour by passport facts only; this run joins the
+      population label and the studies list of
+      anno_merged_layer2_germplasm.json onto the published PCA scores from
+      11run and draws two extra panels per sub-genome. Nothing is recomputed:
+      the genotype work stays in 11run.
+    script: plot_pca_study.py
+    inputs:
+      - 11run_v3_common_maf05_ld/info/{A,B,D}.pca.scores.tsv
+      - 11run_v3_common_maf05_ld/info/{A,B,D}.pca.variance.tsv
+      - /data/home/tusr1/01projects/vmap4/00data/07germplasm/anno_merged_layer2_germplasm.json
+    params:
+      subgenomes: A,B,D
+      study_max_levels: 12
+    label_rule: >
+      population = the seven project groups (VMap3 / VMap3+WAP / WAP / WAP_SHW /
+      IPK / HZAU / Watkins), colours pinned across sub-genomes. study = the most
+      specific omics study: the umbrella VMap_overall is dropped, then the study
+      contributing the fewest germplasms wins; accessions with no omics study of
+      their own are labelled "WAP (phenotype panel)".
+    artefacts:
+      - plots/pca/v3.4dtv.{A,B,D}.pca.pca.{population,study}.png
+      - info/v3.4dtv.sample.study.tsv
+      - info/v3.4dtv.{A,B,D}.pca.sample.study.tsv
+    covers_other_mods: >
+      The same script also draws the two panels for popstruct_wap,
+      popstruct_wap_f3common (both the plain and the allmaf prefix) and
+      popstruct_wap_maf5. Those panels are keyed by source taxon, so names are
+      resolved through final.ALL.taxaMergeMap.txt before the export lookup. On
+      the WAP panels the colouring separates WAP (1,727) from VMap3+WAP (272).
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_v3_4dtv/
+    entry_nf: workflow/Genetics/subworkflows/tmp/publish_pca_study_panels.nf
+    nf_cmd_ref: "doc/progress/2026-12-11.md — NF replay: v3 4DTv PCA panels coloured by project and study"
+    status: completed_2026-12-11
+
+  - folder: 15run_tree_outliers
+    summary: >
+      Divergence of every tree tip, to test whether the conspicuously long
+      branches in the 4DTv trees are the samples the v4 release panel drops for
+      ploidy. Builds a full patristic matrix per tree from the published NJ newick
+      (negative rapidnj branches clamped to 0) and scores each tip by median
+      distance to all others and by nearest-neighbour distance. Findings: A/B top
+      100 are 95 AABB tetraploids + the 5 AA samples that v4 removes (B ranks 1-5,
+      A ranks 13-18); D top 100 are 87 DD strangulata + 12 of the 13 v4 removals,
+      with ABD_0315 rank 1. ABD_0305 (AABBDD, Other hexaploids) is a D-specific
+      hexaploid outlier that the ploidy filter does not explain and is flagged for
+      a manual look.
+    script: tree_outliers.py
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/trees/v3_4dtv/{A,B,D}/v3.4dtv.<sg>.nj.nwk
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v4_filtered/info/v4b_filtered.v4_filter.removed_samples.tsv
+      - /data/home/tusr1/01projects/vmap4/00data/07germplasm/anno_merged_layer2_germplasm.json
+    artefacts:
+      - v3.4dtv.{A,B,D}.tree_tip_distances.tsv
+      - v3.4dtv.all.tree_tip_distances.tsv
+      - run.log
+    nf_cmd_ref: "doc/progress/2026-12-11.md — NF replay: tree tip divergence vs the v4 ploidy filter"
+    status: completed_2026-12-11
+
+  - folder: 16run_v3_meta_refresh
+    summary: >
+      Rebuilds the v3 cohort table from the 2026-12-11 germplasm export and
+      redraws every PCA panel, because the export's taxonomy was corrected (151 of
+      5,709 tree samples relabelled). The table gains ploidy_classified and
+      evolution_classified and converts blanks to an explicit "No data" level; the
+      new evolution_classified panel replaces the ambiguous middle of the raw MCPD
+      status panel.
+    script: redraw_panels.py
+    inputs:
+      - 11run_v3_common_maf05_ld/info/{A,B,D}.pca.scores.tsv
+      - 08run_nj_4dtv_bootstrap/work/<sg>/<sg>.merged.fam
+      - /data/home/tusr1/01projects/vmap4/00data/07germplasm/anno_merged_layer2_germplasm.json
+    params:
+      subgenomes: A,B,D
+      dimensions: biological_status,evolution_classified,area_coarse,taxonomy,ploidy
+    artefacts:
+      - plots/pca/v3.4dtv.{A,B,D}.pca.pca.{biological_status,evolution_classified,area_coarse,taxonomy,ploidy,variance}.png
+      - info/v3.4dtv.sample.popstruct.meta.tsv
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_v3_4dtv/
+    entry_nf: workflow/Genetics/subworkflows/tmp/publish_pca_v3_refresh.nf
+    nf_cmd_ref: "doc/progress/2026-12-11.md — NF replay: v3 PCA panels rebuilt from the updated export"
+    status: completed_2026-12-11
+
+  - folder: 17run_v4_nj_4dtv_tree
+    summary: >
+      The v3 4DTv tree rebuilt on process/v4_filtered, with every method flag held
+      at the v3 value (same 4DTv strict site lists, --geno 0.2 --maf 0.0001,
+      1-IBS + rapidnj, 5 Mb block bootstrap x100, seed 20261209). Sites A 509,198
+      / B 540,208 / D 360,389 against v3 515,062 / 559,856 / 359,784: A/B lose
+      sites because the corrected-AA accessions were the sole minor-allele carrier
+      at some 4DTv sites, D GAINS 605 because its 13 removed AABB accessions had
+      ~98 % missing genotypes and were inflating F_MISS. All sites are used, as in
+      v3, so the comparison is controlled.
+    script: build_v4_tree.py
+    compare_script: compare_v3_v4_trees.py
+    fasttree: >
+      ML cross-check with the v3 design: fasttree_20k.sh reuses v3's exact 20,000
+      column ids (restricted to ids still in v4), runs FastTree -nt -gtr twice
+      (-nosupport for the topology table, default SH-like support for a figure
+      legend) and builds NJ on the identical site list. Site counts after the
+      allele/constant-column drop: A 18,843 (19,670 ids survived), B 17,382
+      (19,066), D 19,279 (20,000). The shortfall is sites that went constant once
+      the removed accessions left, so the v3-vs-v4 ML comparison carries a 4-13 %
+      site difference; the within-v4 NJ-vs-FastTree table is the controlled one.
+      Screens v4ft_A/B/D, 16 threads each.
+    inputs:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v4_filtered
+      - 06run_4dtv_v3_intersect/wap.4dtv.v3.<sg>.strict.snplist
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/stats/v4_filtered/info/v4b_filtered.v4_filter.removed_samples.tsv
+    params:
+      bootstrap_replicates: 100
+      block_bp: 5000000
+      seed: 20261209
+    artefacts:
+      - sites/<sg>.{site_counts,mac_classes}.tsv
+      - work/<sg>/<sg>.main.nwk
+      - trees/<sg>/<sg>.nj.nj.support.nwk
+      - trees/<sg>/<sg>.ml20k.nwk
+      - trees/<sg>/<sg>.ml20k.support.nwk
+      - trees/<sg>/<sg>.nj20k_vs_ml20k.tsv
+      - trees/<sg>/<sg>.nj20k_vs_njfull.tsv
+      - compare_v3_v4.summary.tsv
+      - compare_v3_v4.tip_shift.tsv
+    outcome: >
+      RF 0.0128 / 0.0271 / 0.0946 (A/B/D), patristic Pearson 0.9988 / 0.9994 /
+      0.9998. The largest per-tip shifts on A/B are the tetraploids (Du*, DE049A),
+      whose mean distance rises by +0.0012 / +0.0036 once the AA samples leave the
+      matrix. ABD_0305 stays the D outlier (0.06120 -> 0.06092), so it is not a
+      ploidy-label artefact.
+    screens: v4tree_A, v4tree_B, v4tree_D
+    nf_cmd_ref: "doc/progress/2026-12-12.md — NF replay: v4 4DTv tree"
+    status: completed_2026-12-12
+
+  - folder: 18run_v4_common_ld_tree
+    summary: >
+      NJ tree on the v4 ADMIXTURE marker set (MAF>=0.05, LD-pruned), so a Q cluster
+      boundary can be read against a branch. No bootstrap by design: this tree
+      describes the pruned matrix rather than carrying an inference.
+    script: build_common_tree.py
+    inputs:
+      - 19run_v4_admixture/work/chr<chr>.1000kb.prune.in
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v4_filtered
+    artefacts:
+      - trees/<sg>/<sg>.common_ld.nwk
+    screen: v4ldtree
+    nf_cmd_ref: "doc/progress/2026-12-12.md — NF replay: v4 ADMIXTURE and the ADMIXTURE-set tree"
+    status: completed_2026-12-12
+
+  - folder: 19run_v4_admixture
+    summary: >
+      ADMIXTURE on v4 with the v3 site filter and cohorts: MAF>=0.05 then
+      --indep-pairwise 1000kb 1 0.2 per chromosome, common (panel) and hexaploid
+      (AABBDD, --maf 0.05 reapplied) beds, K=2..20 seed 1, --cv=5, -j2, 40 jobs.
+      Common sites A 24,686 / B 27,303 / D 23,245 (v3 28,336 / 32,065 / 24,211);
+      hexaploid A 22,223 / B 25,076 / D 21,055 (v3 16,195 / 16,425 / 18,418). The
+      hexaploid cohort keeps the same 5,030 samples, so its site change is a
+      site-set effect.
+    scripts:
+      - prune_phys.sh
+      - build_hex_keep.py
+      - build_beds.sh
+      - grid_admixture.py
+      - analyse_cv.py
+    params:
+      ks: 2..20
+      seeds: "1"
+      cv_folds: 5
+      threads_per_job: 2
+      jobs_concurrent: 40
+    artefacts:
+      - beds/<sg>.1000kb.{common,hexaploid}.{bed,bim,fam}
+      - grid/<cohort>/<sg>/k<K>.s1/{Q,P,admixture.log}
+      - analysis/admixture.cv.v3_v4.tsv
+      - analysis/plots/admixture.cv.<cohort>.<sg>.png
+    caveat: >
+      The v3/v4 prune counts differ by 10-15 % on A/B although the MAF>=0.05
+      universe differs by 0.18 %. Measured on chr1A: the v3 pfile with the v4
+      sample set keeps 3,277 tags, the v4 pfile 2,752, and the two sets share
+      2,640 (~80 %). Removing ~5,400 common sites dropped by the v4 F_MISS filter
+      changes the greedy --indep-pairwise cascade; it is not a cohort effect. CV
+      curves are therefore comparable in shape, not in absolute site density. A
+      strict control would feed the v3 prune list restricted to v4-present sites.
+    screen: v4admixture
+    control:
+      cohorts: v3markers,v3markers_hex
+      script: build_v3marker_beds.sh
+      driver: driver_control.sh
+      screen: v4admix_control
+      design: >
+        The v3 prune list restricted to ids still present in v4, merged and (for
+        the hexaploid cohort) re-filtered at --maf 0.05. Marker set identical to
+        v3 wherever the site survives; only the removed samples differ. Exists
+        because the v4 prune cascade flips ~20 % of the retained tags, which
+        otherwise confounds a CV comparison.
+    publish:
+      entry_nf: workflow/Genetics/subworkflows/tmp/publish_v4_popstruct.nf
+      layout: >
+        popstruct/trees/v4_4dtv/{A,B,D}/{nj,support,site_counts,mac_classes},
+        popstruct/trees/v4_4dtv/validation/compare_v3_v4.*,
+        popstruct/trees/v4_common_ld/{A,B,D}, and
+        popstruct/stats/popstruct_v4_4dtv/{info,plots} (Q per cohort/sg/K,
+        admixture.cv.v3_v4.tsv, CV curves).
+      hazard: >
+        publish_popstruct_trees.nf publishes the whole trees directory with a
+        pattern-less publishDir, so re-running it replaces popstruct/trees and
+        deletes v4_4dtv and v4_common_ld. Fold the v4 families into that entry
+        before re-running the v3 archive.
+    finalizer: finalize.sh (screen v4finalize) waits on the bootstrap support tables and both grids, then re-runs the comparison, the CV analysis and the publish.
+    nf_cmd_ref: "doc/progress/2026-12-12.md — NF replay: v4 ADMIXTURE and the ADMIXTURE-set tree"
+    status: completed_2026-12-13
+
+  - folder: 20run_v4_composites
+    summary: >
+      Composite figures for the v4 trees, mirroring the published v3 set: K=5 and
+      K=10, two tree variants (NJ + 5 Mb block bootstrap, and FastTree on the fixed
+      20k draw with SH-like support), strips for biological status / coarse area /
+      evolution class, and a world map of country-level ancestry pies. Ancestry
+      comes from the v4 common-cohort ADMIXTURE, not from the 4DTv tree sites.
+    scripts:
+      - make_v4_composites.py
+      - prepare_q_tables.py
+      - driver.sh
+    inputs:
+      - 19run_v4_admixture/grid/common/<sg>/k<K>.s1/Q
+      - 17run_v4_nj_4dtv_tree/trees/<sg>/<sg>.nj.nj.support.nwk
+      - 17run_v4_nj_4dtv_tree/trees/<sg>/<sg>.ml20k.support.nwk
+      - 16run_v3_meta_refresh/info/v3.4dtv.sample.popstruct.meta.tsv
+    artefacts:
+      - plots/k{5,10}/v4.4dtv.<sg>.composite.k<K>.png
+      - plots/k{5,10}/v4.4dtv.<sg>_fasttree.composite.k<K>.png
+      - plots/k<K>/*.levels.tsv, plots/k<K>/*.tips.tsv, plots/k<K>/*.map.k<K>.country.tsv
+      - archive/<sg>.<cohort>.admixture.k<K>.Q.tsv (228 named Q tables)
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_v4_4dtv/
+    note: >
+      evolution_classified has 35 levels, of which 15 are kept and 152 samples
+      folded into Other at max_levels=10; biological_status keeps 8 of 12. Raise
+      max_levels and redraw if a reader needs the full legend — the per-tip table
+      already carries every label. Map coverage on A: 94 country pies over 2,723
+      samples.
+    rooting_and_order: >
+      Trees are presented UNROOTED. The newick files from rapidnj/FastTree are
+      unrooted (three-way root) and no outgroup can be placed: the largest clade
+      free of hexaploids holds 152 of 5,470 tips in A/B and 151 of 5,270 in D, and
+      every candidate split is 2-6 tips. Midpoint rooting is possible but degenerate
+      (root splits 12/5,458 in A and B, 5,269/1 in D, where the midpoint falls
+      inside single tip D_0590's terminal branch), so `driver_unrooted.sh` draws the
+      files as they are with `--root keep --rotate` and the panel title states
+      "(unrooted tree; root placement arbitrary)". Cluster ordering is still applied
+      for determinism: A's K=5 order goes from 513 to 503 label blocks, the ceiling
+      being the tree (62 % of internal nodes subtend <=5 tips), not the layout.
+      Rooted copies for tools that require a binary root are written by
+      `root_trees.py` and published beside the originals as
+      `v4.4dtv.<sg>.{nj,fasttree20k}.rooted.nwk`; the unrooted files remain
+      canonical.
+
+  - folder: 21run_tree_order_probe
+    summary: >
+      Diagnostic for "the rooted tree still looks randomly arranged": measures the
+      root arity of the published trees, the admixture-cluster block structure in
+      the drawn order, how monophyletic those clusters are, and the
+      internal/terminal branch-length ratio.
+    scripts:
+      - probe_order.py
+      - cluster_clade.py
+      - branch_scale.py
+      - order_trees.py
+    findings: >
+      A/B/D NJ trees all have 3 children at the root, i.e. they are unrooted. Drawn
+      order puts 5,470 tips of A into 513 cluster blocks (D 665). 62 % of internal
+      nodes subtend <=5 tips, and the smallest clade containing an entire cluster is
+      the whole tree for C1-C4 on both A and D (bulk fraction 28/28/20/14 %); only
+      D's C5 is 100 %. Rotating children therefore moves blocks only 513 -> 500.
+      Internal/terminal median ratio is 6-7x and internal branches hold 20-23 % of
+      the path length, so the depth axis is not the cause.
+    status: completed_2026-12-13
+
+  - folder: 22run_radial_redraw
+    summary: >
+      Rebuilds the 15 published `*.radial*.png` figures, whose subtitle claimed
+      "midpoint-rooted (no outgroup)" although no step ever re-rooted a tree. Same
+      inputs (published newick plus cluster tables), same styling, honest label.
+    script: redraw_radial.py
+    artefacts:
+      - popstruct_wap/plots/{tree,k3,k8}/*.radial*.png
+      - popstruct_wap_f3common/plots/{tree,k3,k8}/*.radial*.png
+      - popstruct_wap_maf5/plots/tree/*.radial*.png
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/
+    entry_nf: workflow/Genetics/subworkflows/tmp/republish_radial_trees.nf
+    nf_cmd_ref: "doc/progress/2026-12-13.md — SUPP — rooted/ordered composites published; radial figures relabelled"
+    status: completed_2026-12-13
+
+  - folder: 23run_midpoint_panels
+    summary: >
+      Midpoint-rooted counterparts of every published tree panel: 12 v3 composites,
+      12 v4 composites, 11 WAP composites and 15 WAP radial panels. Nothing is
+      replaced — each name carries `_midpoint` (NJ) or `_midpoint_fasttree` (ML), so
+      the unrooted originals stay in place and the pair can be compared directly.
+      Only the root moves: same Q, cluster and annotation tables, same strips, map
+      and styling; the tree is re-rooted at the diameter midpoint and then its
+      children are ordered by the K clusters.
+    scripts:
+      - draw_wap_midpoint.py
+      - draw_wap_radial_midpoint.py
+      - driver2.sh
+    layout:
+      - popstruct_v3_4dtv/plots/k<K>/v3.4dtv.<sg>_midpoint[.composite].k<K>.png
+      - popstruct_v4_4dtv/plots/k<K>/v4.4dtv.<sg>_midpoint[.composite].k<K>.png
+      - popstruct_wap{,_f3common,_maf5}/plots/k<K>/<id>_midpoint.composite.k<K>.png
+      - popstruct_wap{,_f3common,_maf5}/plots/{tree,k3,k8}/<name>.midpoint.radial*.png
+    note: >
+      Two naming pitfalls, both hit and fixed here: a single tag for both tree kinds
+      lets the FastTree run overwrite the NJ figures (tags are now `_midpoint` and
+      `_midpoint_fasttree`), and run_composite_figure appends `.composite.k<K>.png`
+      itself so the suffix must go on the prefix. maf5 has no Q or cluster table of
+      its own and borrows `wap.wholegenome`'s from popstruct_wap_f3common.
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/
+    entry_nf: workflow/Genetics/subworkflows/tmp/publish_midpoint_panels.nf
+    nf_cmd_ref: "doc/progress/2026-12-13.md — NF replay: midpoint-rooted counterparts"
+    status: completed_2026-12-13
+    nf_cmd_ref: "doc/progress/2026-12-12.md — NF replay: v4 composites and publish"
+    status: completed_2026-12-13
+
+  - folder: 22run_v4_pca
+    summary: >
+      PCA for the v4 (ploidy-clean) cohort, closing the one gap left in the v4
+      archive: trees, ADMIXTURE and composites existed, PCA did not. Sites are the
+      v4 common matrix (MAF >= 0.05, LD pruned at 1 Mb / r^2 0.2, 24,686 / 27,303 /
+      23,245 for A / B / D), i.e. the same beds the v4 ADMIXTURE used, not the 4DTv
+      tree sites. 20 PCs on 5,470 / 5,470 / 5,270 samples.
+    scripts:
+      - run_v4_pca.py (merge per-chromosome beds, plink2 --pca, base panels)
+      - add_study_panels.py (population and study dimensions)
+    inputs:
+      - 19run_v4_admixture/beds/<sg>.1000kb.<chrom>.{bed,bim,fam}
+      - 16run_v3_meta_refresh/info/v3.4dtv.sample.popstruct.meta.tsv
+      - 14run_pca_study_panels/plot_pca_study.py (annotation rules, imported not copied)
+    artefacts:
+      - plots/pca/v4.4dtv.<sg>.pca.pca.{biological_status,area_coarse,evolution_classified,ploidy,population,study,variance}.png
+      - info/<sg>.pca.{scores,variance}.tsv
+      - info/v4.4dtv.sample.study.tsv
+    pca_variance: "A PC1 17.91% / PC2 11.54%; D PC1 23.80% / PC2 14.07%"
+    evolution_palette: >
+      EVOLUTION_ORDER in palettes.py is an ordered (name, hex) sequence of 37
+      entries, grouped by family along the evolution axis: dark brown/olive wild
+      donors, amber-to-red domesticated diploid and turgidum tetraploids,
+      yellow-green-to-teal hexaploid landraces west to east, teal-to-magenta minor
+      hexaploid types, light-blue synthetic then blue cultivar, violet/slate
+      annotation buckets. EVOLUTION_COLORS is derived from it, so the PCA panels and
+      the composite strips read one table. Legend order follows evolution_rank, not
+      level counts. Every "unsure (...)" / "unsure <type>" spelling collapses to one
+      "unsure" level (normalize_evolution_level), because they all state the same
+      unknown.
+    pca_categories: >
+      evolution_classified is drawn with all 37 curated classes, not the default
+      8-level cap: plot_cohort_pca accepts a per-dimension {dimension: cap} table
+      and this run passes {"evolution_classified": 64}. Each class has its own
+      colour from the named EVOLUTION_COLORS table, and the legend is laid out in
+      4 columns so it stays a block rather than a strip taller than the axes. The
+      same setting is applied to the v3 panels for comparability.
+    publish_entry: workflow/Genetics/subworkflows/tmp/publish_v4_pca.nf
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_v4_4dtv/plots/pca/
+    note: >
+      Seven panels per sub-genome, the same set the v3 archive carries, so the two
+      generations are directly comparable. The publish entry declares file globs and
+      carries no publishDir pattern, because a pattern-less publishDir over a
+      declared *directory* would replace the whole target and delete sibling
+      figures. The study annotation is imported from the 14run module so the rule
+      for which study counts cannot drift between v3 and v4.
+    status: completed_2026-12-13
+
+  - folder: 21run_v3v4_composites_anno
+    summary: >
+      Re-rendered every v3 and v4 composite variant after the 2026-12-13 annotation
+      refresh. Two upstream changes drove it: the `population` strip is new and both
+      composite scripts had the field list hard-coded without it, and the refreshed
+      area/alias tables gained the countries the new export writes (Myanmar, Croatia,
+      North Macedonia, Montenegro, Libya, Eritrea, Bhutan, Palestine, plus
+      Macedonia/Syrian aliases) while the meta builders read the alias table with the
+      wrong column names, so every non-canonical label fell through to Unassigned.
+    scripts:
+      - redraw_all_variants.sh
+      - strip_order_fix.sh
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/{popstruct_v3_4dtv,popstruct_v4_4dtv}/
+    outcome: >
+      66 figures published (33 per K, 11 variants): base cladogram, _fasttree,
+      _phylo / _fasttree_phylo phylograms, and the _midpoint trial variants. Only the
+      first four families belong in the archive; publish entries now skip the rest.
+    note: >
+      Screen session `v34var`; it looked dead because `screen -ls` does not list
+      sessions created against a different socket directory.
+    status: completed_2026-12-13
+
+  - folder: 22run_v3v4_remaining_anno
+    summary: >
+      SUPERSEDED, do not run. Written to finish the v3/v4 annotation refresh, but
+      `21run_v3v4_composites_anno/redraw_all_variants.sh` already covered every
+      variant and was still alive; running both would render the same figures twice
+      concurrently onto the same output paths.
+    scripts:
+      - finish_v3v4.sh
+    note: Kept only as a record of the variant -> flag mapping.
+    status: superseded_2026-12-13
+
+  - folder: 23run_v4_align_tag
+    summary: >
+      Preserved the tips-aligned ("align") depth axis of the v4 family under its own
+      `_align` tag. Another session had rendered v4 with `--branch-scale align` and no
+      `--tag`, so those panels landed on the base file names; the canonical run for
+      the family draws `--branch-scale length`/`rank` on the same names, so without a
+      tagged render the aligned axis would be overwritten and lost.
+    scripts:
+      - preserve_align.sh
+    artefacts:
+      - 20run_v4_composites/plots/k{5,10}/v4.4dtv.<sg>_align{,_fasttree}.composite.k{5,10}.png
+    note: >
+      The align axis is kept for comparison but is deliberately excluded from the
+      publish tree: at 5,000+ tips each terminal edge runs from its own parent to the
+      aligned tip line, which reads as a barcode. `plot_composite` warns on that
+      combination.
+    status: completed_2026-12-13
+
+  - folder: 24run_v4_iqtree
+    summary: >
+      IQ-TREE timing pilot and production runs on the v4 4DTv 20k alignment. The
+      pilot used 400 taxa x 18,843 sites from the A sub-genome with GTR+F+R4,
+      64 threads and no bootstrap. The full A, B and D runs use GTR+F+R4+ASC.
+    scripts:
+      - pilot_A400.sh
+      - run_iqtree.sh
+    finding: >
+      The 400-taxon pilot subset had 15,695 invariant sites, so MFP+ASC aborted
+      with "Invalid use of +ASC because of 15695 invariant sites" and the pilot
+      used GTR+F+R4 without bootstrap (1h36m45s, best logL -312472.349). The full
+      alignments drop constant columns (A 18,843 / B 17,382 / D 19,279 columns)
+      and have 0 invariant columns over all taxa, so +ASC is valid and is used by
+      the production runs.
+    artefacts:
+      - pilot/A400.fa
+      - pilot/A400.iqtree.treefile
+      - logs/pilot_A400{,_b0,_ml,_ml2}.log
+      - trees/v4.4dtv.{A,B,D}.iqtree.*
+      - logs/{A,B,D}.iqtree.console.log
+    note: >
+      Production was launched 2026-12-14 in screens iqA/iqB/iqD with -B 1000,
+      -T 64, --mem 96G, --safe and --seed 20261213; all three were still running
+      on 2026-12-14.
+    status: running_2026-12-14
+
+  - folder: 25run_v4_tree_quality
+    summary: >
+      Topology and support quality of the v4 4DTv trees, read from the 17run and
+      18run newicks without building, moving or republishing any tree: canonical
+      unrooted splits (RF, Jaccard), sampled-quartet inconsistency, patristic
+      correlation, support stratified by split size, and strong-branch recovery
+      between trees.
+    scripts:
+      - tree_quality_analysis.py
+      - plot_tree_quality.py
+      - run.sh
+    inputs:
+      - 17run_v4_nj_4dtv_tree/trees/<sg>/<sg>.nj.nj.support.nwk (nj_full, 5 Mb block bootstrap)
+      - 17run_v4_nj_4dtv_tree/trees/<sg>/<sg>.nj20k.nwk (nj20k)
+      - 17run_v4_nj_4dtv_tree/trees/<sg>/<sg>.ml20k.nwk (FastTree -nosupport build)
+      - 17run_v4_nj_4dtv_tree/trees/<sg>/<sg>.ml20k.support.nwk (FastTree SH-like build)
+      - 18run_v4_common_ld_tree/trees/<sg>/<sg>.common_ld.nwk (LD control, no support)
+    params:
+      quartets: 20000
+      patristic_pairs: 50000
+      seeds: "20261214 (17run legacy replay 20261209)"
+      split_size_bins: "2-5, 6-20, 21-100, 101-500, >500"
+      strong_thresholds: "nj_bootstrap 95 percent, fasttree_sh 0.95"
+    artefacts:
+      - out_v2/audit.{structure,leaf_ids,issues}.tsv
+      - out_v2/support.{values,stratified}.tsv
+      - out_v2/pairs.{split_metrics,quartet,patristic}.tsv
+      - out_v2/recovery.strong{,.combined}.tsv
+      - out_v2/verify.{existing_counts,fasttree_build,quartet_vs_ete3}.tsv
+      - out_v2/summary.tsv, inputs.tsv, manifest.json
+      - out_v2/fig/fig{1..5}_*.png, out_v2/figdata/
+      - METHODS.md
+    outcome: >
+      Leaf sets are equal to nj_full for all five trees per sub-genome (0 missing,
+      0 extra, 0 duplicate) after the IID fix. Splits 5,467 / 5,467 / 5,267, i.e.
+      binary (n-3) with 0 non-root polytomies. nj_full vs nj20k: Jaccard 0.371 /
+      0.384 / 0.285, quartet inconsistency 0.295 / 0.367 / 0.328, patristic
+      Pearson 0.975 / 0.981 / 0.997. Pooled strong-branch recovery from nj_full is
+      97.0 percent into nj20k, 85.2 percent into the -nosupport FastTree and 85.3
+      percent into the SH build. The two FastTree files are independent searches
+      of one alignment (Jaccard 0.571 / 0.629 / 0.512), so they are kept as
+      separate trees, never merged.
+    correction: >
+      The first pass in out/ read the phenotype column (-9) of the panel .fam
+      instead of the IID column, so its leaf audit reported 1 missing and every ID
+      extra. out/ is retained untouched but is NOT valid; out_v2/ is the corrected
+      pass and the only one to cite. METHODS.md records the fix.
+    reproduce: >
+      cd /data/home/tusr1/01projects/vmap4/22popstruct.genome/25run_v4_tree_quality
+      and run `bash run.sh` (OUT_DIR defaults to out_v2; conda popstruct, BLAS and
+      numba pinned to 1 thread, nice 15; analysis ~10 s plus figure pass).
+    status: completed_2026-12-14
+
+  - folder: 26run_v4_marker_prep
+    summary: >
+      Phase-2 marker preparation for the v4 trees: a compact per-variant site
+      table over the three merged 4DTv beds, marker panels P1-P5 and P7, a
+      diagnostic-only P6, and 75 reproducible nested NJ index sets (5k/10k/20k/
+      50k/100k/200k/full, 25 sets per sub-genome). No genotype copies are written.
+    scripts:
+      - scripts/stream_sites.py
+      - scripts/build_panels.py
+      - scripts/plan_nj.py
+      - scripts/verify.py
+      - scripts/selftest_seed.py
+      - scripts/run_all.sh
+    inputs:
+      - 17run_v4_nj_4dtv_tree/work/<sg>/<sg>.merged.{bed,bim,fam}
+      - 06run_4dtv_v3_intersect/wap.4dtv.v3.<sg>.strict.snplist
+      - 17run_v4_nj_4dtv_tree/work/<sg>/<sg>.{ml20k.fa,ml20k.sites.txt,freq.acount}
+      - 19run_v4_admixture/work/chr{1..7}{A,B,D}.1000kb.prune.in
+    panels:
+      A: {P1: 509198, P2: 270693, P3: 106070, P4: 53469, P5: 250773, P7: 20000}
+      B: {P1: 540208, P2: 297386, P3: 134830, P4: 77471, P5: 263129, P7: 20000}
+      D: {P1: 360389, P2: 171238, P3: 81036, P4: 44206, P5: 197140, P7: 20000}
+    nested_nj: >
+      75 index sets: 25 per sub-genome (5k x3, 10k x3, 20k x5, 50k x5, 100k x5,
+      200k x3, full x1). Every size is a prefix of one permutation drawn from
+      SeedSequence([20261214, sub-genome index, repeat]), so sizes nest within a
+      repeat and repeats are independent; the seed used is recorded per row in
+      data/nj/plan.tsv. A non-default seed 20261215 run regenerates all 75 sets
+      into reports/seed_selftest/ (evidence only, never used downstream).
+    artefacts:
+      - data/sites/<sg>.sites.tsv.gz
+      - data/panels/{P1,P2,P3,P4,P5,P7}/<sg>.lst
+      - data/nj/<sg>/*.lst, data/nj/plan.tsv
+      - data/pools/{ML20k,V3_20k_v4}/<sg>.lst
+      - reports/verification.tsv (165 checks), SUMMARY.md, checksums.sha256
+      - reports/seed_selftest/seed_selftest.tsv (22 checks)
+      - reports/P6_ld_status.md
+    verification: >
+      165/165 checks PASS (0 FAIL) in reports/verification.tsv: site-table vs bim
+      identity, unique ids, disjoint A/B/D id spaces, fourfold membership, Ts/Tv
+      recomputation, MAC against the 17run references and plink2 counts, direct
+      FASTA column replay, panel containment and the deterministic P7 rule, NJ
+      seed replay/nesting/repeat independence, P6 diagnosis, output size, and
+      absence of genotype copies. Seed self-test 22/22 PASS at base_seed 20261215
+      with the independence criterion stated as overlap < 2000 (observed 842 /
+      677 / 1123 against expected ~786 / ~740 / ~1110). Total output ~217 MB.
+    corrections: >
+      The first P7 attempt sorted windows by distance order and produced 13,085
+      markers; the retained run sorts window-major and reaches exactly 20,000.
+      The seed self-test states its independence threshold explicitly (overlap
+      < 2000). P6 is recorded as PENDING, not as a panel: the only LD candidate
+      (19run full-v4 prune, 75,234 ids) intersects the merged 4DTv beds at only
+      25 / 31 / 26 ids, so data/panels/P6/{A,B,D}.lst are first-pass leftovers and
+      must not be used or cited.
+    reproduce: >
+      cd /data/home/tusr1/01projects/vmap4/22popstruct.genome/26run_v4_marker_prep
+      then `python scripts/stream_sites.py`, `build_panels.py`, `plan_nj.py`,
+      `verify.py`, `selftest_seed.py` with conda popstruct python, single-threaded
+      and nice 15; `scripts/run_all.sh` runs the four canonical steps.
+    status: completed_2026-12-14
+
+  - folder: 27run_v4_tip_stability
+    summary: >
+      Two stability readings over the v4 trees, both descriptive rather than a new
+      inference: per-tip neighbour-set stability (Jaccard of the tenth-nearest
+      neighbour sets across three tree pairs) and K=5 split F1 (tree splits against
+      the dominant admixture cluster of each sample). No tree is built or moved.
+    scripts:
+      - scripts/neighbor_stability.py
+      - scripts/cluster_split_f1.py
+      - scripts/verify_outputs.py
+    inputs:
+      - 17run_v4_nj_4dtv_tree/trees/<sg>/<sg>.{nj.nj.support,nj20k,ml20k.support}.nwk
+      - 20run_v4_composites/info (admix_cluster, dominant K5 component per sample)
+    params:
+      k_neighbors: 10
+      tie_policy: include every tip tied at the tenth-nearest distance
+      cluster_threshold: 0.7
+      comparisons: "nj_full vs nj20k; nj_full vs fasttree_sh; nj20k vs fasttree_sh"
+    artefacts:
+      - out/tip_neighbor_stability.tsv (16,210 rows)
+      - out/tip_neighbor_stability.summary.tsv
+      - out/cluster_split_f1.tsv (45 rows)
+      - out/cluster_split_f1.summary.tsv
+      - out/{tip_neighbor_stability,cluster_split_f1}.run.json
+      - out/verification.tsv (10 checks)
+    outcome: >
+      Mean Jaccard of the 10-nearest-neighbour sets (A / B / D): nj_full vs nj20k
+      0.438 / 0.456 / 0.363, nj_full vs FastTree SH 0.383 / 0.410 / 0.333, nj20k
+      vs FastTree SH 0.458 / 0.459 / 0.402; pooled 0.420 / 0.376 / 0.440.
+      K=5 split F1 per tree (nj_full / nj20k / FastTree SH): A 0.812 / 0.831 /
+      0.842, B 0.715 / 0.720 / 0.711, D 0.693 / 0.722 / 0.686. Confident samples
+      at cluster threshold 0.7: 3,294 / 3,539 / 3,655 of 5,470 / 5,470 / 5,270.
+      Only 0.86 / 1.66 / 0.32 percent of tips have mean neighbour agreement 1.0
+      across all three pairs; neighbour-set sizes range from 10 to at most 34
+      tips (34 / 31 / 30 by sub-genome, ties included).
+    verification: >
+      10/10 PASS in out/verification.tsv: 16,210 tip rows and 45 split rows with
+      unique keys, no NaN, minimum neighbour-set size 10, F1 identity with
+      2PR/(P+R) within 8.3e-07, and independent ete3 spot checks (neighbour
+      Jaccard max diff 4.8e-07, split F1 max diff 3.9e-07).
+    note: >
+      The cluster axis is the dominant K=5 component from the v4 composites, a
+      descriptive label and not ground truth; only samples with component >= 0.7
+      are scored for F1.
+    status: completed_2026-12-14
+
+  - folder: 28run_v4_k10_split
+    summary: >
+      K=10 split F1 over the v4 trees: for every K10 admixture cluster and every
+      non-trivial unrooted edge split, the best-matching split is scored by F1, with
+      stable (>= 0.8) and unstable (<= 0.5) bands and a same-batch comparison of the
+      band label sets across the three tree variants. Descriptive topology agreement,
+      not a classification accuracy; every sample is used and the 0.7 confidence
+      threshold only labels a context subset.
+    scripts:
+      - scripts/cluster_split_f1_k10.py
+      - scripts/verify_k10.py
+    inputs:
+      - 20run_v4_composites/info/<sg>.common.clusters.k10.{tsv,summary.tsv,sizes.tsv}
+      - 17run_v4_nj_4dtv_tree/trees/<sg>/<sg>.{nj.nj.support,nj20k,ml20k.support}.nwk
+    params:
+      k: 10
+      confidence_threshold: 0.7
+      stable_f1: 0.8
+      unstable_f1: 0.5
+      tree_variants: "nj_full, nj_20k, fasttree_sh"
+    artefacts:
+      - out/cluster_split_f1.k10.tsv (90 rows)
+      - out/cluster_split_f1.k10.summary.tsv
+      - out/cluster_split_f1.k10.notes.md
+      - out/cluster_split_f1.k10.run.json
+      - out/verification.tsv (67 checks)
+    outcome: >
+      90 rows = 3 sub-genomes x 3 tree variants x 10 clusters, and 67/67 checks PASS
+      with 0 FAIL. Mean F1 per tree (nj_full / nj_20k / fasttree_sh): A 0.671 / 0.654
+      / 0.722, B 0.685 / 0.657 / 0.655, D 0.519 / 0.553 / 0.537. The stable (F1 >= 0.8)
+      label sets are not identical across the three variants in any sub-genome, while
+      D keeps C8 at F1 1.000 in all three.
+    correction: >
+      The first launch exited 1 before writing output: numba could not cache umap's
+      `make_epochs_per_sample` ("no locator available") under @numba.njit(cache=True).
+      The fix gives numba a cache directory inside the run (.cache/numba, now holding
+      the umap .nbi/.nbc files) and the re-run exited 0. The run1 log is kept as the
+      failure record.
+    reproduce: >
+      cd /data/home/tusr1/01projects/vmap4/22popstruct.genome/28run_v4_k10_split with
+      NUMBA_CACHE_DIR=$PWD/.cache/numba and one thread per BLAS/OMP pool, then
+      `python scripts/cluster_split_f1_k10.py` and `python scripts/verify_k10.py`.
+    status: completed_2026-12-14
+
+  - folder: 29run_v4_tree_replot
+    summary: >
+      Project-conformant redraw of the five tree-quality figures of
+      25run_v4_tree_quality/out_v2. No number is recomputed: the script only reads the
+      final tables and point clouds and draws them with the repository helpers
+      (infra.utils.io, infra.utils.graph), so the styling follows project conventions.
+    scripts:
+      - replot_tree_quality.py
+    inputs:
+      - 25run_v4_tree_quality/out_v2/{support.values.tsv,recovery.strong.tsv,pairs.split_metrics.tsv,pairs.quartet.tsv,audit.structure.tsv}
+      - 25run_v4_tree_quality/out_v2/figdata/patristic.<sg>.nj_full.vs.<tree>.tsv
+    artefacts:
+      - fig/fig1_support_by_split_size.png
+      - fig/fig2_strong_branch_recovery.png
+      - fig/fig3_patristic_distances.png
+      - fig/fig4_split_and_quartet_metrics.png
+      - fig/fig5_branch_length_audit.png
+      - README.md
+    outcome: >
+      All five figures were written to fig/ at 300 dpi in 6.7 s in the final batch
+      (`logs/replot_final_20261214_191546.log`, started 19:15:46) and that log ends with
+      Exit status 0. fig/ is the current valid figure directory (five PNGs rewritten
+      19:15:50-19:15:55); the source run's own fig output is not replaced. Support types
+      stay on separate panels, and Jaccard is drawn as similarity, whose distance
+      equivalent (1 - Jaccard) is the rf_17run_legacy column.
+    reproduce: >
+      cd /data/home/tusr1/01projects/vmap4/22popstruct.genome/29run_v4_tree_replot with
+      MPLCONFIGDIR=$PWD/.cache/mpl, XDG_CACHE_HOME=$PWD/.cache/xdg and one thread, then
+      conda stats python `replot_tree_quality.py`.
+    status: completed_2026-12-14
+
+  - folder: 30run_v4_fasttree_p0
+    summary: >
+      Reserved P0 folder for the v4 FastTree work, created and registered 2026-12-14.
+      The real path and ownership were checked when it was made: it is not a symlink
+      and is owned by tusr1:tusr1 (mode 700). It holds only the empty scaffold
+      inputs/, engine/ and evaluation/; no script or output exists yet.
+    planned:
+      repeats: 9
+      gradient_runs: 27
+      total_runs: 36
+      note: >
+        The design is 9 + 27 = 36 runs, never 9 x 27. The 9 repeats use the fixed
+        17run alignment; the 27 gradient runs resample FASTA-usable rows and
+        columns from the 26run site tables combined with the 17run merged BED.
+        data/nj, plan.tsv and the ML20k pool are NOT used for the gradient.
+    inputs:
+      - 17run_v4_nj_4dtv_tree/work/<sg>/<sg>.ml20k.fa (fixed alignment; the 9 repeats)
+      - 26run_v4_marker_prep/data/sites/<sg>.sites.tsv.gz (FASTA-usable rows; the 27 gradient runs)
+      - 17run_v4_nj_4dtv_tree/work/<sg>/<sg>.merged.bed (merged BED the gradient columns combine with)
+    state: >
+      Registration only: no real computation has been started and no resource has been
+      consumed. Usual resource constraints apply when the work is dispatched. The
+      status stays prepared until the coordinator reports the outcome, and this entry
+      is the only record until then.
+    status: prepared_2026-12-14
+
+  - folder: 31run_v4_tree_delivery
+    summary: >
+      Local v4 subgenome tree delivery and IQ-TREE completion monitor.
+      Uses trees from 17run and 24run, K10 labels from 20run and the
+      topology reader from 25run. Entry point is scripts/v4_tree_delivery.py.
+    nf_cmd_ref: "doc/progress/2026-12-15.md — NF replay: v4 tree delivery monitor"
+
+  - folder: 32run_v4_evolution_evidence
+    summary: >
+      V4 population evidence by sample from 16run merged metadata, 20run
+      common Q matrices, 22run PCA and study labels, 25run topology utilities
+      and 31run tree packages. Entry point is scripts/v4_evolution_evidence.py.
+    nf_cmd_ref: "doc/progress/2026-12-15.md — NF replay: v4 evolution evidence"
+
+  - folder: 33run_v4_k10_diversity
+    summary: >
+      V4 diversity, pairwise differentiation and LD by subgenome using
+      v4_filtered and 20run_v4_composites K10 assignments. The BED paths
+      in this run are named pipes. Entry point is cluster_diversity.py.
+    nf_cmd_ref: "doc/progress/2026-12-15.md — NF replay: V4 K10 diversity"
+
+  - folder: 34run_v4_tree_browser
+    summary: >
+      Offline Wheat Atlas HTML for the A, B and D FastTree panels at K5 and K10.
+      scripts/build_wheat_browser.py joins 16run metadata, 20run composite tables
+      and 31run full trees. Run scripts/check_wheat_browser.cjs with Node to test.
+    nf_cmd_ref: "doc/progress/2026-12-15.md — NF replay: Wheat Atlas"
+
+  - folder: 35run_v4_wheat_atlas
+    summary: >
+      Nextflow Wheat Atlas v4 automatic publish via partial_task wheat_atlas.
+      The first screen launch produced no run log; the second completed
+      WHEAT_ATLAS (v4 FastTree A/B/D K5+K10) with exit 0 in 15.1 s at 1 CPU and
+      3 GB, publishing v4.4dtv.fasttree.wheat_atlas.html.
+    nf_cmd_ref: "doc/progress/2026-12-15.md — NF replay: Wheat Atlas publish 35"
+    status: completed_2026-12-15
+
+  - folder: 36run_v4_evolution_diversity
+    summary: >
+      Population differentiation by raw evolution_classified labels in
+      32run_v4_evolution_evidence/FastTree/samples.tsv. Inputs are v4_filtered
+      chromosomes. The chromosome BED paths are named pipes.
+    nf_cmd_ref: "doc/progress/2026-12-15.md — NF replay: Evolution differentiation"
+
+  - folder: 40run_v4_atlas_pca
+    summary: >
+      Local PCA-enabled Wheat Atlas build in the 40run directory from the
+      existing 22run_v4_pca/info score TSVs. The CLI wrote
+      wheat-atlas-pca.html with data.pca for A, B and D shared by K5 and K10;
+      Node checks passed all six panels, and every payload PC1/PC2 matched the
+      source TSV. Local build only; no Nextflow run or publication.
+    artefacts:
+      - wheat-atlas-pca.html
+    nf_cmd_ref: "doc/progress/2026-12-16.md — NF replay: Wheat Atlas PCA 40"
+    status: completed_2026-12-16
+
+  - folder: 41run_v4_atlas_dual_pca
+    summary: >
+      Dedicated run folder for the compact dual-PCA Wheat Atlas publication.
+      The compact build and verification were generated in
+      40run_v4_atlas_pca; the 41run publication is to be recorded separately by
+      its own session.
+    nf_cmd_ref: "doc/progress/2026-12-16.md — NF replay: Wheat Atlas compact dual PCA 40"
+    status: prepared_2026-12-16
+
+  - folder: 42run_v4_atlas_map
+    summary: >
+      Wheat Atlas single world map with Natural Earth 10m China POV coverage,
+      geometry checks and partial publication using the 17run, 20run and 22run inputs.
+    nf_cmd_ref: "doc/progress/2026-12-16.md — NF replay: Wheat Atlas map 42"
+
+  - folder: 44run_finescale_ibd_pilot
+    summary: Bounded feasibility pilot for fine-scale population structure and IBD.
+    nf_cmd_ref: "doc/progress/2026-12-19.md — NF replay: fine-scale bounded pilot actual commands"
+    status: bounded_pilot_completed_2026-12-19
+
+  - folder: 45run_v4_fasttree_recovery
+    summary: Isolated recovery scaffold for the 30run FastTree gradient; prior artifacts remain read-only.
+    status: interrupted_partial_preparation_2026-12-19
+
+  - folder: 46run_v4_4dtv_assessment
+    summary: Isolated 4DTv tree assessment; results await independent review.
+    status: completed_pending_review_2026-12-19
+
+  - folder: 47run_v4_fasttree_gradient
+    summary: Fresh isolated gradient recovery; 30run and interrupted 45run remain untouched.
+    status: running_2026-12-19
+    nf_cmd_ref:
+      - "doc/progress/2026-12-22.md — NF replay: 47run parallel_4dtv relay"
+      - "doc/progress/2026-12-22.md — NF replay: 47run gradient A.100000.r3 FastTree"
+      - "doc/progress/2026-12-22.md — NF replay: 47run gradient B.100000.r3 FastTree"
+      - "doc/progress/2026-12-22.md — NF replay: 47run gradient D.100000.r3 FastTree"
+
+  - folder: 48run_v4_fasttree_full
+    summary: Isolated full retained-site benchmark; preparation can overlap the gradient, inference waits for its completion.
+    status: inputs_ready_waiting_for_gradient_2026-12-19
+    nf_cmd_ref:
+      - "doc/progress/2026-12-22.md — NF replay: 48run parallel_4dtv relay"
+      - "doc/progress/2026-12-22.md — NF replay: 48run full A.r1 FastTree"
+      - "doc/progress/2026-12-22.md — NF replay: 48run full B.r1 FastTree"
+      - "doc/progress/2026-12-22.md — NF replay: 48run full D.r1 FastTree"
+
+  - folder: 49run_v4_iqtree3_compare
+    summary: Isolated IQ-TREE 3 comparison with verified version 3.1.4 binary; paired 20k pilot retry running.
+    status: paired_pilot_running_2026-12-19
+
+  - folder: 50run_v4_4dtv_assess_queue
+    summary: Independently reviewed assessment queue, running under a one-CPU idle-priority user service.
+    status: assessment_queue_running_2026-12-19
+
+  - folder: 51run_finescale_ibd_multichrom
+    summary: Audited 1A projection terminal checkpoint for 2555 targets, plus 32-line CP/two-caller and fixed 85-line 20-window IBDseq diagnostics; 7B spacing fails and no subgenome has an accepted c. Biological inference and whole-genome projection remain incomplete.
+    nf_cmd_ref: "doc/progress/2026-12-19.md — NF replay: audited 1A projection terminal checkpoint"
+    status: one_window_2555_target_engineering_checkpoint_complete_2026-12-19
+
+  - folder: 52run_finescale_ibd_multiregion
+    summary: Six-window 129-line candidate IBD and CP engineering checkpoint; EM calibration and biological validation remain incomplete.
+    status: six_window_engineering_checkpoint_2026-12-19
+    nf_cmd_ref: "doc/progress/2026-12-19.md — NF replay: 52run six-window engineering checkpoint"
+
+  - folder: 53run_wheat_ibd_calibration
+    summary: Isolated CsRe RIL parental-state benchmark and independently scoped CP calibration; eight UW pilot calls completed but all fail the prespecified retained-LD floor; final RILs and chromosome 6 remain locked.
+    status: ril_pilot_underpowered_2026-12-19
+    nf_cmd_ref: "doc/progress/2026-12-19.md — NF replay: CsRe RIL pilot"
+
+  - folder: 54run_v4_iqtree3_pilot
+    summary: Isolated B 50,000-site IQ-TREE 3 support pilot, started from the validated 49run IQ-TREE 3 tree.
+    status: running_2026-12-19
+
+  - folder: 55run_v4_4dtv_interim
+    summary: Isolated interim assessment scaffold; no analysis started.
+    status: scaffold_only_2026-12-20
+
+  - folder: 56run_wheat_cp_stability
+    summary: Independent training-sensitivity preflight for 23-vs-24 donor common-marker full and one-based odd/even stability. Fifteen chr1-5 training windows yield 137,909 exact chr/pos/ref/alt common markers; all 45 full/odd/even rows pass frozen site and spacing gates under both donor maps; phase values are identical at 4,688,906 full-density comparisons. Shared-position recombination rates differ at 142 sites (maximum 7.6e-8 per bp), but gate outcomes are unchanged. No ChromoPainter call and no 53run modification.
+    nf_cmd_ref: "doc/progress/2026-12-20.md — NF replay: CP54 R79 stability input preflight"
+    status: input_audit_complete_no_cp_2026-12-20
+
+  - folder: 57run_wheat_lr1964
+    summary: "Genome-wide LR/CL production-cohort workspace; cohort_v1 freezes 1964 LR and 1576 CL in chrUn relative order from 56run coverage_v1 and all 21 v4_filtered psams, with #IID keeps, sample baseline, A/B/D pair denominators and independent chromosome membership/order checks. All old protected, holdout, training and target roles are retained; these are production lists, not an independent validation cohort. maps_v1 contains 21 full-chromosome CsRe anchor map/gap pairs (79,564 anchors). bed_inventory_v1/manifest.tsv records 21 accepted BED entries; chr3A/chr3B/chr3D are accepted only from bed_fix_v1 and the earlier chr3 bed_v1 outputs are deprecated as INVALID --geno 0.12. observed_qc_v1 is a deterministic 21 x 5,000 equal-rank systematic sample (105,000 SNP rows), not an exhaustive BED count or the selected-marker distribution; its site heterozygous fractions use the full 1964 denominator. All 21 marker sets are complete and verified: 559,744 markers (20-chromosome batch 533,726 plus chr6D 26,018), each with 1,964 LR samples; subgenome A/B/D markers are 198,904/164,944/195,896 and summed selected-marker spans are 4,923.657650/5,174.819223/3,941.086124 Mb and 1,232.702154/1,135.238461/1,274.523552 cM. Selection requires MAF >= 0.02, missing <= 0.10 and heterozygous LR genotypes / 1,964 <= 0.02; IDs are chrom:bp and REF/ALT follow REF=BIM_A2, ALT=BIM_A1 without per-record source .pvar revalidation. The H1964d failed execution is retained (exit 1, NameError in _make_stats); the H1964f two-file supplement added only lr.stats.json and lr.manifest.json to the four byte-identical original artifacts. chr6D PH mask and full are complete under mask_v1/chr6D and phase_v1/chr6D: mask 26,018 x 1,964 with 2% (979,968) observed cells masked and 0.996240 dosage concordance, verification 21/21 passed, non-production; full 51,099,352 fully phased cells, 0 violations and 0 known-site dosage mismatches, verification 16/16 passed, with phase_v1/chr6D/ACCEPTED.json status complete. All 21 PH full outputs are complete and accepted (21 complete ACCEPTED.json records and 336/336 verification checks): 20 batch outputs plus chr6D. CP input v2 bundles for all 21 chromosomes are prepared_not_run: 89,237 markers were selected from 559,744 and every bundle has 1,964 IDs and 3,928 haplotypes. The 21 mask runs total 21,165,337 masked calls. Acceptance limits include no switch validation and high-sample-missing heterozygous recovery of 102/759 (13.44%). See PH_AND_CP_INPUT.md for exact counts and limitations; cp_probe_audit_v1.tsv records the probe_v2 dense-vs-fold audit (probe-only, not production or new-runner validation). These checks do not validate phase orientation or switch accuracy. Cohort/marker/observed-QC/PH details and paths are in COHORT_AND_PHASE.md."
+    status: "cp_861_of_861_accepted_abd_combine_complete_ibd_network_complete_fs_timing_short_only_fs_extended18_complete_timing_only_fs_mixing6_complete_timing_only; lr_closeout_verified_2026-12-22; cl_phase21_of21_and_conversion21_of21_complete; cl_cp_formal693_complete_693_of_693_accepted; cl_nnls_sets_A_B_D_complete_1576_each_4728_rows; cl_report_complete_2026-12-22"
+    ph_cp_input_record: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/PH_AND_CP_INPUT.md"
+    cp_probe_audit: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/cp_probe_audit_v1.tsv"
+    calibration_record: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/CALIBRATION.md"
+    cp_plan_audit: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/cp_plan_audit_v1.json"
+    cp_production_plan: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/cp_shard_v1/plans/all__48__f8479c19a784-fold/plan.json"
+    cp_production_dispatch: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/cp_shard_v1/dispatch_v1/892ec4023559f73f5bfd4737d49341f1282342d81ff2e69f0dc14ea2499804a2/events.jsonl"
+    lr_quality_correction: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/lr_quality_v1/summary_corrected.json"
+    fs_init_probe: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/fs_init_probe_v1/summary.md"
+    late_verified_at: "2026-12-22T00:07:27+08:00"
+    cp_production_final: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/C1964-production_892ec4023559.log"
+    cp_combine_statuses:
+      - "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/cp_combine_v1/runs/D__48__f8479c19a784__20261221T194333/status.json"
+      - "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/cp_combine_v1/runs/A__48__f8479c19a784__20261221T195636/status.json"
+      - "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/cp_combine_v1/runs/B__48__f8479c19a784__20261221T201312/status.json"
+    ibd_final_summary: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/ibd_batch_v1/IB1964-all_batch_summary_final.json"
+    network_v2_manifests:
+      - "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/network_v2/A/manifest.json"
+      - "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/network_v2/B/manifest.json"
+      - "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/network_v2/D/manifest.json"
+    network_report: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/network_report_v2/summary.tsv"
+    cp_d_relatedness: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/cp_d_relatedness_v1/per_sg_summary.tsv"
+    fs_timing: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/fs_timing_v1"
+    fs_extended_v1: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/fs_extended_v1"
+    fs_extended_controller_events: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/fs_extended_v1/_controller/events.jsonl"
+    cp_final_state: "CP production dispatch is complete: 861/861 accepted and 861/861 exits all 0. D/A/B combines are complete, validated true and tool_exit_code 0 with actual c A=0.0385572694, B=0.038644668, D=0.0366707749; legacy_24_c_used is false for all three."
+    ibd_network_final_state: "IBD final status complete: 20/20 passed, failed=[], pending=[], controller_exit_code=0. network_v2 A/B/D manifests complete (A 2026-12-21T12:00:46Z, B 2026-12-21T12:12:04Z, D 2026-12-21T12:00:42Z). Representative partitions and raw-strict ARI: A raw K=3 top sizes 1090/455/419, strict K=3 top 1074/489/401, ARI 0.9002222827; B raw K=3 top 1128/670/166, strict K=3 top 1136/699/129, ARI 0.8835314135; D raw K=4 top 683/449/439/393, strict K=3 top 1056/469/439, ARI 0.5456683606. q>=0.7 raw-strict ARI A/B/D 0.9601468714/0.9755633149/0.5798978824."
+    fs_timing_limits: "fs_timing_v1 has 9 real FS MCMC timing chains (A/B/D x balanced/one/singleton, seeds 4101/4102/4103; each burnin=100, mcmclength=500, skip=10). All status=complete, timing_only, timing_complete=true, single_chain=true, formal_eligible=false, formal_convergence_supported=false, errors=[], with one warning that one short timing chain supports no formal convergence or scientific result; geography_used=false, k10_used=false, multi_chain_aggregation=false. Not production or convergence evidence."
+    fs_extended_v1_state: "Completed successfully at 2026-12-21T20:53:23+08:00: controller PID 1902730 started 20:41:58+08; controller_finished records launched=18, success=18, failure=0, skipped=0, first_error=null and exit_code=0. A/B/D each have 6 completed chain directories (balanced seeds 4201-4203 and one seeds 4204-4206; no singleton arm), all 18 status files are complete with errors=[], no failure markers, and no controller, driver or FS process remained at the 2026-12-21T20:53:24+08:00 snapshot. Each chain still reports result_class=timing_only, single_chain=true, formal_eligible=false and formal_convergence_supported=false, with no geography/K10 prior and no multi-chain aggregation; completion is not formal convergence or scientific evidence."
+    d_relatedness_clues: "D-relatedness screen has 37 focal samples with D num_regions_sum==0; raw un-imputed GT compares top1/top2 donors with deterministic offset983. All 37 were retained; both-genotyped fraction is coverage only, and dosage mismatch or opposite homozygosity are descriptive similarity/relatedness clues, not confirmed relatives, duplicates or parent/offspring; offset983 is not an unrelated control and no p-values are produced."
+    d_high_q_display_boundary: "Resolved by network_report_v2: D exact-highQ n 1042 -> 1041 (ABD_0743 exact maxQ 0.699979 vs displayed 0.7000); D highQ raw-vs-strict ARI 0.5798978824 -> 0.5812630509. v1 remains unchanged."
+    incident_note: "DSH tool result for the original raw-GT scan not durably recorded (exit unknown); accidental unisolated dense test excluded; FS init probe empty-path delete command removed no files."
+    lr_results: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/LR_RESULTS.md"
+    lr_overview: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/lr_overview_v1/README.md"
+    lr_annotations: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/lr_annotations_v1/README.md"
+    fs_mixing_comparison: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/fs_mixing_comparison_v1/summary.json"
+    fs_mixing_controller: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/fs_mixing_v1/_controller/final_summary.json"
+    cl_phase_status: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/cl1576_production_control_v1/summary.json"
+    cl_cp_formal_dispatch: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/cl1576_cp_v1/formal_693_v2/_dispatch/summary.json"
+    cl_combine_status: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/cl1576_combine_v1/combine_status.json"
+    lr_closeout_note: "LR_RESULTS.md is the main index at cutoff 2026-12-22T00:07:27+08. Frozen 18 FS chains remain timing-only; the six-chain fs_mixing sensitivity is complete timing-only with zero stable Jaccard rows; the only Jaccard is symmetric best-match (no left/right fields); network_report_v2 supersedes the stale D highQ value."
+    cl_cp_first_shards: "Pilot and formal first shards chr6D/chunk_0001 failed with exit_code 0. Pilot: regionchunkcounts row 29 has no positive row sum (runner 207c70991f04911fe1630ffc0ef2a7f903c680d9580e31db551b5fdf1ba7a0a2); formal: 'str' object has no attribute 'is_symlink' (runner cebab8707d95c49ac557db0c997905920defc14de95aacc10769e2ee4f1fd7ac). Current runner 56dc93bb839c34e5cb5c125991b9082d1968266ac022e355ef41370f7dd44bdf, mtime 2026-12-21T23:39:24+08; not rerun at cutoff."
+    cl_nnls_results:
+      A: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/cl1576_nnls_v1/A/summary.json"
+      B: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/cl1576_nnls_v1/B/summary.json"
+      D: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/cl1576_nnls_v1/D/summary.json"
+    cl_nnls_limits: "Normalized NNLS weights are mathematical projections onto LR group-mean profiles, not ancestry proportions, lineage probabilities, historical-source proportions, admixture labels, or migration directions; strict is primary, raw is sensitivity, and group labels are local to SG/mode. All 1,576 targets remain; high-residual rows are flagged and retained without re-normalization, and LR95 is an internal empirical residual reference. No new fits, refits, tuning, or raw-genotype access were performed for the report."
+    cl_report_index: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/cl1576_report_v2/README.md"
+    cl_report_index_sha256: "a7cad483b085479d300183342cb99daf41aeecfe91b0187d7dc8561494b618d7"
+    cl_report_sha256sums: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/cl1576_report_v2/SHA256SUMS"
+    cl_report_sha256sums_sha256: "62751c9ea5e2e477fde66d284445dc16f2574659aa4a296892df81e098f88463"
+    cl_report_v1_retained:
+      index: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/cl1576_report_v1/README.md"
+      index_sha256: "9c14d5346136f301ed7ef9da8ec003a3001c87b71807801706b583793c677d58"
+      sha256sums: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/57run_wheat_lr1964/cl1576_report_v1/SHA256SUMS"
+      sha256sums_sha256: "09c914a055bef394471825b549d6b5918ed1730319d6fe428a466bb0df602a7d"
+    cl_final_state: "Final CL closeout 2026-12-22: formal_693_v2 complete with 693/693 accepted and cl1576_combine_v1 complete (693 shards; 1,576 CL); all three official NNLS sets A/B/D complete (written_read_only_inputs, cl_loaded=true; 1,576 CL targets each; 3 x 1,576 = 4,728 rows); report cl1576_report_v1 complete, not regenerated, and retained unchanged; cl1576_report_v2 is the final reproducible report from frozen generator source, with the 4,728-row main table and PNG/PDF SHA-256 values identical to v1. The earlier formal_693_v1 failed attempt remains historical."
+    cl_closeout_note: "21/21 CL phase and CP-input conversions complete (1,576 samples; 693 chunks; 89,237 projected markers); final formal_693_v2 CP complete with 693/693 accepted; cl1576_combine_v1 complete; official NNLS A/B/D complete and report complete as of 2026-12-22. Earlier formal_693_v1 failure is historical. The three NNLS sets were independently accepted by two sessions."
+
+  - folder: 58run_v1_phylo
+    historical:
+      recorded: "2026-12-22 15:17 +08"
+      scope: "entire 58run, including D_L1"
+      state: "historical; superseded; not a current result"
+      superseded_by: 59run_v1_phylo_all
+      note: "The latest ALL selection supersedes this entire run for current work. Old scripts are frozen and old outputs, services and running jobs were left unchanged."
+    summary: >
+      V1_phylo population-structure tree workflow; formal sample tables are generated
+      under samples/ for per-arm site filtering, 4DTv extraction, FastTree tree building
+      and rooting. Sample scope: all corrected hexaploids (including six wj_* per subgenome)
+      plus the VMap3 tetraploids whose merged names start with AB_, DE, Du or WE; merged
+      coverage below 1x and CS_mp_2018_8X are excluded. Wrong-ploidy records are removed
+      only from their source ploidy library and never reassigned.
+    scripts:
+      - scripts/v1_phylo_samples.py
+      - scripts/v1_phylo_root.py
+      - scripts/v1_phylo_4dtv.py
+      - scripts/v1_phylo_filter.py
+      - scripts/v1_phylo_trees.py
+    inputs:
+      main_v1: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/main_v1
+      popdep_keep80: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_popdep/keep80
+      taxa_bam_map: /data/home/tusr1/01projects/vmap4/00data/05taxaBamMap/final.ALL.taxaBamMap.txt
+      germplasm: /data/home/tusr1/01projects/vmap4/00data/07germplasm/anno_merged_layer2_germplasm.json
+    samples:
+      core: {A: 5457, B: 5457, D: 5036}
+      composition: "5,036 hexaploids + 421 tetraploids (AB_ 232, DE 50, Du 81, WE 58) for A/B; D hexaploids only"
+      outgroup:
+        A: {taxon: einkorn, n: 60}
+        B: {taxon: "speltoides S_", n: 10}
+        D: {taxon: "strangulata L2", n: 234}
+      tree_tips: {A: 5517, B: 5467, D: 5270}
+      wrong_ploidy_source_removals:
+        AABBDD: [ABD_0042, ABD_0298, ABD_0315, ABD_0317, JZ174, P1499A, P1508A, P1567A, P1568A, P1581A, P1613A, P1828A, P2029A]
+        AABB: [AB_0043, AB_0092, AB_0144, AB_0205, WE092A]
+    site_rules:
+      source: main_v1
+      universe: PopDep keep80
+      mac: ">= 5, recomputed per subgenome on the core after sample removal from raw valid GT (heterozygotes count; never old INFO/AC)"
+      indels: removed
+      excess_heterozygosity: "F=0.6; drop P < 1e-6, keep P >= 1e-6; core only"
+      outgroups: "GT at the same homologous sites; excluded from MAC, PopDep, F and P thresholds"
+      fourfold_set: "existing 04run_4dtv_position_table/wap.fourfold.strict.snplist strict four-fold degenerate sites; Ts and Tv both included, not transversion-only"
+      tree: "4DTv workflow + FastTree, rooted at the complete outgroup split"
+    verification: >
+      scripts/v1_phylo_samples.py --dry-run exited 0 with all selection checks true
+      (input 6,211; 450 excluded: 18 wrong_ploidy, 36 low_depth, 1 excluded_sample,
+      31 urartu, 364 not_L2). main_v1 has 45 pfiles: the 14 A arms each contain
+      core A/B 5,457 plus outgroup A 60; the 14 B arms each contain core A/B 5,457
+      plus outgroup B 10; the 14 D arms each contain core D 5,036 plus outgroup D
+      234 and no tetraploids (no 421); only chr000, chr043 and chr044 contain all
+      six sets.
+    sample_outputs:
+      path: /data/home/tusr1/01projects/vmap4/22popstruct.genome/58run_v1_phylo/samples
+      files: "A/B/D .{core,outgroup,tree}.txt, exclusion_audit.tsv, manifest.json, SHA256SUMS"
+      checksum: "sha256sum -c SHA256SUMS: 11/11 OK"
+      main_v1_psam: "45 psams checked, each arm's required tree set missing 0"
+    tests: >
+      At the 2026-12-22 frozen SHAs, 95 tests passed together: samples 7, filter 16,
+      4dtv 23, root 13, trees 36. The root script's 5,470-leaf simulated edge took
+      5.93 s with zero support, branch-length and split differences.
+    reviews: "phyS1 phyD3 phyA2 phyR1 phyQ3 passed"
+    frozen_sha256:
+      samples: 4546bab4c68ba7a3ce30e3b50728c83ccd7b1e0e7f272e1f324218275aee6b37
+      filter: 12f2f31db4f39ef8700fc3eed55f2171dcef036d4d7ba1f68874d638e81b5ba2
+      fourdtv: 4e88c1469f4d2beceab4eac11beac9af4e6d35d90bb0ec5c3722fd3c997d81e0
+      root: 1fd2264ed411b986d24d297df5d16dcf69e992a78f42509b80bb3a3165c6f741
+      trees: ce031f64b315aafd05bc1438d6a040bc6ed79ab774cff3aaf87c2892314c3e31
+    production:
+      start: "2026-12-22 00:25:46 +08 (PID 208500 lstart 00:25:45)"
+      scope: "chr001 pilot filter, remaining-arms filter (chr000/chr002-chr044) and chr001 4DTv arm extraction; state at 2026-12-22 00:58: pilot and 4DTv complete, remaining-arms filter running, tree queue not started"
+      command: "/data/home/tusr1/miniconda3/envs/stats/bin/python -B -u /data/home/tusr1/git/script/scripts/v1_phylo_filter.py --run-dir /data/home/tusr1/01projects/vmap4/22popstruct.genome/58run_v1_phylo --main-dir /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/main_v1 --popdep-dir /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_popdep/keep80 --plink2 /data/home/tusr1/miniconda3/envs/stats/bin/plink2 --execute --threads 2 --nice 19 --memory-mb 8000 --arms chr001 --jobs 1"
+      log: /data/home/tusr1/01projects/vmap4/22popstruct.genome/58run_v1_phylo/logs/v1-phylo-filter-001-58-20261222.service.log
+      checkpoint: >
+        Work dir v1_phylo_work/chr001.20261221T162554552799Z-f851f3e0.9cc255ma with
+        work logs chr001.core.gcount.log, geno-counts.log and final-pfile.log;
+        chr001.filter.tsv reports n_rows 94,882,331, n_polymorphic 92,215,555,
+        n_mac 55,775,734, n_mac_popdep 47,404,022, n_pass 42,710,183, min_mac 5,
+        het_filter true, f_panel 0.6, site_rule_version v1db2 and het_keep_rule
+        "drop if P < 1e-6; keep if P >= 1e-6"; the final pgen was still being
+        written (11,293,974,528 B at 00:34) and no v1_phylo/audit success marker existed.
+      supersedes: "the 2026-12-21 23:21 momentary snapshot (filter SHA 4e4e6da1..., test SHA 9df3ecb4..., no production outputs)"
+      pilot_result: "chr001 success 2026-12-22 00:35:36 +08; elapsed_s 581.852; n_final_variants = n_pass 42,710,183; service log status ok (1 succeeded, 0 failed); chr001.success.json and plain pfiles present"
+      filter_all_result:
+        completed: "2026-12-22 01:34:56 +08"
+        verified_at: "2026-12-22 02:09 +08"
+        success_markers: 45
+        nonempty_triplets: 44
+        empty_arms: [chr044]
+        n_final_variants:
+          A: 441897105
+          B: 449582375
+          D: 275398465
+          Others: 8827194
+          total: 1175705139
+        tree_arms_into_fourdtv: 42
+        audit: /data/home/tusr1/01projects/vmap4/22popstruct.genome/58run_v1_phylo/v1_phylo/audit
+        log: /data/home/tusr1/01projects/vmap4/22popstruct.genome/58run_v1_phylo/logs/v1-phylo-filter-all-58-20261222.service.log
+      fourdtv_all_result:
+        started: "2026-12-22 01:35:24 +08"
+        completed: "2026-12-22 04:47:18 +08"
+        wall_seconds: 11513.5
+        exit_code: 0
+        arms_complete: 42
+        groups_complete: [A, B, D]
+        groups:
+          A: {usable_sites: 352098, tree_samples: 5517}
+          B: {usable_sites: 398242, tree_samples: 5467}
+          D: {usable_sites: 219744, tree_samples: 5270}
+        outputs:
+          arms: /data/home/tusr1/01projects/vmap4/22popstruct.genome/58run_v1_phylo/fourdtv/by_arm
+          groups: /data/home/tusr1/01projects/vmap4/22popstruct.genome/58run_v1_phylo/fourdtv/by_group
+        log: /data/home/tusr1/01projects/vmap4/22popstruct.genome/58run_v1_phylo/trees/logs/fourdtv.stdout.log
+        process_lstart: "2026-12-22 01:35:23 +08"
+        start_time_note: "`started` is the orchestrator log time (2026-12-22 01:35:24 +08); `process_lstart` is the 4DTv process lstart (2026-12-22 01:35:23 +08; recorded at doc/progress/2026-12-22.md L112)"
+      fasttree_start:
+        started: "2026-12-22 04:47:34 +08"
+        process_lstart: "2026-12-22 04:47:33 +08"
+        groups: [A, B, D]
+        threads_per_tree: 4
+        log_dir: /data/home/tusr1/01projects/vmap4/22popstruct.genome/58run_v1_phylo/trees/logs
+        output_dir: /data/home/tusr1/01projects/vmap4/22popstruct.genome/58run_v1_phylo/trees
+    services:
+      filter_all:
+        unit: v1-phylo-filter-all-58-20261222.service
+        pid: 410591
+        started: "2026-12-22 00:47:06 +08"
+        state: "running at the 2026-12-22 00:58 snapshot; 44 remaining arms incl. Others (chr000, chr002-chr044); --arms all --only-incomplete --jobs 4 --threads 2; 8 arms done, chr009-chr012 started"
+        log: /data/home/tusr1/01projects/vmap4/22popstruct.genome/58run_v1_phylo/logs/v1-phylo-filter-all-58-20261222.service.log
+      fourdtv_chr001:
+        unit: v1-phylo-fourdtv-001-58-20261222.service
+        pid: 408970
+        started: "2026-12-22 00:47:01 +08"
+        state: "inactive/dead; fourdtv/by_arm/chr001/done.json status complete at 2026-12-22 00:54:47 +08"
+        outputs: /data/home/tusr1/01projects/vmap4/22popstruct.genome/58run_v1_phylo/fourdtv/by_arm/chr001
+        log: /data/home/tusr1/01projects/vmap4/22popstruct.genome/58run_v1_phylo/logs/v1-phylo-fourdtv-001-58-20261222.service.log
+        log_note: "service log is 461 bytes (mtime 2026-12-22 00:54:47; sha256 152f733a209217646e86d224c4f8b9d50b954bab25710752ee22e57a845d7036) with the final chr001 summary JSON (first line 00:54:47; status ok; 38055 strict candidates, 24893 usable: Ts 13123, Tv 11770); the earlier statement that the log was empty was wrong, cause not determined; completion evidence is also done.json and the two user-journal lines"
+      trees:
+        unit: v1-phylo-trees-58-20261222.service
+        pid: 614824
+        started: "2026-12-22 01:08:40 +08"
+        state: "running at the 2026-12-22 01:12 snapshot; waiting for filter arms: 17/42 ready at startup (pending 25, invalid 0, failure_markers 0, superseded_failures 0), 19/42 ready at 01:12 (pending 23); active filter PID 410591; no trees/ directory yet"
+        scope: "wait for the 42 A/B/D filter arms, then full 4DTv extraction, FastTree trees and rooting; --wait-timeout 259200 --min-free-disk-gib 512 --execute"
+        log: /data/home/tusr1/01projects/vmap4/22popstruct.genome/58run_v1_phylo/logs/v1-phylo-trees-58-20261222.service.stderr.log
+        stdout_log: /data/home/tusr1/01projects/vmap4/22popstruct.genome/58run_v1_phylo/logs/v1-phylo-trees-58-20261222.service.stdout.log
+        dry_run_log: /data/home/tusr1/01projects/vmap4/22popstruct.genome/58run_v1_phylo/logs/v1-phylo-trees-58-20261222.dry-run.stdout.json
+    nf_cmd_ref:
+      - "doc/progress/2026-12-22.md — NF replay: V1_phylo filter chr001 pilot"
+      - "doc/progress/2026-12-22.md — NF replay: V1_phylo filter all remaining arms"
+      - "doc/progress/2026-12-22.md — NF replay: V1_phylo chr001 4DTv arm extraction"
+      - "doc/progress/2026-12-22.md — NF replay: V1_phylo trees wait and build"
+      - "doc/progress/2026-12-22.md — NF replay: V1_phylo 4DTv stage all"
+      - "doc/progress/2026-12-22.md — NF replay: V1_phylo FastTree group A"
+      - "doc/progress/2026-12-22.md — NF replay: V1_phylo FastTree group B"
+      - "doc/progress/2026-12-22.md — NF replay: V1_phylo FastTree group D"
+      - "doc/progress/2026-12-22.md — NF replay: V1_phylo D_L1 FASTA extraction and matrix"
+      - "doc/progress/2026-12-22.md — NF replay: V1_phylo D_L1 FastTree service"
+    status: production_chr001_4dtv_done_remaining_arms_filter_and_trees_running_2026-12-22
+    current_target:
+      recorded: "2026-12-22 10:31 +08"
+      updated: "2026-12-22 13:41 +08"
+      dd_rule: "ddLineage via COARSE_MAP"
+      d_outgroup: "359 pure-L1-family samples only"
+      d_ingroup: "L2 and L3 are ingroup; 234 pure-L2 family + L3 D_0084 + all four L1/L2 mixed + original 5,036 hexaploids = 5,275"
+      mixed_ingroup_ids: [D_0341, D_0368, D_0394, D_0549]
+      d_core: "retain the original 5,036 hexaploid D samples"
+      main_body: "v1_phylo main body and MAC/F/P remain on the original 5,036 hexaploid D samples"
+      tree_layer: "add DD (Aegilops tauschii) to the corresponding group"
+      tree_tips: 5634
+      a_b: "unchanged"
+      l1_tree_usage: "the L1 version uses only the new D_L1 tree"
+      legacy_d_l2: "existing D L2-outgroup sample definition, D 4DTv inputs/outputs, and the FastTree input/command/output remain the actual runtime definition and command record; they are historical comparison only and not the final D"
+      scripts:
+        samples: {path: scripts/v1_phylo_d_samples.py, sha256: b4d2abf33b0a3fcb4f1a97b08887e938374bd4cc2f4613c21c371c760c167275}
+        extended_matrix: {path: scripts/v1_phylo_d_fasta.py, sha256: 8a432831246d7abf9397d019e5271d0f69522094249242b2e4b576b6bd3a4ea5}
+      tests: "6 sample tests + 9 extended-matrix tests passed"
+      reviews: "DL1S1 DL1F1 approved"
+      validation: "old 5,270 D GT sequences per-ID identical; 219,744 sites in the same order; 20/20 checks passed; old 234 L2 outgroup samples are now ingroup"
+      dir: "/data/home/tusr1/01projects/vmap4/22popstruct.genome/58run_v1_phylo/D_L1/"
+      dir_state: "exists; samples present; fourdtv complete at 2026-12-22 12:59:31 +08; D.4dtv.fa 5,634 records x 219,744 sites; FastTree running and root stage not run at 2026-12-22 13:41 +08"
+      services:
+        fasta: "v1-phylo-d-l1-fasta-58-20261222.service; 2026-12-22 12:26:02–12:59:31 +08; Nice=19, IOSchedulingClass=idle, CPUQuota=200%; inactive/dead"
+        tree: "v1-phylo-D-L1-20261222.service; systemd start 2026-12-22 13:25:48 +08; MainPID 3481006; FastTree PID 3481035 lstart 2026-12-22 13:25:49 +08; active/running; Nice=19, CPUQuota=400%, IOSchedulingClass=idle"
+      root_status: "not run; no start or completion time inferred"
+      execution: "sample and fourdtv stages complete; FastTree running; root pending; new D tree not generated at 2026-12-22 13:41 +08"
+  - folder: 59run_v1_phylo_all
+    summary: >
+      Latest independent v1_phylo ALL-selection target. Starts from
+      each arm's actual main_v1 psam and removes only merged depth < 1x,
+      CS_mp_2018_8X, and the 18 wrong-ploidy records in their original source ploidy
+      libraries; diploids are kept and libraries are not switched. Per-arm site
+      filters are recomputed on all retained GT including outgroups, and tree tips
+      are whole group panels with ingroup/outgroup assigned only at rooting. The
+      per-arm filter stage completed and its pfile dataset was published on
+      2026-12-22; the FASTA and tree stages have not started. The entire 58run,
+      including D_L1, is historical.
+    status: filter_published_2026-12-22
+    supersedes: 58run_v1_phylo
+    published_pfiles:
+      mod: v1_phylo_all
+      path: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_phylo_all
+      published_at: "2026-12-22 18:13:36 +08"
+    nf_cmd_ref: "doc/progress/2026-12-22.md — NF replay: v1_phylo_all direct-publish production"
+    current_target:
+      recorded: "2026-12-22 15:17 +08"
+      run_dir: /data/home/tusr1/01projects/vmap4/22popstruct.genome/59run_v1_phylo_all
+      run_mode: "Nextflow direct-publish launch directory; filter and sample writers receive a transient task-local NNrun_v1_phylo_all --run-dir"
+      directory_state: "59run was emptied of round-created samples/v1_phylo/v1_phylo_work before the Nextflow filter run; now holds Nextflow logs and pipeline_info only"
+      selection:
+        source: "per-arm actual psam from main_v1"
+        main_v1: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/main_v1
+        remove_only: "merged depth < 1x; CS_mp_2018_8X; 18 wrong-ploidy records removed from their original source ploidy libraries"
+        wrong_ploidy_removals:
+          AABBDD: [ABD_0042, ABD_0298, ABD_0315, ABD_0317, JZ174, P1499A, P1508A, P1567A, P1568A, P1581A, P1613A, P1828A, P2029A]
+          AABB: [AB_0043, AB_0092, AB_0144, AB_0205, WE092A]
+        wrong_ploidy_total: 18
+        keep_diploids: true
+        switch_library: false
+        other_58_selection_rules: "not applied; no additional sample removals"
+      expected_target_counts:
+        total: 6156
+        panels: {A: 5548, B: 5467, D: 5634, Others: 6156}
+        note: "Selection-rule targets; the sample panels and published pfile psam sets match these counts."
+      site_filter:
+        scope: "all retained GT including outgroups, recomputed per arm"
+        MAC_min: 5
+        keep80: true
+        remove_indels: true
+        excess_het_F: 0.6
+        excess_het_P_lt: "1e-6"
+        old_INFO: false
+        extra_MAF_LD: false
+      fasta_usability:
+        apply_to_all: true
+        N_heterozygous_missing_to_N: true
+        homozygous_alleles: "both REF and ALT observed as homozygotes"
+        min_non_N_fraction: 0.5
+      tree_and_root:
+        tree_tips: "whole group panel"
+        ingroup_outgroup_only_at_root: true
+        A:
+          panel_expected: 5548
+          tree_tips_expected: 5548
+          outgroup: "einkorn 60"
+          ingroup_includes: "urartu 31"
+        B:
+          panel_expected: 5467
+          tree_tips_expected: 5467
+          outgroup: "speltoides S_ 10"
+        D:
+          panel_expected: 5634
+          tree_tips_expected: 5634
+          outgroup: "pure-L1 family 359 (ddLineage)"
+          ingroup: "pure-L2 family 234; L3 D_0084; four L1/L2 mixed D_0341, D_0368, D_0394, D_0549; 5,036 hexaploids"
+        Others:
+          panel_expected: 6156
+          tree_files: "not specified; panel file only"
+      sample_files:
+        order: "psam order; no header; one ID per line"
+        panel:
+          - samples/A.panel.txt
+          - samples/B.panel.txt
+          - samples/D.panel.txt
+          - samples/Others.panel.txt
+        tree:
+          - samples/A.tree.txt
+          - samples/B.tree.txt
+          - samples/D.tree.txt
+        ingroup:
+          - samples/A.ingroup.txt
+          - samples/B.ingroup.txt
+          - samples/D.ingroup.txt
+        outgroup:
+          - samples/A.outgroup.txt
+          - samples/B.outgroup.txt
+          - samples/D.outgroup.txt
+        manifest: samples/manifest.json
+        checksums: samples/SHA256SUMS
+        state: "generated inside the Nextflow task work root; run-local copy removed; not part of the published pfile dataset"
+      output_layout:
+        pfiles: "/data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/v1_phylo_all/ (published; no run-local copy)"
+        fasta: fourdtv/
+        trees: trees/
+      old_scripts: "old v1_phylo scripts frozen; new all-sample filter wrapper, tests and Nextflow publish entry added"
+      execution_state: "filter stage completed and pfiles published through Nextflow on 2026-12-22 18:13:36 +08; fasta/tree stages not started; old 58 services and jobs left untouched"
+  - folder: 60run_v1_phylo_all_subsets_pca
+    summary: >
+      Build v1_1_cross (hexaploids + VMap3 tetraploids + D_ L2*/L3* Strangulata)
+      and v1_2_hex (hexaploids) subsets from v1_phylo_all at MAC >= 1, then run
+      coarse-structure PCA (MAF >= 0.05, LD pruning r2 = 0.2, full pruned sites)
+      per subgenome (and ABD for v1_2_hex). Preview validated 2026-12-23.
+    status: preview_validated_2026-12-23
+    entry_nf: workflow/Genetics/subworkflows/tmp/v1_phylo_all_subsets_pca.nf
+    job: test_plink
+    subsets: [v1_1_cross, v1_2_hex]
+    nf_cmd_ref: "doc/progress/2026-12-23.md — NF replay: v1_1_cross and v1_2_hex subsets and coarse PCA"

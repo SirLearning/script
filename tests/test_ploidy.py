@@ -7,9 +7,11 @@ import pytest
 
 from genetics.germplasm.sample.ploidy import (
     assign_corrected_ploidy,
+    attach_ploidy,
     formula_from_subgenomes,
     load_breachr_segments,
     nominal_ploidy_from_group,
+    ploidy_hue_config,
     subgenome_flags_from_breachr,
     subgenome_ploidies,
 )
@@ -49,6 +51,27 @@ def test_nominal_ploidy_follows_sample_group_records():
     assert nominal_ploidy_from_group("AB") == "AABB"
     for group in ("ABD", "WAP", "Watkins", "Nature", "HZNU"):
         assert nominal_ploidy_from_group(group) == "AABBDD"
+
+
+def test_attach_ploidy_collapses_hexaploid_groups():
+    df = pd.DataFrame(
+        {
+            "Sample": ["a", "ab", "abd", "hznu", "nature", "d", "other"],
+            "Group": ["A", "AB", "ABD", "HZNU", "Nature", "D", "Foo"],
+        }
+    )
+    out = attach_ploidy(df)
+    assert out["Ploidy"].tolist() == [
+        "AA", "AABB", "AABBDD", "AABBDD", "AABBDD", "DD", "Unknown",
+    ]
+    order, palette = ploidy_hue_config(out["Ploidy"])
+    assert order == ["AA", "DD", "AABB", "AABBDD", "Unknown"]
+    assert set(palette) == set(order)
+
+
+def test_attach_ploidy_without_group_column_is_noop():
+    df = pd.DataFrame({"Sample": ["a"]})
+    assert attach_ploidy(df) is df
 
 
 def test_formula_from_present_subgenomes():

@@ -30,6 +30,8 @@ def test_plot_burden_results_writes_qq_and_manhattan(tmp_path: Path):
 
     assert (tmp_path / "A.PH.plof.qq.png").is_file()
     assert (tmp_path / "A.PH.plof.manhattan.png").is_file()
+    assert (tmp_path / "A.PH.plof.qq.pdf").is_file()
+    assert (tmp_path / "A.PH.plof.manhattan.pdf").is_file()
     info = pd.read_csv(tmp_path / "A.PH.plof.burden.plot.tsv", sep="\t")
     assert set(info["gene"]) == {
         "TraesCS1A02G000100", "TraesCS2A02G000100", "TraesCS2A02G000200",

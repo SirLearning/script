@@ -1,0 +1,1487 @@
+kind: workspace_module
+id: vmap4_20popstruct_genome
+title: WAP population structure (metadata, structure, tree, diversity, Fst)
+version: "1.0"
+path: /data/home/tusr1/01projects/vmap4/20popstruct.genome
+purpose: >
+  Population-structure track for the WAP association panel (AABBDD, 2,011
+  sequenced accessions). Reads the published WAP pfiles; never re-reads
+  main_raw. Stage 1 is the cohort metadata table under partial task
+  popstruct_meta; PCA, ADMIXTURE, tree, diversity and Fst stages are added to
+  the same partial workflow as they land.
+default_job: popstruct
+default_mod: popstruct_wap
+publish_base: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/
+partial_tasks:
+  - popstruct_meta
+  - popstruct_structure
+  - popstruct_admixture
+  - popstruct_tree
+  - popstruct_clusters
+  - popstruct_composite
+
+environment:
+  conda_env: popstruct
+  yml: environment_popstruct.yml
+  create: conda env create -f environment_popstruct.yml --solver=libmamba
+  pinned:
+    - admixture 1.3.0   # bioconda build declares no conda deps; resolve with libmamba
+    - rapidnj
+    - fasttree
+    - plink 1.9
+    - plink2
+    - vcftools 0.1.17
+  excludes: hail, openjdk, scanpy, pygam — the stats env keeps those; this env has no JDK
+  note: >
+    The host sets `solver: classic`, which takes >10 min on these channels.
+    Always pass --solver=libmamba. pytest/ruff still run from the stats env.
+
+cohort:
+  name: WAP
+  role: assoc_pheno
+  ploidy: AABBDD
+  map: /data/home/tusr1/01projects/vmap4/00data/05taxaBamMap/WAP.taxaBamMap.txt
+  n_sequenced: 2011
+  structure_pfile: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_wap_f3_refchr
+  structure_sites: 3954676
+  diversity_pfile: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_wap_refchr
+  diversity_sites: 4989183
+  note: >
+    Structure uses the panel-filtered f3 set; diversity uses the mac-1 set
+    without the panel filter. Samples are kept at sample level (no germplasm
+    deduplication) so the cohort matches the association panel.
+
+inputs:
+  db_meta:
+    path: /data/home/tusr1/01projects/vmap4/00data/13phenotype/v1/wap/anno_wap_layer2_germplasm.json
+    format: json  # {"count": n, "germplasms": [...]} from the germplasm service
+    n_records: 2000
+    moved: >
+      The phenotype tree was reorganised into versioned v1/ and v2/ folders on
+      2026-12-09, so the earlier flat path (00data/13phenotype/...) no longer exists
+      and the pipeline default was updated with it. This export carries no
+      evolution_classified attribute.
+    fallback_tsv: /data/home/tusr1/01projects/vmap4/00data/10meta_data/popstruct/wap_sample_db_meta.tsv
+    fallback_tsv_produced_by: src/resource/popstruct/wap_sample_db_meta.sql
+    note: >
+      The JSON names accessions as P#### while WAP.taxaBamMap.txt and the BAM
+      QC tables use P####A for 1,073 samples. No numeric stem appears both
+      ways, so the trailing A is a sequencing-library suffix;
+      genetics.genomics.population.meta.normalize_sample_id strips it before the
+      join and records how each row matched in the db_match column
+      (exact 939 / suffix_strip 1061 / none 12).
+    unmatched: 12  # P2085A-P2096A, absent from the 2,000-record JSON export
+  evolution_json:
+    path: /data/home/tusr1/01projects/vmap4/00data/07germplasm/anno_merged_layer2_germplasm.json
+    n_records: 6211
+    param: popstruct_evolution_json
+    note: >
+      Source of the curated evolution_classified label (Cultivar, Landrace_<region>,
+      tauschii, Wild emmer, ...), carried only in attribute_values[] and absent from
+      the WAP phenotype export. Keyed by merged_taxon; a WAP sample resolves by its
+      own name, by dropping a trailing library A, or through the trailing id of a
+      merged taxon such as ABD_0483_P0203A (2,001/2,012 matched).
+  bam_quality_all: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/info/bam_quality_screen.all_samples.tsv
+  bam_quality_flagged: /data1/dazheng_tusr1/vmap4.VCF.v1/benchmark/stats/popdep_bench/info/bam_quality_screen.flagged_only.tsv
+  combine_map: /data/home/tusr1/git/script/src/resource/sample_combine/combine_map.tsv
+
+metadata_coverage:
+  scope: panel members only (in_panel == True)
+  country_name: 1988
+  biological_status: 870   # 43.6% of the panel — colouring must carry an explicit NA class
+  location_name: 812       # province-level, supplementary figures only
+  country_code: 0          # empty in the export; use country_name
+  germplasm_name: 2000
+
+cohort_rules:
+  comment: >
+    Two gates define in_structure, and only two. Both are recorded per sample in
+    the exclusion_reason column (included / not_in_panel / low_depth).
+  panel_members_only:
+    param: popstruct_panel_members_only
+    default: true
+    rule: carries a record in the germplasm export (the WAP panel list P0001-P2083, 2,000 accessions)
+    excludes: P2085A-P2096A (12), which are the WAP_add study and are not in the export
+  min_depth:
+    param: popstruct_min_depth
+    default: 2.0
+    rule: genome mean depth >= 2x
+    excludes: P0255 only (0.34x pile-up library, 2.0% covered, max depth 32397)
+  exclude_flagged:
+    param: popstruct_exclude_flagged
+    default: false
+    rationale: >
+      Aneuploidy samples are kept. chr_dropout and subgenome_imbalance describe a
+      chromosome carrying under half its expected read share, which is a property
+      of the accession rather than a library failure; their low-depth sites are
+      removed at calling time with the FastCall MinDR filter. 16 such samples are
+      in the cohort and are annotated in qc_flagged / qc_flags.
+  cohort_arithmetic: "2012 sequenced - 12 WAP_add - 1 low depth = 1999"
+
+runs:
+  - folder: 01run_meta_wap
+    summary: >
+      Cohort metadata table for WAP: sequencing map + germplasm JSON export +
+      combine groups + BAM depth/QC flags. Emits wap.sample.popstruct.meta.tsv,
+      the cohort flow report and the duplicate-group size table.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_meta
+    mod: popstruct_wap
+    params:
+      popstruct_cohort: WAP
+      popstruct_min_depth: 2.0
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap/
+    artefacts:
+      - info/wap.sample.popstruct.meta.tsv
+      - info/wap.sample.popstruct.cohort_flow.tsv
+      - info/wap.sample.popstruct.duplicates.tsv
+    cohort_flow: "2012 sequenced -> 2000 panel (12 WAP_add excluded) -> 1999 depth>=2x (P0255 excluded)"
+    duplicates: "296 samples in multi-member combine groups (274 pairs, 15 triples)"
+    status: completed_2026-11-17
+
+  - folder: 05run_wap_structure
+    summary: >
+      Superseded by 06run: the first whole-genome PCA, computed on all 2,012
+      sequenced samples while the figures showed 1,994. Kept as the audit record
+      of the plink2 --pmerge-list failures and of the merge path that works.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_structure
+    mod: popstruct_wap
+    screen: popstrc5
+    status: superseded_2026-11-17
+    params:
+      popstruct_structure_pfile_mod: test_wap_f3_refchr
+      popstruct_pfile_job: test_plink
+      popstruct_subgenomes: "A,B,D,Others"
+      popstruct_prune_maf: 0.05
+      popstruct_prune_geno: 0.2
+      popstruct_prune_window: 50
+      popstruct_prune_step: 10
+      popstruct_prune_r2: 0.2
+      popstruct_pc_num: 20
+      popstruct_max_categories: 8
+    outcome: >
+      3,954,676 variants x 2,012 samples merged; 178,951 pass
+      --maf 0.05/--geno 0.2; 11,133 independent sites after LD pruning.
+      PC1 23.3%, PC2 11.5%, PC3 9.8% (1,994 samples).
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/process/popstruct_wap/
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap/
+    artefacts:
+      - process/popstruct_wap/merge/wap.wholegenome.{pgen,psam,pvar}
+      - process/popstruct_wap/prune/wap.wholegenome.prune.prune.in
+      - process/popstruct_wap/pca/wap.wholegenome.pca.{eigenvec,eigenval}
+      - stats/popstruct_wap/info/wap.wholegenome.pca.{scores,variance,group_summary}.tsv
+      - stats/popstruct_wap/plots/wap.wholegenome.pca.{country_name,biological_status,dup_group_size,depth_tier,variance}.png
+    note: >
+      Failed attempts kept as audit trail: 02run and 03run died on plink2
+      --pmerge-list ("Non-concatenating ... under development"), 04run repeated it
+      after a per-fileset --set-all-var-ids rename, which plink2 ignores because
+      the concatenating check runs while the .pvar headers are scanned.
+
+  - folder: 06run_wap_structure_panel1999
+    summary: >
+      Current structure stage. Same merge/prune/PCA recipe as 05run but with two
+      corrections: the cohort is the WAP panel only (1,999 samples), and the
+      in_structure keep list is passed to --keep so the PCA genotypes and the
+      figures describe one cohort. Aneuploidy samples stay.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_structure
+    mod: popstruct_wap
+    screen: popstr1999
+    params:
+      popstruct_panel_members_only: true
+      popstruct_exclude_flagged: false
+      popstruct_min_depth: 2.0
+      popstruct_structure_pfile_mod: test_wap_f3_refchr
+      popstruct_pfile_job: test_plink
+      popstruct_subgenomes: "A,B,D,Others"
+      popstruct_prune_maf: 0.05
+      popstruct_prune_geno: 0.2
+      popstruct_prune_window: 50
+      popstruct_prune_step: 10
+      popstruct_prune_r2: 0.2
+      popstruct_pc_num: 20
+    outcome: >
+      3,954,676 variants merged; 177,940 pass --maf 0.05/--geno 0.2 on the 1,999
+      samples; 11,008 independent sites after LD pruning; --pca approx 20 on
+      1,999 samples. PC1 23.4%, PC2 11.5%.
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/process/popstruct_wap/
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap/
+    status: completed_2026-11-17
+
+  - folder: 14run_wap_admixture_v3
+    summary: >
+      ADMIXTURE K sweep: K=2..8 x 5 seeds, --cv=5 on every run, best seed per K
+      kept by loglikelihood, components aligned across K by signed correlation.
+      ADMIXTURE requires integer chromosome codes and a thread count attached to
+      -j (-j4), so the input bed is a recoded copy.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_admixture
+    mod: popstruct_wap
+    screen: popadm3
+    params:
+      popstruct_admixture_k: "2,3,4,5,6,7,8"
+      popstruct_admixture_seeds: "1,2,3,4,5"
+      popstruct_admixture_cv: 5
+    outcome: >
+      35 ADMIXTURE runs (10.6 CPU hours) on 1,999 samples x 11,008 sites.
+      CV error falls monotonically 0.7563 (K=2) to 0.6429 (K=8) with no interior
+      minimum, so K is NOT resolved; the selection table records
+      boundary=true, resolved=false. K=8 is plotted as the tested ceiling only.
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap/
+    artefacts:
+      - info/wap.wholegenome.admixture.runs.tsv
+      - info/wap.wholegenome.admixture.cv.tsv
+      - info/wap.wholegenome.admixture.selection.tsv
+      - info/wap.wholegenome.admixture.k{2..8}.Q.tsv
+      - info/wap.wholegenome.admixture.k{2..8}.components.tsv
+      - plots/wap.wholegenome.admixture.cv.png
+      - plots/wap.wholegenome.admixture.k8.bars.png
+    status: completed_2026-11-17
+    note: >
+      11run/12run/13run kept as the audit trail: --distance is a PLINK 1.9 flag
+      (plink2 rejects it), "-j 4" is silently mis-parsed by ADMIXTURE, and five
+      seeds of one K collided on the same <id>.<K>.Q output name.
+
+  - folder: 15run_wap_tree_v4
+    summary: >
+      Neighbour-joining tree on the 1-IBS matrix plus 40 block-bootstrap
+      replicates over 5 Mb windows, support counted as split recurrence on the
+      main tree, and a radial cladogram with tips coloured by ADMIXTURE K=8.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_tree
+    mod: popstruct_wap
+    screen: poptree3
+    params:
+      popstruct_bootstrap_block_bp: 5000000
+      popstruct_bootstrap_replicates: 40
+      popstruct_bootstrap_seed: 20261117
+      popstruct_tree_component_k: 8
+    outcome: >
+      1,999 tips. 1,996 internal splits scored on 40 replicates: 851 at >= 95%
+      support, 60 at 90-94%, 230 at 70-89%, 231 at 50-69%, 624 below 50%.
+      Terminal/internal branch median ratio 5x. The ADMIXTURE clusters form
+      contiguous tree blocks (C1: 49 runs vs a null of 499, longest run 653 tips).
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap/
+    artefacts:
+      - process/popstruct_wap/ibs/wap.wholegenome.ibs.{mdist,mdist.id}
+      - info/wap.wholegenome.nj.nwk
+      - info/wap.wholegenome.nj.support.nwk
+      - info/wap.wholegenome.nj.support.tsv
+      - info/wap.wholegenome.nj.support.summary.tsv
+      - plots/wap.wholegenome.nj.radial.png
+    status: superseded_2026-11-18
+    note: >
+      Superseded by 18run_wap_tree_distfix: this run used 'plink --distance ibs',
+      which writes an IBS *similarity* matrix, so the topology was inverted.
+      No outgroup exists in the WAP panel, so the tree is drawn as a cladogram
+      and must be described as midpoint/unrooted in any figure legend.
+      rapidnj -b only bootstraps alignments, not distance matrices, hence the
+      resampled-site NJ replicates.
+
+  - folder: 16run_wap_clusters
+    summary: >
+      Cluster report from ADMIXTURE K, run for both K=8 and K=3: hard assignment
+      to the dominant component plus a confident/admixed split at max-Q 0.7, then
+      the same clusters painted onto the PCA and the NJ tree. Plot-only: reads the
+      published Q table, eigenvec and newick, no genotypes. Output names carry
+      .k<K> so different K values coexist.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_clusters
+    mod: popstruct_wap
+    params:
+      popstruct_cluster_k: 3  # K=8 also produced; see the K-selection note below
+      popstruct_cluster_confident: 0.7
+    outcome: >
+      K=3 (main figure): 8 -> 3 clusters over 1,999 samples, 1,409 confident
+      (70.5%). C2 is the landrace block (453 samples, median max-Q 0.935, 87%
+      landrace among labelled); C1 is Chinese improved cultivars (971, 94% China,
+      7% landrace); C3 is cosmopolitan (575, 18% China, 6 status classes).
+      K=8 (supplement): 969 confident (48.5%), clusters cut across countries.
+    k_selection: >
+      CV error is monotone to K=12 with no interior minimum, so it cannot select K.
+      Adjusted Rand index rises with K (0.456 at 2->3, then 0.73-0.90), and the
+      share of all landraces captured by the most landrace-enriched cluster falls
+      from 62.9% at K=3-4 to 31.3% at K=5. K=3 is the smallest K that recovers the
+      one available class label; K=5+ only subdivides the Chinese cultivar block.
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap/
+    artefacts:
+      - info/wap.wholegenome.clusters.k{3,8}.tsv
+      - info/wap.wholegenome.clusters.k{3,8}.{summary,sizes,composition}.tsv
+      - info/wap.wholegenome.meta.clustered.k{3,8}.tsv
+      - info/wap.wholegenome.clusters.k{3,8}.pca.{scores,variance,group_summary}.tsv
+      - plots/wap.wholegenome.clusters.k{3,8}.pca.admix_cluster{,_confident}.png
+      - plots/wap.wholegenome.nj.radial.clusters.k{3,8}.png
+    status: completed_2026-11-18
+    note: >
+      Superseded un-suffixed copies (clusters.pca.*.png, nj.radial.clusters.png,
+      meta.clustered.tsv) remain in the publish tree from before the naming fix.
+
+  - folder: 18run_wap_tree_distfix
+    summary: >
+      Corrected NJ tree. Same pipeline as 15run but with 'plink --distance 1-ibs
+      square' (.mdist) instead of 'ibs' (.mibs): the latter is an IBS similarity
+      matrix (diagonal 1) and inverting it mirrored the whole topology. load_mibs
+      now validates the diagonal and refuses a similarity matrix.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_tree
+    mod: popstruct_wap
+    params:
+      popstruct_bootstrap_block_bp: 5000000
+      popstruct_bootstrap_replicates: 40
+    outcome: >
+      1,999 tips, 1,996 splits, 851 with >= 95% bootstrap support (3 in the
+      inverted tree). Terminal/internal branch ratio 5x (55x before). The K=3
+      clusters occupy contiguous blocks: C1 49 runs vs a 499 null with a 653-tip
+      longest run; C2 31 vs 351, longest 238; C3 55 vs 410, longest 183.
+      Within-cluster median distance 0.2574 vs 0.2870 between.
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/process/popstruct_wap/ibs/
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap/
+    status: completed_2026-11-18
+
+  - folder: 17run_wap_clusters_k3
+    summary: >
+      First K=3 cluster report, produced before the output names carried .k<K>.
+      Superseded by the K=3 re-run in 16run_wap_clusters; kept because it is the
+      run folder that first published the K=3 figures.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_clusters
+    mod: popstruct_wap
+    params:
+      popstruct_cluster_k: 3
+    status: superseded_2026-11-18
+
+  - folder: 21run_wap_composite_v3
+    summary: >
+      Composite panel per K: ancestry bars on top, dendrogram below on the same
+      leaf order, then annotation strips for cluster / biological status / country
+      / province. Sansaloni et al. 2020 (Fig 1b) layout. Plot-only: reads the
+      published Q table, cluster table, metadata and newick.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_composite
+    mod: popstruct_wap
+    params:
+      popstruct_cluster_k: 3
+      popstruct_composite_fields: admix_cluster,biological_status,country_name,location_name
+      popstruct_composite_max_levels: 10
+      popstruct_composite_min_count: 5
+    outcome: >
+      Produced for K=3 (main) and K=8 (supplement). Rows are ordered by tree
+      traversal, so a bar block can be compared directly with a clade and with a
+      passport category. Country 103 levels -> 10 shown; province 207 -> 10 shown
+      with 1,187 of 1,999 samples carrying no province; biological status 4 shown
+      with 1,130 missing.
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap/
+    artefacts:
+      - plots/wap.wholegenome.composite.k{3,8}.png
+      - info/wap.wholegenome.composite.tips.tsv
+      - info/wap.wholegenome.composite.k{3,8}.levels.tsv
+    status: completed_2026-11-18
+    note: >
+      125 province values (15% of those present) are Chinese institution or place
+      names; no CJK font is installed, so non-Latin levels are folded into Other
+      and counted in the levels table rather than rendered as missing glyphs.
+
+  - folder: 26run_map_v4
+    summary: >
+      Composite panel trimmed to two annotation strips (biological status,
+      country) plus a sampling map above the structure panel: ancestry pies on
+      country/province centroids, world and Eurasia frames. Sansaloni et al. 2020
+      Fig 1a+1b arrangement.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_composite
+    mod: popstruct_wap
+    params:
+      popstruct_cluster_k: 3
+      popstruct_composite_fields: biological_status,country_name
+      popstruct_composite_map: true
+      popstruct_composite_map_level: place
+    outcome: >
+      K=3 and K=8. 157 pies over 1,987 samples at place level (94 at country
+      level); 12 samples carry no usable origin. Pies aggregate the summed
+      ancestry of the samples at each centroid, not single individuals.
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap/
+    artefacts:
+      - plots/wap.wholegenome.composite.k{3,8}.png
+      - plots/wap.wholegenome.world.map.k{3,8}.png
+      - plots/wap.wholegenome.eurasia.map.k{3,8}.png
+      - info/wap.wholegenome.map.k{3,8}.place.tsv
+    geo_resources: domain/popstruct_geo_resources.yaml
+    status: completed_2026-11-18
+    note: >
+      Superseded doubled-name copies from 24run/25run
+      (wap.wholegenome.map.k<K>.*.map.k<K>.png) remain in the publish tree; they
+      came from a prefix bug that was fixed in 26run.
+
+  - folder: 28run_area
+    summary: >
+      Composite panel with the area annotation row added below country. Area comes
+      from the versioned area_classification.tsv (95 countries, 15 areas), applied
+      after country-label normalisation.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_composite
+    mod: popstruct_wap
+    params:
+      popstruct_cluster_k: 3
+      popstruct_composite_fields: biological_status,country_name,area
+      popstruct_composite_map: true
+      popstruct_composite_map_level: place
+    outcome: >
+      K=3 and K=8. area has 16 levels with 0 folded and 0 missing: Eastern Asia
+      1304, Central Asia 125, Fertile Crescent 86, North America 82, Central Europe
+      81, Sub-Saharan Africa 52, South America 46, Southern Europe 45, Northern
+      Africa 42, Western Europe 41, Indian Peninsula 29, Arabian Peninsula 27,
+      Northern Asia 13, South-Eastern Asia 8, Oceania 7, No data 24.
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap/
+    artefacts:
+      - plots/k{3,8}/wap.wholegenome.composite.k{3,8}.png
+      - plots/k{3,8}/wap.wholegenome.{world,eurasia}.map.k{3,8}.png
+      - info/wap.wholegenome.composite.k{3,8}.levels.tsv
+    area_resource: domain/popstruct_geo_resources.yaml
+    status: completed_2026-11-18
+
+  - folder: 29run_area_coarse
+    summary: >
+      Composite panel with two geography rows: the 15-level area tier and a new
+      six-region area_coarse tier (WA / SCA / EA / EU / AF / AM). Both come from
+      one classification file so the tiers cannot disagree.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_composite
+    mod: popstruct_wap
+    params:
+      popstruct_cluster_k: 3
+      popstruct_composite_fields: biological_status,country_name,area,area_coarse
+    outcome: >
+      K=3 and K=8. area: 16 levels, 0 folded, 0 missing. area_coarse: 8 levels
+      (East Asia 1312, Europe 180, South & Central Asia 154, Americas 128, West Asia
+      113, Africa 94, No data 24, Oceania 7), 0 folded, 0 missing.
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap/
+    artefacts:
+      - plots/k{3,8}/wap.wholegenome.composite.k{3,8}.png
+      - info/wap.wholegenome.composite.k{3,8}.levels.tsv
+    area_resource: domain/popstruct_geo_resources.yaml
+    status: completed_2026-11-18
+    note: >
+      Oceania (Australia 6, New Zealand 1) is kept as its own level rather than
+      forced into one of the six requested regions; flagged in area_coarse_note.
+
+  - folder: 30run_final_layout
+    summary: >
+      Final composite layout: two annotation rows only (biological status and
+      area_coarse), translucent and smaller ancestry pies, legends allocated
+      proportionally in the right margin.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_composite
+    mod: popstruct_wap
+    params:
+      popstruct_cluster_k: 3
+      popstruct_composite_fields: biological_status,area_coarse
+    outcome: >
+      K=3 and K=8 published to plots/k<K>/. Pie radii shrink from 5.5 deg (669
+      samples) to 0.3 deg (1 sample) on a log-and-exponent scale, alpha 0.55.
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap/
+    artefacts:
+      - plots/k{3,8}/wap.wholegenome.composite.k{3,8}.png
+      - plots/k{3,8}/wap.wholegenome.{world,eurasia}.map.k{3,8}.png
+    status: completed_2026-11-18
+    note: >
+      The country and fine `area` rows were dropped at the user's request and the
+      four coarse-area assignments (Russia -> EU, maritime SE Asia -> EA, Oceania
+      kept separate, Cyprus -> EU) were confirmed as-is.
+
+  - folder: 49run_nj_subsample_test
+    summary: >
+      Control for the f3 vs f3-common tree difference: 5 independent 11,008-site
+      draws from the f3-common pruned list, each rebuilt through the full NJ path
+      on the same 1,999 tips. Establishes that two same-size draws of one dataset
+      differ by RF 0.355, i.e. the observed cross-dataset 0.354 is marker-sampling
+      noise.
+    params:
+      subset_size: 11008
+      seeds: 11,12,13,14,15
+    artefacts:
+      - nj_subsample_rf.tsv
+      - sub1..5.nwk
+    status: completed_2026-11-18
+
+  - folder: 50run_build_wap_f3_maf5
+    summary: >
+      Builds test_wap_f3_common_maf5_refchr: f3 panel pass + WAP `--maf 0.05` +
+      `--thin 0.0865`, recoded onto linear chromosomes. 5,006,494 sites
+      (A 2,071,085 / B 2,597,600 / D 310,545 / Others 27,264).
+    entry_nf: workflow/Genetics/subworkflows/tmp/wap_f3_refchr_extract.nf
+    mod: test_wap_f3_common_maf5_refchr
+    screen: wapmaf5
+    params:
+      extra_maf: 0.05
+      refchr_thin_rate: 0.0865
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_wap_f3_common_maf5_refchr/
+    status: completed_2026-11-18
+    note: >
+      `recode_refchr` writes the plink1 triple into the work dir only, so the
+      published set has pfiles alone; `56run_maf5_plink1` republished
+      `*.{bed,bim,fam}`. `watchdog.sh` (screen `wapmaf5wd`) relaunched the chain
+      with `-resume` if the session died.
+
+  - folder: 56run_maf5_plink1
+    summary: >
+      Publish the plink1 triples for test_wap_f3_common_maf5_refchr via
+      `subworkflows/tmp/republish_plink1_from_pfile.nf`. 4 tasks, 20 s.
+    mod: test_wap_f3_common_maf5_refchr
+    status: completed_2026-11-18
+
+  - folder: 56run_maf5_structure
+    summary: >
+      merge/prune/PCA of the maf5 5 M set into mod `popstruct_wap_maf5`:
+      5,006,494 merged -> 206,394 after `--maf 0.05 --geno 0.2` -> 1,999 samples.
+      PC1-3 = 23.51 / 10.95 / 9.84%.
+    partial_task: popstruct_structure
+    mod: popstruct_wap_maf5
+    params:
+      popstruct_structure_pfile_mod: test_wap_f3_common_maf5_refchr
+      popstruct_meta_tsv: .../popstruct_wap_f3common/info/wap.sample.popstruct.meta.tsv
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/process/popstruct_wap_maf5/
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/
+    status: completed_2026-11-18
+
+  - folder: 51run_nj_density_ladder
+    summary: >
+      Marker-density ladder on the unpruned 5 M MAF>=0.05 pool: 5k-2.56M x 5
+      replicates plus a 5 M reference tree. `rf_vs_full` falls monotonically
+      0.380 -> 0.052; no plateau, log-log slope -0.283. Script is resume-safe and
+      takes `--pool` to restrict sampling to a prune.in list.
+    params:
+      sizes: 5000,10000,20000,40000,80000,160000,320000,640000,1280000,2560000
+      replicates: 5
+    artefacts:
+      - nj_density_ladder.tsv
+      - ref_full.nwk / ref_full.ibs.mdist
+    status: completed_2026-11-18
+
+  - folder: 52run_pca_vs_tree_diagnosis
+    summary: >
+      Why PCA agrees and NJ does not. Per-pair noise from the 49run replicates
+      (sd 0.00371 at 11k, 0.00178 at 48k); PCoA per-axis agreement collapses after
+      axis 10 (|r| 0.999 -> 0.88 at 10 -> 0.47 at 20); truncated-MDS NJ gives
+      cross-dataset RF 0.951 (2 axes) -> 0.354 (full matrix).
+    artefacts:
+      - pca_vs_tree_diagnosis.txt
+      - truncated_mds_rf.tsv
+    status: completed_2026-11-18
+
+  - folder: 57run_nj_pruned_ladder
+    summary: >
+      Same ladder restricted to the 206,394-site `--indep-pairwise 50 10 0.2`
+      list. Per-site reproducibility matches the unpruned pool, but the pruned
+      pool converges to a different tree: pruned 206k vs unpruned 5M RF 0.5095,
+      while two independently pruned sets agree (pruned 206k vs published f3c 48k
+      RF 0.2475). Also holds `cophenetic_vs_full_ibs.tsv` (patristic vs 5 M IBS:
+      unpruned 0.804, pruned 0.662, f3c 0.686, f3 0.664).
+    params:
+      sizes: 5000,10000,20000,40000,80000,160000,200000
+      replicates: 5
+      pool: popstruct_wap_maf5/prune/wap.wholegenome.prune.prune.in
+    artefacts:
+      - nj_density_ladder.main.tsv
+      - cophenetic_vs_full_ibs.tsv
+    status: completed_2026-11-19
+    note: >
+      Subsampling is without replacement from a finite pool, so draws overlap near
+      the pool size and their RF is deflated; the 206,394 row is degenerate
+      (RF 0.000) and was replaced by a 200 k run. Use `rf_vs_full`, not within-n RF
+      above 320 k, when judging convergence.
+
+  - folder: 59run_maf5_structure_all
+    summary: >
+      Abandoned first attempt at an unpruned tree: structure stage with a
+      `popstruct_skip_prune` flag (since reverted) to keep every merged site.
+      Published a duplicate merged pfile `merge/wap.wholegenome.all.*` (2.6 GB) and
+      a 5 M id list under `prune/`; PCA then failed because `plink2 --pca approx`
+      rejects more than 5 M rows in this build. Superseded by
+      `--popstruct_tree_sites all`.
+    status: abandoned_2026-11-19
+
+  - folder: 60run_maf5_tree_unpruned
+    summary: >
+      First tree attempt, aborted: it ran before two wiring fixes (`tree_input.into`
+      is DSL1 only; null `val maf`), and the skeleton process used the tree tag as
+      the pfile prefix. Superseded by 61run.
+    status: abandoned_2026-11-19
+
+  - folder: 61run_maf5_tree_all
+    summary: >
+      NJ tree on every site of the maf5 5 M set, `--popstruct_tree_sites all`:
+      1,999 tips, 1,996 splits, 40 block-bootstrap replicates over 5 Mb windows.
+      860 splits (43.1%) reach >= 95% support; cophenetic vs the 5 M IBS matrix
+      0.8038; RF 0.5095 / 0.5065 / 0.5341 against the pruned 206k / f3c 48k / f3 11k
+      trees. Outputs carry `.all` and coexist with the pruned name.
+    partial_task: popstruct_tree
+    mod: popstruct_wap_maf5
+    params:
+      popstruct_run_id: wap.wholegenome
+      popstruct_tree_sites: all
+      popstruct_bootstrap_replicates: 40
+      popstruct_bootstrap_block_bp: 5000000
+      popstruct_tree_component_q: .../popstruct_wap_f3common/info/wap.wholegenome.admixture.k3.Q.tsv
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/process/popstruct_wap_maf5/
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/
+    artefacts:
+      - process/popstruct_wap_maf5/sites/wap.wholegenome.all.sites.snplist
+      - process/popstruct_wap_maf5/ibs/wap.wholegenome.all.ibs.mdist
+      - info/wap.wholegenome.all.nj.{nwk,support.nwk,support.tsv,support.summary.tsv}
+      - plots/tree/wap.wholegenome.all.nj.radial.png
+    status: completed_2026-11-19
+
+  - folder: 62run_maf5_tree_compare
+    summary: >
+      Compares the unpruned 5 M tree against the pruned 206k, published f3c 48k and
+      f3 11k trees on the same 1,999 tips: split counts, >= 95% support share, RF
+      against the new tree, and cophenetic correlation against the 5 M IBS matrix.
+      `tree_compare.tsv`.
+    status: completed_2026-11-19
+
+  - folder: 68run_maf5_composite
+    summary: >
+      Composite panel (mapped sampling pies + ancestry bars + dendrogram +
+      annotation strips) for the unpruned 5 M tree, K=3. Tree from
+      `popstruct_wap_maf5`, ancestry/cluster tables borrowed from
+      `popstruct_wap_f3common` through the new `popstruct_composite_{q,clusters,meta,tree}`
+      overrides, because ADMIXTURE at 5 M sites is infeasible and `--pca approx`
+      rejects >5 M rows. 1,999 tips, 157 pies, strips biological_status/area_coarse.
+    partial_task: popstruct_composite
+    mod: popstruct_wap_maf5
+    params:
+      popstruct_run_id: wap.wholegenome.all
+      popstruct_cluster_k: 3
+      popstruct_composite_fields: biological_status,area_coarse
+      popstruct_composite_map_level: place
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/
+    artefacts:
+      - plots/k3/wap.wholegenome.all.composite.k3.png
+      - plots/k3/wap.wholegenome.all.{world,eurasia}.map.k3.png
+      - info/wap.wholegenome.all.composite.k3.{tips,levels}.tsv
+      - info/wap.wholegenome.all.map.k3.place.tsv
+    status: superseded_2026-11-19
+    note: >
+      Superseded by 70run/71run: `map_level place` was copied from the older
+      28run/29run entries and is wrong for this cohort (it splits pies by
+      location_name). The current default is `country`.
+
+  - folder: 69run_maf5_composite_k8
+    summary: >
+      Same as 68run at K=8: 8 hard clusters 317/298/294/275/219/211/208/177, 49.2%
+      confident. Published under `plots/k8/`.
+    partial_task: popstruct_composite
+    mod: popstruct_wap_maf5
+    params:
+      popstruct_run_id: wap.wholegenome.all
+      popstruct_cluster_k: 8
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/
+    status: superseded_2026-11-19
+    note: >
+      Superseded by 71run for the same reason as 68run (map level place -> country).
+
+  - folder: 70run_maf5_composite_country
+    summary: >
+      Current composite panel for the unpruned 5 M tree, K=3, with
+      `--popstruct_composite_map_level country`: 94 country pies instead of 157
+      place-level ones. 1,999 tips, strips biological_status/area_coarse, tree from
+      popstruct_wap_maf5, ancestry/cluster/meta from popstruct_wap_f3common.
+    partial_task: popstruct_composite
+    mod: popstruct_wap_maf5
+    params:
+      popstruct_run_id: wap.wholegenome.all
+      popstruct_cluster_k: 3
+      popstruct_composite_fields: biological_status,area_coarse
+      popstruct_composite_map_level: country
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/
+    artefacts:
+      - plots/k3/wap.wholegenome.all.composite.k3.png
+      - plots/k3/wap.wholegenome.all.{world,eurasia}.map.k3.png
+      - info/wap.wholegenome.all.map.k3.country.tsv
+    status: completed_2026-11-19
+
+  - folder: 71run_maf5_composite_country_k8
+    summary: >
+      Same as 70run at K=8: 94 country pies, 8 hard clusters.
+    partial_task: popstruct_composite
+    mod: popstruct_wap_maf5
+    params:
+      popstruct_run_id: wap.wholegenome.all
+      popstruct_cluster_k: 8
+      popstruct_composite_map_level: country
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/
+    status: completed_2026-11-19
+
+  - folder: 74run_maf5_composite_fonts_k3
+    summary: >
+      Current composite figures for the unpruned 5 M tree, K=3. Same inputs as
+      70run; re-rendered after `plot_composite` and `plot_pie_map` gained
+      `font_scale` (default 1.6 / 1.5) and the `area_coarse` strip label became
+      "Area". Nothing else changed.
+    partial_task: popstruct_composite
+    mod: popstruct_wap_maf5
+    params:
+      popstruct_run_id: wap.wholegenome.all
+      popstruct_cluster_k: 3
+      popstruct_composite_map_level: country
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/
+    status: completed_2026-11-19
+
+  - folder: 75run_maf5_composite_fonts_k8
+    summary: >
+      Same as 74run at K=8.
+    partial_task: popstruct_composite
+    mod: popstruct_wap_maf5
+    params:
+      popstruct_run_id: wap.wholegenome.all
+      popstruct_cluster_k: 8
+      popstruct_composite_map_level: country
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/
+    status: completed_2026-11-19
+
+  - folder: 76run_iqtree_vs_nj
+    summary: >
+      IQ-TREE 2.4.0 versus neighbour-joining on one 10,000-site draw from the
+      unpruned 5,006,494-site maf5 pool, same 1,999 samples. A 5M-site
+      alignment does not fit in the free RAM, and a default IQ-TREE search on
+      this many tips is minutes per iteration even at 28 sites.
+    script: iqtree_vs_nj.py
+    binary: iqtree-2.4.0-Linux-intel/bin/iqtree2
+    model: GTR+ASC
+    search: "-fast, start from the same-site NJ tree, -ninit 1, -nstop 50"
+    threads: 12
+    seed: 20261126
+    screen: iqtree76
+    sites_kept: 9803
+    outcome: >
+      Finished 2026-11-27 00:38 +08. Neighbour-joining on the same sites took
+      11.5 s; IQ-TREE -fast took 9,625 s. Same-site RF 0.5471 (904/1,996 splits).
+      Against the published 5,006,494-site NJ tree: this NJ draw RF 0.3236,
+      this IQ-TREE RF 0.5777. Table: n10000.compare.tsv.
+    status: completed_2026-11-27
+
+  - folder: 77run_iqtree_publish
+    summary: >
+      Copy-only publish of the 76run 10k IQ-TREE trial into the maf5 stats
+      tree. Does not rebuild the tree and does not replace
+      wap.wholegenome.all.nj.*.
+    entry: workflow/Genetics/subworkflows/tmp/publish_iqtree_trial.nf
+    mod: popstruct_wap_maf5
+    source: 76run_iqtree_vs_nj
+    run_id: wap.wholegenome.n10000
+    publish_info:
+      - wap.wholegenome.n10000.iqtree.nwk
+      - wap.wholegenome.n10000.nj.nwk
+      - wap.wholegenome.n10000.iqtree.compare.tsv
+    publish_logs:
+      - wap.wholegenome.n10000.iqtree.report.iqtree
+    nf_cmd_ref: "doc/progress/2026-11-27.md — NF replay: publish iqtree trial"
+    status: completed_2026-11-27
+
+  - folder: 78run_iqtree_figures
+    summary: >
+      Radial cladogram and K=3 / K=8 composite panels for the published 10k
+      IQ-TREE newick. Ancestry, clusters, metadata and country pies are the
+      same f3-common tables used by the 5,006,494-site neighbour-joining
+      figures. Strips are biological_status and area_coarse.
+    entry: workflow/Genetics/subworkflows/tmp/publish_iqtree_figures.nf
+    mod: popstruct_wap_maf5
+    run_id: wap.wholegenome.n10000.iqtree
+    tree: info/wap.wholegenome.n10000.iqtree.nwk
+    ancestry: popstruct_wap_f3common
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/
+    artefacts:
+      - plots/tree/wap.wholegenome.n10000.iqtree.radial.png
+      - plots/k3/wap.wholegenome.n10000.iqtree.composite.k3.png
+      - plots/k8/wap.wholegenome.n10000.iqtree.composite.k8.png
+    nf_cmd_ref: "doc/progress/2026-11-27.md — NF replay: iqtree figures"
+    status: completed_2026-11-27
+
+  - folder: 79run_window100kb_nj
+    summary: >
+      One random SNP per 100 kb window from the maf5 merge after MAF 0.05 and
+      genotype missingness 0.2, then a neighbour-joining tree with no LD
+      pruning. 4,319,678 high-quality sites thinned to 136,282. Seed 20261127.
+      All 40 replicates of the 5 Mb block bootstrap finished in the same run.
+      Wall clock 9m 6s, completed 2026-11-27 12:35.
+    partial_task: popstruct_tree
+    mod: popstruct_wap_maf5
+    params:
+      popstruct_run_id: wap.wholegenome
+      popstruct_tree_sites: window
+      popstruct_tree_window_bp: 100000
+      popstruct_tree_window_seed: 20261127
+    screen: win100kb79
+    publish_process: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/process/popstruct_wap_maf5/
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/
+    artefacts:
+      - process/popstruct_wap_maf5/sites/wap.wholegenome.window100kb.sites.snplist
+      - info/wap.wholegenome.window100kb.nj.nwk
+      - info/wap.wholegenome.window100kb.nj.support.nwk
+      - plots/tree/wap.wholegenome.window100kb.nj.radial.png
+    nf_cmd_ref: "doc/progress/2026-11-27.md — NF replay: window 100kb nj"
+    status: completed_2026-11-27
+
+  - folder: 80run_iqtree_window100kb
+    summary: >
+      IQ-TREE 2.4.0 on the 100 kb window site set, no LD pruning. 136,282
+      sites exported, 2,640 non-biallelic or constant sites dropped, then 2
+      further sites dropped because the second allele was only inside a
+      heterozygote code and Lewis +ASC rejects those as invariant. Search is
+      MFP+ASC, 1000 UFBoot with NNI, SH-aLRT 1000, 32 threads, 64 GB cap.
+      No outgroup in the 1,999 accessions. Finished 2026-12-07 16:57
+      after 242h 39m wall. Best model GTR+F+ASC+R10. ML tree, 1000 UFBoot
+      and SH-aLRT are in the run directory. Tree is not published yet.
+    screen: iqtree80
+    alignment: /data/home/tusr1/01projects/vmap4/20popstruct.genome/80run_iqtree_window100kb/window100kb.variable.fa
+    sites: 133640
+    samples: 1999
+    iqtree: /data/home/tusr1/01projects/vmap4/20popstruct.genome/76run_iqtree_vs_nj/iqtree-2.4.0-Linux-intel/bin/iqtree2
+    nf_cmd_ref: "doc/progress/2026-11-27.md — NF replay: window 100kb iqtree"
+    status: completed_2026-12-07
+
+  - folder: 81run_fasttree_site_ladder
+    summary: >
+      FastTree 2.2.0 site-count ladder on the unpruned maf5 pool, run while
+      80run IQ-TREE stays on the 133,640-site window alignment. Two draws at
+      5k, 10k, 50k, 100k, 500k, 1M and 2M sites, GTR+CAT, 8 threads.
+      Metrics are within-draw normalised RF and RF against the published
+      5,006,494-site NJ tree. Also builds one FastTree on the same window
+      FASTA IQ-TREE is searching. Nothing is published.
+    script: fasttree_site_ladder.py
+    binary: /data/home/tusr1/miniconda3/envs/popstruct/bin/FastTreeMP
+    model: GTR+CAT
+    threads: 8
+    seed: 20261130
+    screen: ftree81
+    pool: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/process/popstruct_wap_maf5/sites/wap.wholegenome.all.sites.snplist
+    reference_nj: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/info/wap.wholegenome.all.nj.nwk
+    window_fasta: /data/home/tusr1/01projects/vmap4/20popstruct.genome/80run_iqtree_window100kb/window100kb.variable.fa
+    params:
+      sizes: 5000,10000,50000,100000,500000,1000000,2000000
+      replicates: 2
+    artefacts:
+      - fasttree_site_ladder.tsv
+      - fasttree_trees.tsv
+      - fasttree_site_ladder.png
+      - window133640.nwk
+    nf_cmd_ref: "doc/progress/2026-11-30.md — NF replay: fasttree site ladder"
+    status: running_2026-11-30
+
+  - folder: 82run_fasttree_support
+    summary: >
+      FastTree 2.2.0 with the default 1,000 SH-like local-support resamples
+      on the same 5k, 10k, 50k and 100k alignments used by 81run. Two draws
+      each. Does not rerun 500k, 1M or 2M, and does not restart IQ-TREE.
+    script: fasttree_support.py
+    binary: /data/home/tusr1/miniconda3/envs/popstruct/bin/FastTreeMP
+    model: GTR+CAT
+    boot: 1000
+    threads: 4
+    screen: ftree82
+    alignments: /data/home/tusr1/01projects/vmap4/20popstruct.genome/81run_fasttree_site_ladder/work/
+    params:
+      sizes: 5000,10000,50000,100000
+      replicates: 2
+    artefacts:
+      - fasttree_support.tsv
+      - trees/n{5000,10000,50000,100000}_r{1,2}.nwk
+    nf_cmd_ref: "doc/progress/2026-12-01.md — NF replay: fasttree support"
+    status: completed_2026-12-02
+
+  - folder: 83run_tree_quality
+    summary: >
+      Extra distances among the finished FastTree draws and the published
+      5,006,494-site NJ tree. 5k-100k metrics use the 82run support trees;
+      500k and 1M use the 81run nosupport trees. Normalised RF is ete3,
+      quartet distance is tqdist, patristic correlation uses ete3 cophenetic
+      distances, and high-support RF keeps SH-like splits at or above 0.95.
+      A separate FastTree GTR+CAT -mllen job scores each 5k-100k alignment
+      on its own tree, the other draw, and the published NJ tree. Likelihoods
+      are comparable only within one alignment. Nothing is published.
+    scripts:
+      - tree_quality.py
+      - score_likelihood.py
+    binary: /data/home/tusr1/miniconda3/envs/popstruct/bin/FastTreeMP
+    model: GTR+CAT
+    threads: 4
+    screen: ftree83
+    support_trees: /data/home/tusr1/01projects/vmap4/20popstruct.genome/82run_fasttree_support/trees/
+    ladder_trees: /data/home/tusr1/01projects/vmap4/20popstruct.genome/81run_fasttree_site_ladder/trees/
+    alignments: /data/home/tusr1/01projects/vmap4/20popstruct.genome/81run_fasttree_site_ladder/work/
+    reference_nj: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/info/wap.wholegenome.all.nj.nwk
+    ibs: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/process/popstruct_wap_maf5/ibs/wap.wholegenome.all.ibs.mdist
+    params:
+      sizes_topology: 5000,10000,50000,100000,500000,1000000
+      sizes_likelihood: 5000,10000,50000,100000
+      support_threshold: 0.95
+    artefacts:
+      - tree_quality.tsv
+      - patristic_ibs.tsv
+      - likelihood.tsv
+    nf_cmd_ref: "doc/progress/2026-12-02.md — NF replay: fasttree tree quality"
+    status: completed_2026-12-05
+
+  - folder: 84run_fasttree_window_support
+    summary: >
+      FastTree 2.2.0 with 1,000 SH-like local-support resamples on the same
+      133,640-site window alignment IQ-TREE is searching in 80run. One tree,
+      4 threads. Compared with the 100k support trees, the 50k support trees,
+      the 500k nosupport trees, and the published 5,006,494-site NJ tree.
+      The same alignment is then rescored under GTR+CAT with fixed topologies
+      for the window tree, both 100k trees, and the NJ tree. Does not restart
+      IQ-TREE or the 81run ladder.
+    script: window_support.py
+    binary: /data/home/tusr1/miniconda3/envs/popstruct/bin/FastTreeMP
+    model: GTR+CAT
+    boot: 1000
+    threads: 4
+    screen: ftree84
+    alignment: /data/home/tusr1/01projects/vmap4/20popstruct.genome/80run_iqtree_window100kb/window100kb.variable.fa
+    sites: 133640
+    samples: 1999
+    support_trees: /data/home/tusr1/01projects/vmap4/20popstruct.genome/82run_fasttree_support/trees/
+    ladder_trees: /data/home/tusr1/01projects/vmap4/20popstruct.genome/81run_fasttree_site_ladder/trees/
+    reference_nj: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/info/wap.wholegenome.all.nj.nwk
+    artefacts:
+      - window_support.tsv
+      - window_vs_ladder.tsv
+      - window_likelihood.tsv
+      - trees/window133640.nwk
+    nf_cmd_ref: "doc/progress/2026-12-05.md — NF replay: fasttree window support"
+    status: completed_2026-12-06
+
+  - folder: 85run_fasttree_geofilter
+    summary: >
+      Cheng et al. Nature 2024 introgression filter, then a FastTree GTR+CAT
+      site-count ladder on the SNPs that remain. Non-overlapping 5 Mb windows
+      on the 5,006,494-site maf5 pool. A window is dropped when Pearson r
+      between diploid p-distance and haversine geographic distance is below
+      0.07. Two nosupport draws at 5k, 10k, 50k, 100k, 500k, 1M and 2M when
+      the kept pool is large enough, plus the full kept set.
+      Samples are placed at a province centroid when known, otherwise the
+      country centroid. Twelve samples have no country and stay out of the
+      correlation. Windows with fewer than 50 SNPs are not scored and their
+      SNPs are kept. Does not restart IQ-TREE or the 81run ladder.
+    script: geo_filter_fasttree.py
+    binary: /data/home/tusr1/miniconda3/envs/popstruct/bin/FastTreeMP
+    model: GTR+CAT
+    supports: off
+    replicates: 2
+    threads: 4
+    screen: ftree85
+    window_bp: 5000000
+    min_sites: 50
+    max_r: 0.07
+    pool: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/process/popstruct_wap_maf5/sites/wap.wholegenome.all.sites.snplist
+    centroids: src/resource/popstruct/geo_centroids.tsv
+    artefacts:
+      - sample_coordinates.tsv
+      - windows.tsv
+      - kept.sites
+      - fasttree_site_ladder.tsv
+      - fasttree_trees.tsv
+    nf_cmd_ref: "doc/progress/2026-12-06.md — NF replay: fasttree geo filter"
+    status: running_2026-12-06
+
+  - folder: 86run_fasttree_dsub
+    summary: >
+      FastTree GTR+CAT site-count ladder on D-subgenome variants only
+      (chr1D-chr7D of the maf5 pool, 310,545 sites). Two nosupport draws at
+      5k, 10k, 50k and 100k, then the full D pool. Compared with the published
+      5,006,494-site NJ tree by normalised Robinson-Foulds, same metric as
+      81run. Does not restart IQ-TREE, the 81run ladder, or the geography filter.
+    script: d_subgenome_ladder.py
+    binary: /data/home/tusr1/miniconda3/envs/popstruct/bin/FastTreeMP
+    model: GTR+CAT
+    supports: off
+    replicates: 2
+    threads: 4
+    screen: ftree86
+    pool: /data/home/tusr1/01projects/vmap4/20popstruct.genome/86run_fasttree_dsub/d_subgenome.sites
+    sites: 310545
+    reference_nj: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/info/wap.wholegenome.all.nj.nwk
+    artefacts:
+      - d_subgenome.sites
+      - fasttree_site_ladder.tsv
+      - fasttree_trees.tsv
+    nf_cmd_ref: "doc/progress/2026-12-06.md — NF replay: fasttree D subgenome ladder"
+    status: completed_2026-12-07
+
+  - folder: 87run_fasttree_exon_0fold
+    summary: >
+      FastTree GTR+CAT site-count ladder on non-degenerate (0-fold) sites
+      from test_wap_f3_exon. 0-fold calls come from the VEP codon table in
+      stats/test_wap_f3_exon/info/{A,B,D}.coding_mask.tsv. The pool is every
+      site that is 0-fold on all scored transcripts (4,430,144). Two
+      nosupport draws at 5k, 10k, 50k, 100k, 500k, 1M and 2M. Taxa are the
+      1,999 samples in the published maf5 NJ tree. Does not restart IQ-TREE,
+      the geography filter, or the maf5 D ladder.
+    script: exon_0fold_fasttree.py
+    mode: genome
+    binary: /data/home/tusr1/miniconda3/envs/popstruct/bin/FastTreeMP
+    model: GTR+CAT
+    supports: off
+    replicates: 2
+    threads: 4
+    screen: ftree87
+    pool: /data/home/tusr1/01projects/vmap4/20popstruct.genome/87run_fasttree_exon_0fold/zerofold.sites.tsv
+    sites: 4430144
+    pfiles:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_wap_f3_exon/A_test.plink2
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_wap_f3_exon/B_test.plink2
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/test_plink/process/test_wap_f3_exon/D_test.plink2
+    reference_nj: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/info/wap.wholegenome.all.nj.nwk
+    artefacts:
+      - variant_counts.tsv
+      - zerofold.sites.tsv
+      - zerofold_d.sites.tsv
+      - fasttree_site_ladder.tsv
+      - fasttree_trees.tsv
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: exon 0-fold genome ladder"
+    status: running_2026-12-07
+
+  - folder: 88run_fasttree_exon_0fold_geofilter
+    summary: >
+      Cheng et al. Nature 2024 introgression filter on the 4,430,144
+      test_wap_f3_exon 0-fold sites, then the same FastTree GTR+CAT ladder.
+      Non-overlapping 5 Mb windows within each subgenome chromosome. A window
+      is dropped when Pearson r between diploid p-distance and haversine
+      geographic distance is below 0.07. Windows with fewer than 50 SNPs are
+      not scored and their SNPs are kept. Two nosupport draws at each standard
+      size that fits, plus the full kept set when it is below 2M.
+    script: /data/home/tusr1/01projects/vmap4/20popstruct.genome/87run_fasttree_exon_0fold/exon_0fold_fasttree.py
+    mode: geo
+    binary: /data/home/tusr1/miniconda3/envs/popstruct/bin/FastTreeMP
+    model: GTR+CAT
+    supports: off
+    replicates: 2
+    threads: 4
+    screen: ftree88
+    window_bp: 5000000
+    min_sites: 50
+    max_r: 0.07
+    pool: /data/home/tusr1/01projects/vmap4/20popstruct.genome/87run_fasttree_exon_0fold/zerofold.sites.tsv
+    centroids: src/resource/popstruct/geo_centroids.tsv
+    reference_nj: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/info/wap.wholegenome.all.nj.nwk
+    artefacts:
+      - sample_coordinates.tsv
+      - kept.sites
+      - windows/*.tsv
+      - fasttree_site_ladder.tsv
+      - fasttree_trees.tsv
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: exon 0-fold geography filter"
+    status: running_2026-12-07
+
+  - folder: 89run_fasttree_exon_0fold_dsub
+    summary: >
+      FastTree GTR+CAT site-count ladder on D-subgenome 0-fold sites from
+      test_wap_f3_exon (2,011,996 sites). Two nosupport draws at 5k, 10k,
+      50k, 100k, 500k, 1M and 2M. Same 1,999 taxa and published NJ reference
+      as 87run.
+    script: /data/home/tusr1/01projects/vmap4/20popstruct.genome/87run_fasttree_exon_0fold/exon_0fold_fasttree.py
+    mode: dsub
+    binary: /data/home/tusr1/miniconda3/envs/popstruct/bin/FastTreeMP
+    model: GTR+CAT
+    supports: off
+    replicates: 2
+    threads: 4
+    screen: ftree89
+    pool: /data/home/tusr1/01projects/vmap4/20popstruct.genome/87run_fasttree_exon_0fold/zerofold_d.sites.tsv
+    sites: 2011996
+    reference_nj: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/info/wap.wholegenome.all.nj.nwk
+    artefacts:
+      - fasttree_site_ladder.tsv
+      - fasttree_trees.tsv
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: exon 0-fold D ladder"
+    status: running_2026-12-07
+
+  - folder: 90run_dsub_nj
+    summary: >
+      Neighbour-joining tree on all 310,545 MAF >= 0.05 D-subgenome sites.
+      PLINK 1.9 --distance 1-ibs square, then rapidnj, same path as the
+      published 5,006,494-site NJ. Compared with that NJ, the two full-pool
+      D FastTrees, and the genome-wide FastTree ladder.
+    script: dsub_nj.py
+    binary: rapidnj
+    distance: plink --distance 1-ibs square
+    sites: 310545
+    screen: dnj90
+    pool: /data/home/tusr1/01projects/vmap4/20popstruct.genome/86run_fasttree_dsub/d_subgenome.sites
+    reference_nj: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/info/wap.wholegenome.all.nj.nwk
+    artefacts:
+      - dsub.nj.nwk
+      - dsub.ibs.mdist
+      - dsub_nj_vs_previous.tsv
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: D-subgenome NJ"
+    status: completed_2026-12-07
+
+  - folder: 91run_tetraploid_check
+    summary: >
+      Placement of eight named tetraploid accessions (P1499A, P1508A, P1567A,
+      P1568A, P1581A, P1613A, P1828A, P2029A) on the maf5 PCA and the published
+      NJ tree, plus the D-subgenome NJ.
+    script: tetraploid_check.py
+    pca: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/info/wap.wholegenome.pca.scores.tsv
+    tree: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/info/wap.wholegenome.all.nj.nwk
+    artefacts:
+      - tetraploid_pca.tsv
+      - tetraploid_pca.png
+    status: completed_2026-12-07
+
+  - folder: 92run_tetraploid_composite
+    summary: >
+      Republish the four maf5 composite panels with a coloured stub on each
+      of eight tetraploid leaf tips (P1499A, P1508A, P1567A, P1568A, P1581A,
+      P1613A, P1828A, P2029A). Same trees, ancestry tables and strips as the
+      published figures.
+    entry: workflow/Genetics/subworkflows/tmp/popstruct_tetraploid_tips.nf
+    mod: popstruct_wap_maf5
+    trees:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/info/wap.wholegenome.all.nj.support.nwk
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/info/wap.wholegenome.n10000.iqtree.nwk
+    ancestry: popstruct_wap_f3common
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/
+    screen: tetra92
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: tetraploid composite tips"
+    outcome: >
+      Exit 0 in 1m 35s. Four composite PNGs republished. Each figure drew 8 of 8
+      tetraploid tips and reported no missing names. Tip stubs were too thin to
+      see on the full panel; 93run redraws the branches instead.
+    status: completed_2026-12-07
+
+  - folder: 93run_tetraploid_branches
+    summary: >
+      Republish the four maf5 composite panels with the branches leading to
+      eight tetraploid leaves (P1499A, P1508A, P1567A, P1568A, P1581A, P1613A,
+      P1828A, P2029A) drawn in one red. Same trees, ancestry tables and strips
+      as the published figures.
+    entry: workflow/Genetics/subworkflows/tmp/popstruct_tetraploid_tips.nf
+    mod: popstruct_wap_maf5
+    trees:
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/info/wap.wholegenome.all.nj.support.nwk
+      - /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/info/wap.wholegenome.n10000.iqtree.nwk
+    ancestry: popstruct_wap_f3common
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/
+    screen: tetra93
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: tetraploid branch colour"
+    outcome: >
+      Exit 0 in 1m 52s, but the purity test treated any ancestor of a named tip
+      as pure, so the red stroke ran from those leaves back toward the root.
+      Superseded by 94run.
+    status: completed_2026-12-07
+
+  - folder: 94run_tetraploid_branches
+    summary: >
+      Republish the four maf5 composites again. The red stroke is only the
+      branches whose descendant leaves are all among the eight tetraploids
+      (P1499A, P1508A, P1567A, P1568A, P1581A, P1613A, P1828A, P2029A).
+    entry: workflow/Genetics/subworkflows/tmp/popstruct_tetraploid_tips.nf
+    mod: popstruct_wap_maf5
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/
+    screen: tetra94
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: tetraploid branch colour"
+    outcome: >
+      Exit 0 in 1m 41s. Four composite PNGs republished. On the all/k3 panel the
+      red stroke is a 232 px branch about one third of the way across the tree,
+      covering the eight tips and not the path back to the root.
+    status: completed_2026-12-07
+
+  - folder: 95run_tetraploid_other_composites
+    summary: >
+      First attempt to mark the eight tetraploids on the popstruct_wap and
+      popstruct_wap_f3common composites. Nextflow rejected the task because
+      the two mods stage files with the same names.
+    entry: workflow/Genetics/subworkflows/tmp/popstruct_tetraploid_other_composites.nf
+    status: failed_2026-12-07
+
+  - folder: 96run_tetraploid_other_composites
+    summary: >
+      Retry after staging the two mods under in_f3 and in_wap. The task
+      changed directory before reading those relative paths, so the first
+      Q table was not found. No figures were published.
+    entry: workflow/Genetics/subworkflows/tmp/popstruct_tetraploid_other_composites.nf
+    status: failed_2026-12-07
+
+  - folder: 97run_tetraploid_other_composites
+    summary: >
+      Republish the five composites outside popstruct_wap_maf5 with the same
+      red branches on P1499A, P1508A, P1567A, P1568A, P1581A, P1613A, P1828A
+      and P2029A. allmaf keeps biological_status and area_coarse; the other
+      four also keep taxonomy.
+    entry: workflow/Genetics/subworkflows/tmp/popstruct_tetraploid_other_composites.nf
+    panels:
+      - popstruct_wap_f3common/plots/k3/wap.wholegenome.allmaf.composite.k3.png
+      - popstruct_wap_f3common/plots/k3/wap.wholegenome.composite.k3.png
+      - popstruct_wap_f3common/plots/k8/wap.wholegenome.composite.k8.png
+      - popstruct_wap/plots/k3/wap.wholegenome.composite.k3.png
+      - popstruct_wap/plots/k8/wap.wholegenome.composite.k8.png
+    screen: tetra97
+    nf_cmd_ref: "doc/progress/2026-12-07.md — NF replay: tetraploid branches on other composites"
+    outcome: >
+      Exit 0 in 1m 55s. Each of the five panels logged 8 tips drawn and none
+      missing. The red stroke stays on the private branches, about 210 px tall.
+    status: completed_2026-12-07
+
+  - folder: 98run_iqtree_window_composite
+    summary: >
+      Publish K=3 and K=8 composite panels for the finished 133,640-site
+      window IQ-TREE (80run window100kb.iqtree.treefile). Strips are
+      biological_status and area_coarse. The same eight tetraploids
+      (P1499A, P1508A, P1567A, P1568A, P1581A, P1613A, P1828A, P2029A)
+      are drawn in #e10600. Prefix window100kb.iqtree, so the published
+      5,006,494-site NJ composites stay in place.
+    entry: workflow/Genetics/subworkflows/tmp/popstruct_iqtree_window_composite.nf
+    mod: popstruct_wap_maf5
+    tree: /data/home/tusr1/01projects/vmap4/20popstruct.genome/80run_iqtree_window100kb/window100kb.iqtree.treefile
+    ancestry: popstruct_wap_f3common
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/
+    artefacts:
+      - plots/k3/wap.wholegenome.window100kb.iqtree.composite.k3.png
+      - plots/k8/wap.wholegenome.window100kb.iqtree.composite.k8.png
+      - logs/iqtree_window_composite.log
+    screen: iqcomp98
+    nf_cmd_ref: "doc/progress/2026-12-08.md — NF replay: window100kb iqtree composite"
+    outcome: >
+      Exit 0 in 1m 3s (session happy_becquerel). Both K=3 and K=8 logged
+      8 highlight tips drawn and none missing. The published all.composite.k3
+      PNG was not overwritten.
+    status: completed_2026-12-08
+
+  - folder: 31run_land_area
+    summary: >
+      Map restyled: ocean left transparent, land tinted by coarse area (low
+      saturation), and biological_status switched to a red-grey-blue gradient.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_composite
+    mod: popstruct_wap
+    params:
+      popstruct_cluster_k: 3
+      popstruct_composite_fields: biological_status,area_coarse
+    outcome: >
+      K=3 and K=8. 94 of 177 basemap features coloured across all 7 coarse areas;
+      the remaining 83 are outside the cohort and painted neutral.
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap/
+    artefacts:
+      - plots/k{3,8}/wap.wholegenome.composite.k{3,8}.png
+      - plots/k{3,8}/wap.wholegenome.{world,eurasia}.map.k{3,8}.png
+    geo_resources: domain/popstruct_geo_resources.yaml
+    status: completed_2026-11-18
+
+  - folder: 53run_composite_bottom_map
+    summary: >
+      Composite relaid out: map moved below the area_coarse strip, all legends
+      collected in one band under the figure, country-level opaque pies, and every
+      basemap country coloured from the world area table.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_composite
+    mod: popstruct_wap
+    params:
+      popstruct_cluster_k: 3
+      popstruct_composite_fields: biological_status,area_coarse
+      popstruct_composite_map_level: country
+    outcome: >
+      K=3 and K=8 published to plots/k<K>/. 94 country-level pies covering 1987
+      samples (12 samples have no usable origin); 175 of 177 basemap features
+      coloured across the 7 coarse areas. Antarctica and the French Southern
+      Territories stay neutral: uninhabited, not in the world table.
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap/
+    artefacts:
+      - plots/k{3,8}/wap.wholegenome.composite.k{3,8}.png
+      - plots/k{3,8}/wap.wholegenome.{world,eurasia}.map.k{3,8}.png
+    geo_resources: domain/popstruct_geo_resources.yaml
+    status: completed_2026-11-18
+
+  - folder: 54run_composite_map_fullwidth
+    summary: >
+      Composite map resized to span the full canvas width and a stray right-side
+      component legend removed.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_composite
+    mod: popstruct_wap
+    params:
+      popstruct_cluster_k: 3
+      popstruct_composite_fields: biological_status,area_coarse
+      popstruct_composite_map_level: country
+    outcome: >
+      K=3 and K=8 republished to plots/k<K>/. Panel heights are inches and the map
+      height is derived from the extent, so the map spans the full panel width
+      instead of shrinking to half of it.
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap/
+    artefacts:
+      - plots/k{3,8}/wap.wholegenome.composite.k{3,8}.png
+      - plots/k{3,8}/wap.wholegenome.{world,eurasia}.map.k{3,8}.png
+    geo_resources: domain/popstruct_geo_resources.yaml
+    status: completed_2026-11-18
+
+  - folder: 55run_composite_f3common_fullwidth
+    summary: >
+      Synced the f3common publish tree to the current composite layout: full-width
+      map, no right-margin legend, all basemap land coloured, and K=8 generated.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_composite
+    mod: popstruct_wap_f3common
+    params:
+      popstruct_cluster_k: 3
+      popstruct_composite_fields: biological_status,area_coarse
+      popstruct_composite_map_level: country
+    outcome: >
+      K=3 and K=8 published to popstruct_wap_f3common/plots/k<K>/, all six figures
+      reporting 175 of 177 land features coloured. The K=8 composite and its country
+      map table were created by this run.
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_f3common/
+    artefacts:
+      - plots/k{3,8}/wap.wholegenome.composite.k{3,8}.png
+      - plots/k{3,8}/wap.wholegenome.{world,eurasia}.map.k{3,8}.png
+      - info/wap.wholegenome.map.k{3,8}.country.tsv
+    geo_resources: domain/popstruct_geo_resources.yaml
+    status: completed_2026-11-18
+
+  - folder: 64run_pca_status_gradient_f3common
+    summary: >
+      Republished the PCA panels so biological_status uses the composite's diverging
+      red-to-blue gradient instead of the positional categorical palette.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_structure
+    mod: popstruct_wap_f3common
+    params_note: "Bare `--popstruct_structure_pfile_mod test_wap_f3_common_refchr`."
+    outcome: >
+      All status levels match the composite strip colours; verified by sampling the
+      rendered PNGs, where tab20 leftovers are anti-aliasing only.
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_f3common/
+    artefacts:
+      - plots/pca/wap.wholegenome.pca.*
+    palette: src/python/genetics/genomics/population/palettes.py
+    status: completed_2026-11-19
+
+  - folder: 65run_pca_status_gradient_allmaf
+    summary: >
+      Republished the PCA panels so biological_status uses the composite's diverging
+      red-to-blue gradient instead of the positional categorical palette.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_structure
+    mod: popstruct_wap_f3common
+    params_note: "`--popstruct_run_id wap.wholegenome.allmaf --popstruct_prune_maf 0`."
+    outcome: >
+      All status levels match the composite strip colours; verified by sampling the
+      rendered PNGs, where tab20 leftovers are anti-aliasing only.
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_f3common/
+    artefacts:
+      - plots/pca/wap.wholegenome.allmaf.pca.*
+    palette: src/python/genetics/genomics/population/palettes.py
+    status: completed_2026-11-19
+
+  - folder: 66run_pca_status_gradient_wap
+    summary: >
+      Republished the PCA panels so biological_status uses the composite's diverging
+      red-to-blue gradient instead of the positional categorical palette.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_structure
+    mod: popstruct_wap
+    params_note: "No extra params."
+    outcome: >
+      All status levels match the composite strip colours; verified by sampling the
+      rendered PNGs, where tab20 leftovers are anti-aliasing only.
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap/
+    artefacts:
+      - plots/pca/wap.wholegenome.pca.*
+    palette: src/python/genetics/genomics/population/palettes.py
+    status: completed_2026-11-19
+
+  - folder: 67run_pca_status_gradient_maf5
+    summary: >
+      Republished the PCA panels so biological_status uses the composite's diverging
+      red-to-blue gradient instead of the positional categorical palette.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_structure
+    mod: popstruct_wap_maf5
+    params_note: "`--popstruct_structure_pfile_mod test_wap_f3_common_maf5_refchr` plus the f3common meta table."
+    outcome: >
+      All status levels match the composite strip colours; verified by sampling the
+      rendered PNGs, where tab20 leftovers are anti-aliasing only.
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_maf5/
+    artefacts:
+      - plots/pca/wap.wholegenome.pca.*
+    palette: src/python/genetics/genomics/population/palettes.py
+    status: completed_2026-11-19
+
+  - folder: 68run_meta_taxonomy_f3common
+    summary: >
+      Taxonomy support for the composite panel: a derived, citation-normalised
+      `taxonomy` column plus an uncapped taxonomy strip.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_meta
+    mod: popstruct_wap_f3common
+    params_note: "Regenerated the sample table to add the derived `taxonomy` column."
+    outcome: >
+      Cohort resolves to 4 taxonomy levels: Triticum aestivum subsp. aestivum
+      (1950), T. turgidum subsp. durum (3), T. aestivum subsp. sphaerococcum (1) and
+      T. fungicidum (1); 44 tree tips carry no taxonomy. Composite logs report
+      "taxonomy: 4 levels -> 4 shown, 0 folded".
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_f3common/
+    artefacts:
+      - info/wap.sample.popstruct.meta.tsv
+      - plots/k{3,8}/wap.wholegenome.composite.k{3,8}.png
+    palette: src/python/genetics/genomics/population/composite.py
+    status: completed_2026-11-19
+
+  - folder: 69run_meta_taxonomy_wap
+    summary: >
+      Taxonomy support for the composite panel: a derived, citation-normalised
+      `taxonomy` column plus an uncapped taxonomy strip.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_meta
+    mod: popstruct_wap
+    params_note: "Regenerated the sample table to add the derived `taxonomy` column."
+    outcome: >
+      Cohort resolves to 4 taxonomy levels: Triticum aestivum subsp. aestivum
+      (1950), T. turgidum subsp. durum (3), T. aestivum subsp. sphaerococcum (1) and
+      T. fungicidum (1); 44 tree tips carry no taxonomy. Composite logs report
+      "taxonomy: 4 levels -> 4 shown, 0 folded".
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap/
+    artefacts:
+      - info/wap.sample.popstruct.meta.tsv
+      - plots/k{3,8}/wap.wholegenome.composite.k{3,8}.png
+    palette: src/python/genetics/genomics/population/composite.py
+    status: completed_2026-11-19
+
+  - folder: 70run_composite_taxonomy_f3common
+    summary: >
+      Taxonomy support for the composite panel: a derived, citation-normalised
+      `taxonomy` column plus an uncapped taxonomy strip.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_composite
+    mod: popstruct_wap_f3common
+    params_note: "Added the taxonomy strip; K=3 and K=8 republished."
+    outcome: >
+      Cohort resolves to 4 taxonomy levels: Triticum aestivum subsp. aestivum
+      (1950), T. turgidum subsp. durum (3), T. aestivum subsp. sphaerococcum (1) and
+      T. fungicidum (1); 44 tree tips carry no taxonomy. Composite logs report
+      "taxonomy: 4 levels -> 4 shown, 0 folded".
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap_f3common/
+    artefacts:
+      - info/wap.sample.popstruct.meta.tsv
+      - plots/k{3,8}/wap.wholegenome.composite.k{3,8}.png
+    palette: src/python/genetics/genomics/population/composite.py
+    status: completed_2026-11-19
+
+  - folder: 71run_composite_taxonomy_wap
+    summary: >
+      Taxonomy support for the composite panel: a derived, citation-normalised
+      `taxonomy` column plus an uncapped taxonomy strip.
+    entry: workflow/Genetics/subworkflows/local/entry/partial_router.nf
+    partial_task: popstruct_composite
+    mod: popstruct_wap
+    params_note: "Added the taxonomy strip; K=3 and K=8 republished."
+    outcome: >
+      Cohort resolves to 4 taxonomy levels: Triticum aestivum subsp. aestivum
+      (1950), T. turgidum subsp. durum (3), T. aestivum subsp. sphaerococcum (1) and
+      T. fungicidum (1); 44 tree tips carry no taxonomy. Composite logs report
+      "taxonomy: 4 levels -> 4 shown, 0 folded".
+    publish_stats: /data1/dazheng_tusr1/vmap4.VCF.v1/popstruct/stats/popstruct_wap/
+    artefacts:
+      - info/wap.sample.popstruct.meta.tsv
+      - plots/k{3,8}/wap.wholegenome.composite.k{3,8}.png
+    palette: src/python/genetics/genomics/population/composite.py
+    status: completed_2026-11-19

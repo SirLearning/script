@@ -1,0 +1,103 @@
+area	area_code	area_coarse	area_coarse_code	country	note	area_coarse_note
+Fertile Crescent	fertile_crescent	West Asia	WA	Iran	listed	
+Fertile Crescent	fertile_crescent	West Asia	WA	Israel	listed	
+Fertile Crescent	fertile_crescent	West Asia	WA	Lebanon	listed	
+Fertile Crescent	fertile_crescent	West Asia	WA	Syria	listed	
+Fertile Crescent	fertile_crescent	West Asia	WA	Turkey	listed	
+Fertile Crescent	fertile_crescent	West Asia	WA	Iraq	not_in_list: Mesopotamian, same Near-Eastern complex	
+Fertile Crescent	fertile_crescent	West Asia	WA	Jordan	not_in_list: Levant	
+Central Asia	central_asia	South & Central Asia	SCA	Afghanistan	listed	
+Central Asia	central_asia	South & Central Asia	SCA	Armenia	listed	
+Central Asia	central_asia	South & Central Asia	SCA	Azerbaijan	listed	
+Central Asia	central_asia	South & Central Asia	SCA	Georgia	listed	
+Central Asia	central_asia	South & Central Asia	SCA	Pakistan	listed	
+Central Asia	central_asia	South & Central Asia	SCA	Tajikistan	listed	
+Central Asia	central_asia	South & Central Asia	SCA	Turkmenistan	listed	
+Central Asia	central_asia	South & Central Asia	SCA	Uzbekistan	not_in_list: UN geoscheme Central Asia	
+Central Asia	central_asia	South & Central Asia	SCA	Kazakhstan	not_in_list: UN geoscheme Central Asia	
+Central Asia	central_asia	South & Central Asia	SCA	Kyrgyzstan	not_in_list: UN geoscheme Central Asia	
+Eastern Asia	eastern_asia	East Asia	EA	China	listed	
+Eastern Asia	eastern_asia	East Asia	EA	Japan	listed	
+Eastern Asia	eastern_asia	East Asia	EA	South Korea	listed_as_Korea	
+Eastern Asia	eastern_asia	East Asia	EA	Mongolia	not_in_list: UN geoscheme Eastern Asia	
+Northern Asia	northern_asia	Europe	EU	Russia	listed	coarse_exception: Russia spans Europe and Northern Asia; assigned EU because its wheat belt and all 11 accessions are in European Russia
+Central Europe	central_europe	Europe	EU	Albania	listed	
+Central Europe	central_europe	Europe	EU	Bulgaria	listed	
+Central Europe	central_europe	Europe	EU	Czech Republic	listed_as_Czech_Rep	
+Central Europe	central_europe	Europe	EU	Finland	listed	
+Central Europe	central_europe	Europe	EU	Hungary	listed	
+Central Europe	central_europe	Europe	EU	Poland	listed	
+Central Europe	central_europe	Europe	EU	Romania	listed	
+Central Europe	central_europe	Europe	EU	Ukraine	listed	
+Central Europe	central_europe	Europe	EU	Bosnia and Herzegovina	not_in_list: Balkan, listed set has Croatia so Balkans are this area	
+Central Europe	central_europe	Europe	EU	Serbia	not_in_list: Balkan	
+Central Europe	central_europe	Europe	EU	Slovenia	not_in_list: Balkan	
+Central Europe	central_europe	Europe	EU	Belarus	not_in_list: Eastern Europe	
+Central Europe	central_europe	Europe	EU	Lithuania	not_in_list: Baltic, listed set has Latvia	
+Central Europe	central_europe	Europe	EU	Moldova	not_in_list: Eastern Europe	
+Central Europe	central_europe	Europe	EU	Estonia	not_in_list: Baltic	
+Southern Europe	southern_europe	Europe	EU	Greece	listed	
+Southern Europe	southern_europe	Europe	EU	Italy	listed	
+Southern Europe	southern_europe	Europe	EU	Portugal	listed	
+Southern Europe	southern_europe	Europe	EU	Spain	listed	
+Southern Europe	southern_europe	Europe	EU	Cyprus	not_in_list: EU member, grouped with Mediterranean Europe; UN geoscheme says Western Asia	coarse_note: applied as WA would also be defensible on geography; kept EU for consistency with the fine area row
+Western Europe	western_europe	Europe	EU	Austria	listed	
+Western Europe	western_europe	Europe	EU	Belgium	listed	
+Western Europe	western_europe	Europe	EU	Denmark	listed	
+Western Europe	western_europe	Europe	EU	France	listed	
+Western Europe	western_europe	Europe	EU	Germany	listed	
+Western Europe	western_europe	Europe	EU	Sweden	listed	
+Western Europe	western_europe	Europe	EU	Switzerland	listed	
+Western Europe	western_europe	Europe	EU	Netherlands	listed	
+Western Europe	western_europe	Europe	EU	United Kingdom	listed_as_UK	
+Western Europe	western_europe	Europe	EU	Ireland	not_in_list: Western Europe	
+Indian Peninsula	indian_peninsula	South & Central Asia	SCA	India	listed	
+Indian Peninsula	indian_peninsula	South & Central Asia	SCA	Nepal	listed	
+Northern Africa	northern_africa	Africa	AF	Algeria	listed	
+Northern Africa	northern_africa	Africa	AF	Egypt	listed	
+Northern Africa	northern_africa	Africa	AF	Morocco	listed	
+Northern Africa	northern_africa	Africa	AF	Tunisia	listed	
+Northern Africa	northern_africa	Africa	AF	Sudan	not_in_list: UN geoscheme Northern Africa	
+Sub-Saharan Africa	sub_saharan_africa	Africa	AF	Ethiopia	listed	
+Sub-Saharan Africa	sub_saharan_africa	Africa	AF	Kenya	listed	
+Sub-Saharan Africa	sub_saharan_africa	Africa	AF	South Africa	listed	
+Sub-Saharan Africa	sub_saharan_africa	Africa	AF	Zimbabwe	listed	
+Sub-Saharan Africa	sub_saharan_africa	Africa	AF	Mali	not_in_list: West Africa	
+Sub-Saharan Africa	sub_saharan_africa	Africa	AF	Nigeria	not_in_list: West Africa	
+Sub-Saharan Africa	sub_saharan_africa	Africa	AF	Angola	not_in_list: Southern Africa	
+Sub-Saharan Africa	sub_saharan_africa	Africa	AF	Mozambique	not_in_list: Southern Africa	
+Sub-Saharan Africa	sub_saharan_africa	Africa	AF	Zambia	not_in_list: Southern Africa	
+Sub-Saharan Africa	sub_saharan_africa	Africa	AF	Malawi	not_in_list: Southern Africa	
+Sub-Saharan Africa	sub_saharan_africa	Africa	AF	Tanzania	not_in_list: East Africa	
+Sub-Saharan Africa	sub_saharan_africa	Africa	AF	Burundi	not_in_list: East Africa	
+South America	south_america	Americas	AM	Argentina	listed	
+South America	south_america	Americas	AM	Brazil	listed	
+South America	south_america	Americas	AM	Colombia	listed	
+South America	south_america	Americas	AM	Uruguay	listed	
+South America	south_america	Americas	AM	Bolivia	not_in_list: South America	
+South America	south_america	Americas	AM	Venezuela	not_in_list: South America	
+South America	south_america	Americas	AM	Paraguay	not_in_list: South America	
+South America	south_america	Americas	AM	Peru	not_in_list: South America	
+South America	south_america	Americas	AM	Ecuador	not_in_list: South America	
+South America	south_america	Americas	AM	Chile	not_in_list: South America	
+North America	north_america	Americas	AM	Canada	listed	
+North America	north_america	Americas	AM	Mexico	listed	
+North America	north_america	Americas	AM	United States	listed_as_USA	
+North America	north_america	Americas	AM	Guatemala	not_in_list: Central America is part of North America in the UN geoscheme	
+North America	north_america	Americas	AM	Honduras	not_in_list: Central America	
+Oceania	oceania	Oceania	OC	Australia	listed	coarse_exception: the six coarse regions have no Oceania tier; left as its own level rather than folded into East Asia
+Oceania	oceania	Oceania	OC	New Zealand	listed	coarse_exception: the six coarse regions have no Oceania tier; left as its own level rather than folded into East Asia
+Arabian Peninsula	arabian_peninsula	West Asia	WA	Saudi Arabia	added_area: not in any listed area	
+Arabian Peninsula	arabian_peninsula	West Asia	WA	Yemen	added_area: not in any listed area	
+Arabian Peninsula	arabian_peninsula	West Asia	WA	Oman	added_area: not in any listed area	
+South-Eastern Asia	south_eastern_asia	East Asia	EA	Philippines	added_area: not in any listed area	coarse_note: maritime South-East Asia folded into East Asia; the six regions have no South-East Asia tier
+South-Eastern Asia	south_eastern_asia	East Asia	EA	Indonesia	added_area: not in any listed area	coarse_note: maritime South-East Asia folded into East Asia; the six regions have no South-East Asia tier
+South-Eastern Asia	south_eastern_asia	East Asia	EA	Thailand	added_area: not in any listed area	coarse_note: maritime South-East Asia folded into East Asia; the six regions have no South-East Asia tier
+South-Eastern Asia	south_eastern_asia	East Asia	EA	Myanmar	added_area: not in any listed area	coarse_note: maritime South-East Asia folded into East Asia; the six regions have no South-East Asia tier
+Central Europe	central_europe	Europe	EU	Croatia	added_area: not in any listed area	coarse_note: Balkan, grouped with Bosnia, Serbia, Albania and Bulgaria, which the table already lists as Central Europe
+Central Europe	central_europe	Europe	EU	North Macedonia	added_area: not in any listed area	coarse_note: Balkan, grouped with Bosnia, Serbia, Albania and Bulgaria, which the table already lists as Central Europe
+Central Europe	central_europe	Europe	EU	Montenegro	added_area: not in any listed area	coarse_note: Balkan, grouped with Bosnia, Serbia, Albania and Bulgaria, which the table already lists as Central Europe
+Northern Africa	northern_africa	Africa	AF	Libya	added_area: not in any listed area	
+Sub-Saharan Africa	sub_saharan_africa	Africa	AF	Eritrea	added_area: not in any listed area	coarse_note: Horn of Africa, grouped with Ethiopia and Kenya
+Indian Peninsula	indian_peninsula	South & Central Asia	SCA	Bhutan	added_area: not in any listed area	coarse_note: Himalaya, grouped with Nepal
+Fertile Crescent	fertile_crescent	West Asia	WA	Palestine	added_area: not in any listed area	coarse_note: Levant, grouped with Israel, Jordan, Lebanon and Syria

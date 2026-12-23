@@ -47,14 +47,22 @@ SUBGENOME_PLOIDIES = {
 }
 
 PLOIDY_ORDER = ("AA", "SS", "DD", "AABB", "AABBDD")
+PLOIDY_UNKNOWN = "Unknown"
 
+# Paul Tol's "bright" qualitative scheme (https://personal.sron.nl/~pault/):
+# colour-blind-safe, high-contrast hues. Grey (Tol bright) is reserved for
+# unmapped labels. Keep AA / SS / DD / AABB / AABBDD in this order everywhere.
 PLOIDY_PALETTE = {
-    "AA": "#4c78a8",
-    "SS": "#f58518",
-    "DD": "#54a24b",
-    "AABB": "#e45756",
-    "AABBDD": "#72b7b2",
+    "AA": "#4477AA",
+    "SS": "#EE6677",
+    "DD": "#228833",
+    "AABB": "#AA3377",
+    "AABBDD": "#CCBB44",
 }
+PLOIDY_UNKNOWN_COLOR = "#BBBBBB"
+# The bright hues read washed out at the 0.5 scatter default; ploidy twins use a
+# denser alpha so the dominant class does not fade into a pale wash.
+PLOIDY_PLOT_ALPHA = 0.75
 
 SUBGENOMES = ("A", "B", "D")
 
@@ -68,6 +76,34 @@ def nominal_ploidy_from_group(sample_group: str) -> str:
     if key not in GROUP_TO_PLOIDY:
         raise ValueError(f"Unknown sample_group for ploidy: {sample_group!r}")
     return GROUP_TO_PLOIDY[key]
+
+
+def ploidy_from_group_series(groups: pd.Series) -> pd.Series:
+    """Map sample_group labels to genome formula; unmapped labels become ``Unknown``."""
+    return groups.astype(str).str.strip().map(GROUP_TO_PLOIDY).fillna(PLOIDY_UNKNOWN)
+
+
+def attach_ploidy(
+    df: pd.DataFrame,
+    *,
+    group_col: str = "Group",
+    ploidy_col: str = "Ploidy",
+) -> pd.DataFrame:
+    """Return ``df`` with a ``Ploidy`` column derived from canonical ``Group`` labels."""
+    if df is None or group_col not in df.columns:
+        return df
+    out = df.copy()
+    out[ploidy_col] = ploidy_from_group_series(out[group_col])
+    return out
+
+
+def ploidy_hue_config(values) -> tuple[list[str], dict[str, tuple]]:
+    """Hue order and colours for a ``Ploidy`` column: canonical order, unknown last."""
+    present = {str(v) for v in pd.Series(values).dropna().unique()}
+    order = [p for p in PLOIDY_ORDER if p in present]
+    order += sorted(p for p in present if p not in PLOIDY_ORDER)
+    palette = {p: PLOIDY_PALETTE.get(p, PLOIDY_UNKNOWN_COLOR) for p in order}
+    return order, palette
 
 
 def formula_from_subgenomes(present: frozenset[str]) -> str | None:

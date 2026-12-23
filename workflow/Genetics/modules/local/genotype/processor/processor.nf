@@ -8,7 +8,7 @@ include {
     listMergedSubgenomeTestBfileTuples
 } from '../../infra/infra_plink_reuse.nf'
 include { hasVariantMqForMergedTests } from '../../infra/infra_mq_reuse.nf'
-include { hasVariantPopdepForMergedTests } from '../../infra/infra_popdep_reuse.nf'
+include { hasVariantPopdepForMergedTests; popdepGridRoot } from '../../infra/infra_popdep_reuse.nf'
 
 include {
     format_vcf_bgzip
@@ -180,7 +180,7 @@ workflow test_plink_processor {
             popdep: [ id, chr, file("${d}/variant/${id}.popdep.info.tsv") ]
         }
     } else {
-        log.info "${params.c_green}Annotating variant popdep from frozen main_raw grids (${params.popdep_dir})${params.c_reset}"
+        log.info "${params.c_green}Annotating variant popdep from ${popdepGridRoot()}${params.c_reset}"
         popdep_out = annotate_subgenome_variant_popdep(merge_pfile)
     }
 
@@ -287,7 +287,7 @@ workflow test_plink_camp {
             popdep: [ id, chr, file("${d}/variant/${id}.popdep.info.tsv") ]
         }
     } else {
-        log.info "${params.c_green}Annotating variant popdep from frozen main_raw grids (${params.popdep_dir})${params.c_reset}"
+        log.info "${params.c_green}Annotating variant popdep from ${popdepGridRoot()}${params.c_reset}"
         popdep_out = annotate_subgenome_variant_popdep(merge_pfile)
     }
 
@@ -407,7 +407,7 @@ workflow test_common_thin_processor {
             popdep: [ id, chr, file("${d}/variant/${id}.popdep.info.tsv") ]
         }
     } else {
-        log.info "${params.c_green}Annotating variant popdep from frozen main_raw grids (${params.popdep_dir})${params.c_reset}"
+        log.info "${params.c_green}Annotating variant popdep from ${popdepGridRoot()}${params.c_reset}"
         popdep_out = annotate_subgenome_variant_popdep(merge_pfile)
     }
 
@@ -519,7 +519,7 @@ workflow test_common_only_processor {
             popdep: [ id, chr, file("${d}/variant/${id}.popdep.info.tsv") ]
         }
     } else {
-        log.info "${params.c_green}Annotating variant popdep from frozen main_raw grids (${params.popdep_dir})${params.c_reset}"
+        log.info "${params.c_green}Annotating variant popdep from ${popdepGridRoot()}${params.c_reset}"
         popdep_out = annotate_subgenome_variant_popdep(merge_pfile)
     }
 
@@ -635,7 +635,7 @@ workflow test_common_inter_processor {
             popdep: [ id, chr, file("${d}/variant/${id}.popdep.info.tsv") ]
         }
     } else {
-        log.info "${params.c_green}Annotating variant popdep from frozen main_raw grids (${params.popdep_dir})${params.c_reset}"
+        log.info "${params.c_green}Annotating variant popdep from ${popdepGridRoot()}${params.c_reset}"
         popdep_out = annotate_subgenome_variant_popdep(merge_pfile)
     }
 
@@ -984,7 +984,7 @@ workflow test_rare_only_processor {
             popdep: [ id, chr, file("${d}/variant/${id}.popdep.info.tsv") ]
         }
     } else {
-        log.info "${params.c_green}Annotating variant popdep from frozen main_raw grids (${params.popdep_dir})${params.c_reset}"
+        log.info "${params.c_green}Annotating variant popdep from ${popdepGridRoot()}${params.c_reset}"
         popdep_out = annotate_subgenome_variant_popdep(merge_pfile)
     }
 
@@ -1087,7 +1087,7 @@ workflow test_hex_processor {
             popdep: [ id, chr, file("${d}/variant/${id}.popdep.info.tsv") ]
         }
     } else {
-        log.info "${params.c_green}Annotating variant popdep from frozen main_raw grids (${params.popdep_dir})${params.c_reset}"
+        log.info "${params.c_green}Annotating variant popdep from ${popdepGridRoot()}${params.c_reset}"
         popdep_out = annotate_subgenome_variant_popdep(merge_pfile)
     }
 
@@ -1190,7 +1190,7 @@ workflow test_wap_processor {
             popdep: [ id, chr, file("${d}/variant/${id}.popdep.info.tsv") ]
         }
     } else {
-        log.info "${params.c_green}Annotating variant popdep from frozen main_raw grids (${params.popdep_dir})${params.c_reset}"
+        log.info "${params.c_green}Annotating variant popdep from ${popdepGridRoot()}${params.c_reset}"
         popdep_out = annotate_subgenome_variant_popdep(merge_pfile)
     }
 
@@ -1365,7 +1365,7 @@ workflow test_collinear_processor {
             popdep: [ id, chr, file("${d}/variant/${id}.popdep.info.tsv") ]
         }
     } else {
-        log.info "${params.c_green}Annotating variant popdep from frozen main_raw grids (${params.popdep_dir})${params.c_reset}"
+        log.info "${params.c_green}Annotating variant popdep from ${popdepGridRoot()}${params.c_reset}"
         popdep_out = annotate_subgenome_variant_popdep(merge_pfile)
     }
 

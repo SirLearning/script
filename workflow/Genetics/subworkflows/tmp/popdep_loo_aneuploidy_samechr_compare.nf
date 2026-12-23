@@ -28,7 +28,7 @@ workflow {
     }
 
     def manifest = params.popdep_loo_aneuploidy_manifest
-        ?: "${params.home_dir}/00data/popdep_bench/n500_aneuploidy_samechr_loo.manifest.tsv"
+        ?: "${params.home_dir}/05reliable.lib/10popdep_bench/n500_aneuploidy_samechr_loo.manifest.tsv"
     def chr1_info = params.popdep_loo_chr1_info_tsv
         ?: "${params.output_dir}/${params.job}/process/_popdep_n500_loo_chr1_10mb/stats/n500_chr1_10000000_loo.info.tsv"
 

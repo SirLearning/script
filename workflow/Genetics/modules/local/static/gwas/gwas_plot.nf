@@ -3,8 +3,9 @@ nextflow.enable.dsl=2
 process plot_gwas_association {
     tag "plot gwas"
     conda "${params.user_dir}/miniconda3/envs/stats"
-    publishDir "${params.output_dir}/${params.job}/integrated/${params.mod}/info", mode: 'copy', pattern: "*.tsv"
-    publishDir "${params.output_dir}/${params.job}/integrated/${params.mod}/plots", mode: 'copy', pattern: "*.png"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/info", mode: 'copy', pattern: "*.tsv"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/plots", mode: 'copy', pattern: "*.png"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/plots", mode: 'copy', pattern: "*.pdf"
 
     input:
     path association
@@ -14,6 +15,7 @@ process plot_gwas_association {
     output:
     path "*.tsv"
     path "*.png"
+    path "*.pdf", optional: true
 
     script:
     """
@@ -28,13 +30,15 @@ process plot_wap_association {
     conda "${params.user_dir}/miniconda3/envs/stats"
     publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/info", mode: 'copy', pattern: "*.tsv"
     publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/plots", mode: 'copy', pattern: "*.png"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/plots", mode: 'copy', pattern: "*.pdf"
 
     input:
-    tuple path(association), val(output_prefix)
+    tuple path(association), val(output_prefix), val(source)
 
     output:
     path "*.tsv", emit: info
     path "*.png", emit: plots
+    path "*.pdf", emit: vector, optional: true
 
     script:
     """
@@ -46,7 +50,7 @@ process plot_wap_association {
 
     from genetics.gwas.association_plot import plot_gwas_results
 
-    plot_gwas_results("${association}", "${output_prefix}", source="plink2")
+    plot_gwas_results("${association}", "${output_prefix}", source="${source}")
     """
 }
 
@@ -55,6 +59,7 @@ process plot_wap_burden {
     conda "${params.user_dir}/miniconda3/envs/stats"
     publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/info", mode: 'copy', pattern: "*.tsv"
     publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/plots", mode: 'copy', pattern: "*.png"
+    publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/plots", mode: 'copy', pattern: "*.pdf"
     publishDir "${params.output_dir}/${params.job}/stats/${params.mod}/logs", mode: 'copy', pattern: "*.log"
 
     input:
@@ -64,6 +69,7 @@ process plot_wap_burden {
     output:
     path "*.tsv", emit: info
     path "*.png", emit: plots
+    path "*.pdf", emit: vector, optional: true
     path "*.log", emit: logs
 
     script:

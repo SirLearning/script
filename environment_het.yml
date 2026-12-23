@@ -1,0 +1,35 @@
+name: het
+channels:
+  - https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/bioconda
+  - https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/conda-forge
+  - https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/main
+  - https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/free
+dependencies:
+  # ParaMask (Fulgione-group/ParaMask). Java 1.8 runs the two jars;
+  # R runs ParaMaskEM. Keep this stack out of stats and stats_r.
+  - openjdk=8
+  - r-base=4.3.1
+  - r-vgam>=1.1.1
+  - r-ggplot2>=3.4.0
+  - r-patchwork>=1.0.0
+  - r-data.table>=1.12.8
+  # install_github needs these. ParaMaskEM itself is not a conda package.
+  - r-devtools
+  - git
+
+# Versions follow the ParaMask README prerequisites (R >= 4.0.4, VGAM >= 1.1.1,
+# ggplot2 >= 3.4.0, patchwork >= 1.0.0, data.table >= 1.12.8, Java 1.8).
+# r-base is pinned to 4.3.1, the same build already used by environment_stats_r.yml.
+# The paper PDF drops the last digit of some version numbers; the README is the source.
+#
+# After the env exists, clone the tools and install the EM package:
+#   git clone https://github.com/Fulgione-group/ParaMask.git
+#   Rscript -e 'devtools::install_github("Fulgione-group/ParaMask", subdir = "ParaMaskEM_v1.0.3")'
+# Jars stay in that clone: PrepareParaMaskInput_fromVCF.jar and ParaMask_Cluster_Seeds.jar.
+# Paper figures live in a second clone, https://github.com/Fulgione-group/ParaMask_analysis,
+# and are not part of this environment.
+#
+# 1. create:
+# conda env create -f environment_het.yml --solver=libmamba
+# 2. or update an existing environment:
+# conda env update -n het -f environment_het.yml --solver=libmamba

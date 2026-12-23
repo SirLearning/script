@@ -201,6 +201,8 @@ def run_sample_mapq_depth_bins(
     samtools: str = "samtools",
     threads: int = 4,
     make_plots: bool = False,
+    coverage: float | None = None,
+    abnormal_chr_list: str | None = None,
 ) -> tuple[Path, list[Path]]:
     """Scan one BAM, write TSV, optionally emit QC plots."""
     df = scan_bam_mapq_depth_bins(
@@ -217,6 +219,8 @@ def run_sample_mapq_depth_bins(
             sample=sample,
             plot_dir=plot_dir,
             bin_size_bp=bin_size_bp,
+            coverage=coverage,
+            abnormal_chr_list=abnormal_chr_list,
         )
     return tsv_path, plot_paths
 
@@ -230,6 +234,8 @@ def run_flagged_sample_mapq_depth_check(
     samtools: str = "samtools",
     threads: int = 4,
     make_plots: bool = True,
+    coverage: float | None = None,
+    abnormal_chr_list: str | None = None,
 ) -> tuple[Path, list[Path]]:
     """Backward-compatible wrapper used by earlier mapq_check runs."""
     return run_sample_mapq_depth_bins(
@@ -241,6 +247,8 @@ def run_flagged_sample_mapq_depth_check(
         samtools=samtools,
         threads=threads,
         make_plots=make_plots,
+        coverage=coverage,
+        abnormal_chr_list=abnormal_chr_list,
     )
 
 
@@ -253,6 +261,8 @@ def plot_mapq_depth_profiles(
     sample: str,
     plot_dir: str | Path,
     bin_size_bp: int = DEFAULT_BIN_SIZE_BP,
+    coverage: float | None = None,
+    abnormal_chr_list: str | None = None,
 ) -> list[Path]:
     """Emit genome/subgenome depth, MAPQ fraction, capped depth, and 5 Mb heatmap."""
     plot_dir = Path(plot_dir)
@@ -266,83 +276,77 @@ def plot_mapq_depth_profiles(
         written.append(path)
         print(f"[Info] wrote {path}")
 
+    depth_path = plot_mapq_depth_cap_genome_grid(
+        df,
+        sample=sample,
+        output_png=plot_dir / f"{sample}.mapq_depth.genome.png",
+        bin_size_bp=bin_size_bp,
+        cap_depth=False,
+        coverage=coverage,
+        abnormal_chr_list=abnormal_chr_list,
+    )
+    written.append(depth_path)
+
     cap_path = plot_mapq_depth_cap_genome_grid(
         df,
         sample=sample,
         output_png=plot_dir / f"{sample}.mapq_depth_cap.genome.png",
         bin_size_bp=bin_size_bp,
+        coverage=coverage,
+        abnormal_chr_list=abnormal_chr_list,
     )
     written.append(cap_path)
 
-    for tag, sub_df in [
-        ("subA", _subgenome_frame(df, "A")),
-        ("subB", _subgenome_frame(df, "B")),
-        ("subD", _subgenome_frame(df, "D")),
-    ]:
-        if sub_df.empty:
-            continue
-        sub_df = sub_df.sort_values(["logical_chr", "bin_idx"]).reset_index(drop=True)
-        x = np.arange(len(sub_df))
-        depth = sub_df["bin_mean_depth"].astype(float)
+    frac_path = plot_mapq_frac_genome_grid(
+        df,
+        sample=sample,
+        output_png=plot_dir / f"{sample}.mapq_frac.genome.png",
+        abnormal_chr_list=abnormal_chr_list,
+    )
+    written.append(frac_path)
 
-        fig, ax = plt.subplots(figsize=(12, 3))
-        ax.plot(x, depth, linewidth=0.6, color="#1f77b4")
-        ax.set_title(f"{sample} bin mean depth ({tag})")
-        ax.set_ylabel("Depth")
-        ax.set_xlabel("Bin index")
-        _save(fig, f"mapq_depth.{tag}")
-
-        cap = np.clip(depth, 0, np.nanpercentile(depth[np.isfinite(depth)], 99))
-        fig, ax = plt.subplots(figsize=(12, 3))
-        ax.plot(x, cap, linewidth=0.6, color="#d62728")
-        ax.set_title(f"{sample} bin mean depth capped ({tag})")
-        ax.set_ylabel("Depth")
-        ax.set_xlabel("Bin index")
-        _save(fig, f"mapq_depth_cap.{tag}")
-
-        mq = sub_df[list(MQ_BIN_LABELS)].astype(float)
-        frac = mq.div(mq.sum(axis=1).replace(0, np.nan), axis=0).fillna(0.0)
-        fig, ax = plt.subplots(figsize=(12, 3))
-        ax.stackplot(
-            x,
-            [frac[col] for col in MQ_BIN_LABELS],
-            labels=MQ_BIN_LABELS,
-            alpha=0.85,
+    for sg in ("A", "B", "D"):
+        sub_depth = plot_mapq_depth_cap_genome_grid(
+            df,
+            sample=sample,
+            output_png=plot_dir / f"{sample}.mapq_depth.sub{sg}.png",
+            bin_size_bp=bin_size_bp,
+            cap_depth=False,
+            coverage=coverage,
+            abnormal_chr_list=abnormal_chr_list,
+            subgenomes=(sg,),
         )
-        ax.set_ylim(0, 1)
-        ax.set_title(f"{sample} MAPQ fraction ({tag})")
-        ax.set_xlabel("Bin index")
-        ax.legend(loc="upper right", fontsize=6, ncol=3)
-        _save(fig, f"mapq_frac.{tag}")
+        written.append(sub_depth)
 
-    heatmap_bin = max(int(bin_size_bp), 5_000_000)
-    if heatmap_bin != bin_size_bp:
-        agg = (
-            df.assign(
-                heat_bin=(df["bin_idx"] * bin_size_bp) // heatmap_bin,
-            )
-            .groupby(["logical_chr", "heat_bin"], as_index=False)["bin_mean_depth"]
-            .mean()
+        sub_cap = plot_mapq_depth_cap_genome_grid(
+            df,
+            sample=sample,
+            output_png=plot_dir / f"{sample}.mapq_depth_cap.sub{sg}.png",
+            bin_size_bp=bin_size_bp,
+            coverage=coverage,
+            abnormal_chr_list=abnormal_chr_list,
+            subgenomes=(sg,),
         )
-    else:
-        agg = df[["logical_chr", "bin_idx", "bin_mean_depth"]].rename(
-            columns={"bin_idx": "heat_bin"},
+        written.append(sub_cap)
+
+        sub_frac = plot_mapq_frac_genome_grid(
+            df,
+            sample=sample,
+            output_png=plot_dir / f"{sample}.mapq_frac.sub{sg}.png",
+            abnormal_chr_list=abnormal_chr_list,
+            subgenomes=(sg,),
         )
-    pivot = agg.pivot(index="logical_chr", columns="heat_bin", values="bin_mean_depth")
-    pivot = pivot.reindex(list(LOGICAL_AUTOSOMES))
-    path = plot_dir / f"{sample}.mapq_depth.heatmap5mb.png"
-    fig, ax = plt.subplots(figsize=(14, 6))
-    data = pivot.to_numpy(dtype=float)
-    im = ax.imshow(data, aspect="auto", interpolation="nearest", cmap="YlOrRd")
-    ax.set_yticks(np.arange(len(pivot.index)))
-    ax.set_yticklabels(list(pivot.index), fontsize=6)
-    ax.set_xlabel("5 Mb bin index")
-    ax.set_title(f"{sample} bin mean depth (5 Mb)")
-    fig.colorbar(im, ax=ax, label="Depth")
-    fig.savefig(path, dpi=300, bbox_inches="tight")
-    plt.close(fig)
-    written.append(path)
-    print(f"[Info] wrote {path}")
+        written.append(sub_frac)
+
+    heatmap_path = plot_mapq_depth_heatmap_5mb(
+        df,
+        sample=sample,
+        output_png=plot_dir / f"{sample}.mapq_depth.heatmap5mb.png",
+        bin_size_bp=bin_size_bp,
+        coverage=coverage,
+        abnormal_chr_list=abnormal_chr_list,
+    )
+    written.append(heatmap_path)
     return written
 
 
@@ -365,6 +369,10 @@ def plot_mapq_depth_cap_genome_grid(
     y_cap_multiplier: float = 3.0,
     bin_size_bp: int = DEFAULT_BIN_SIZE_BP,
     panel_hook=None,
+    cap_depth: bool = True,
+    coverage: float | None = None,
+    abnormal_chr_list: str | None = None,
+    subgenomes: tuple[str, ...] = ("A", "B", "D"),
 ) -> Path:
     """7x3 genome grid of MAPQ-decomposed capped depth (mapq_check style)."""
     from infra.utils.graph import LEGEND_FONT_SIZE, TICK_FONT_SIZE, TITLE_FONT_SIZE, Y_LABEL_FONT_SIZE
@@ -375,29 +383,59 @@ def plot_mapq_depth_cap_genome_grid(
     work = df.sort_values(["logical_chr", "bin_idx"]).reset_index(drop=True)
     finite_depth = pd.to_numeric(work["bin_mean_depth"], errors="coerce")
     finite_depth = finite_depth[np.isfinite(finite_depth)]
-    if baseline_depth is not None and np.isfinite(baseline_depth) and baseline_depth > 0:
+    if not cap_depth:
+        y_cap = float(np.nanmax(finite_depth)) if not finite_depth.empty else 1.0
+        mean_cov = (
+            float(coverage)
+            if coverage is not None and np.isfinite(coverage)
+            else (float(finite_depth.median()) if not finite_depth.empty else float("nan"))
+        )
+    elif baseline_depth is not None and np.isfinite(baseline_depth) and baseline_depth > 0:
         y_cap = float(baseline_depth) * float(y_cap_multiplier)
-        mean_cov = float(baseline_depth)
+        mean_cov = (
+            float(coverage)
+            if coverage is not None and np.isfinite(coverage)
+            else float(baseline_depth)
+        )
     else:
         y_cap = float(np.nanpercentile(finite_depth, 99)) if not finite_depth.empty else 1.0
-        mean_cov = float(finite_depth.median()) if not finite_depth.empty else float("nan")
+        mean_cov = (
+            float(coverage)
+            if coverage is not None and np.isfinite(coverage)
+            else (float(finite_depth.median()) if not finite_depth.empty else float("nan"))
+        )
 
-    fig, axes = plt.subplots(7, 3, figsize=(14, 16), sharey=True)
-    fig.suptitle(
-        f"{sample} genome (A/B/D) (y≤{y_cap:.1f})",
-        fontsize=TITLE_FONT_SIZE,
-        y=0.995,
+    abnormal = _parse_abnormal_chr_list(abnormal_chr_list)
+    ncols = len(subgenomes)
+    fig, axes = plt.subplots(
+        7,
+        ncols,
+        figsize=(14, 16) if ncols >= 3 else (8, 16),
+        sharey=True,
+        squeeze=False,
     )
+    if tuple(subgenomes) == ("A", "B", "D"):
+        base_title = f"{sample} genome (A/B/D)"
+    else:
+        base_title = f"{sample} {'/'.join(subgenomes)} subgenome"
+    title = f"{base_title} (y≤{y_cap:.1f})" if cap_depth else base_title
+    fig.suptitle(title, fontsize=TITLE_FONT_SIZE, y=0.995)
 
     for row_idx in range(7):
-        for col_idx, subgenome in enumerate(("A", "B", "D")):
+        for col_idx, subgenome in enumerate(subgenomes):
             logical_chr = f"chr{row_idx + 1}{subgenome}"
             ax = axes[row_idx, col_idx]
             chr_df = work[work["logical_chr"] == logical_chr].copy()
             if chr_df.empty:
-                ax.set_xticks([])
-                ax.set_yticks([])
-                ax.text(0.5, 0.5, logical_chr, transform=ax.transAxes, ha="center", va="center")
+                ax.set_xlim(-0.05, 0.05)
+                ax.tick_params(axis="both", labelsize=TICK_FONT_SIZE - 2)
+                ax.set_title(
+                    f"{logical_chr}:{abnormal[logical_chr]}"
+                    if logical_chr in abnormal
+                    else logical_chr,
+                    fontsize=TICK_FONT_SIZE,
+                    color="#cc0000" if logical_chr in abnormal else "#222222",
+                )
                 continue
 
             x_mb = chr_df["bin_start"].astype(float) / 1_000_000
@@ -421,7 +459,13 @@ def plot_mapq_depth_cap_genome_grid(
             if col_idx == 0:
                 ax.set_ylabel("Depth", fontsize=Y_LABEL_FONT_SIZE)
             ax.tick_params(axis="both", labelsize=TICK_FONT_SIZE - 2)
-            ax.set_title(logical_chr, fontsize=TICK_FONT_SIZE, color="#222222")
+            ax.set_title(
+                f"{logical_chr}:{abnormal[logical_chr]}"
+                if logical_chr in abnormal
+                else logical_chr,
+                fontsize=TICK_FONT_SIZE,
+                color="#cc0000" if logical_chr in abnormal else "#222222",
+            )
             if panel_hook is not None:
                 panel_hook(logical_chr, ax, chr_df, y_cap)
 
@@ -446,11 +490,227 @@ def plot_mapq_depth_cap_genome_grid(
     return output_png
 
 
+def _parse_abnormal_chr_list(abnormal_chr_list: str | None) -> dict[str, str]:
+    """Parse ``chr6A:trisomic(1.59),chr1B:null(0.16)`` into ``{chr: label}``."""
+    out: dict[str, str] = {}
+    if not abnormal_chr_list:
+        return out
+    for item in str(abnormal_chr_list).split(","):
+        item = item.strip()
+        if not item or ":" not in item:
+            continue
+        chrom, label = item.split(":", 1)
+        chrom = chrom.strip()
+        if chrom:
+            out[chrom] = label.strip()
+    return out
+
+
+MQ_FRAC_COLORS = {
+    "MQ>=50": "#1f4e79",
+    "MQ>=40": "#6fa8dc",
+    "MQ>=30": "#cfe2f3",
+    "MQ>=20": "#ffb347",
+}
+
+
+def plot_mapq_frac_genome_grid(
+    df: pd.DataFrame,
+    sample: str,
+    output_png: str | Path,
+    *,
+    abnormal_chr_list: str | None = None,
+    subgenomes: tuple[str, ...] = ("A", "B", "D"),
+) -> Path:
+    """7x3 genome grid of cumulative MAPQ fractions (mapq_check style)."""
+    from infra.utils.graph import (
+        LEGEND_FONT_SIZE,
+        TICK_FONT_SIZE,
+        TITLE_FONT_SIZE,
+        Y_LABEL_FONT_SIZE,
+    )
+
+    output_png = Path(output_png)
+    output_png.parent.mkdir(parents=True, exist_ok=True)
+    work = df.sort_values(["logical_chr", "bin_idx"]).reset_index(drop=True)
+    abnormal = _parse_abnormal_chr_list(abnormal_chr_list)
+
+    ncols = len(subgenomes)
+    fig, axes = plt.subplots(
+        7,
+        ncols,
+        figsize=(14, 16) if ncols >= 3 else (8, 16),
+        sharey=True,
+        squeeze=False,
+    )
+    if tuple(subgenomes) == ("A", "B", "D"):
+        base_title = f"{sample} genome (A/B/D) — MQ fraction"
+    else:
+        base_title = f"{sample} {'/'.join(subgenomes)} subgenome — MQ fraction"
+    fig.suptitle(base_title, fontsize=TITLE_FONT_SIZE, y=0.995)
+
+    for row_idx in range(7):
+        for col_idx, subgenome in enumerate(subgenomes):
+            logical_chr = f"chr{row_idx + 1}{subgenome}"
+            ax = axes[row_idx, col_idx]
+            chr_df = work[work["logical_chr"] == logical_chr].copy()
+            title = (
+                f"{logical_chr}:{abnormal[logical_chr]}"
+                if logical_chr in abnormal
+                else logical_chr
+            )
+            title_color = "#cc0000" if logical_chr in abnormal else "#222222"
+            if chr_df.empty:
+                ax.set_xlim(-0.05, 0.05)
+                ax.set_ylim(0, 1)
+                ax.tick_params(axis="both", labelsize=TICK_FONT_SIZE - 2)
+                ax.set_title(title, fontsize=TICK_FONT_SIZE, color=title_color)
+                continue
+
+            x_mb = chr_df["bin_start"].astype(float) / 1_000_000
+            counts = chr_df[list(MQ_BIN_LABELS)].astype(float)
+            totals = counts.sum(axis=1).replace(0, np.nan)
+            frac_ge_20 = (
+                counts[["mq_20_30", "mq_30_40", "mq_40_50", "mq_50_60"]].sum(axis=1)
+                / totals
+            )
+            frac_ge_30 = (
+                counts[["mq_30_40", "mq_40_50", "mq_50_60"]].sum(axis=1) / totals
+            )
+            frac_ge_40 = counts[["mq_40_50", "mq_50_60"]].sum(axis=1) / totals
+            frac_ge_50 = counts["mq_50_60"] / totals
+            for label, values, color in (
+                ("MQ>=50", frac_ge_50, MQ_FRAC_COLORS["MQ>=50"]),
+                ("MQ>=40", frac_ge_40, MQ_FRAC_COLORS["MQ>=40"]),
+                ("MQ>=30", frac_ge_30, MQ_FRAC_COLORS["MQ>=30"]),
+                ("MQ>=20", frac_ge_20, MQ_FRAC_COLORS["MQ>=20"]),
+            ):
+                ax.plot(
+                    x_mb,
+                    values.fillna(0.0),
+                    linewidth=0.6,
+                    color=color,
+                    label=label,
+                )
+            ax.set_ylim(0, 1)
+            ax.set_xlabel("Pos (Mb)", fontsize=TICK_FONT_SIZE - 1)
+            if col_idx == 0:
+                ax.set_ylabel("MQ frac", fontsize=Y_LABEL_FONT_SIZE)
+            ax.tick_params(axis="both", labelsize=TICK_FONT_SIZE - 2)
+            ax.set_title(title, fontsize=TICK_FONT_SIZE, color=title_color)
+
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    if handles:
+        fig.legend(
+            handles,
+            labels,
+            loc="lower center",
+            ncol=4,
+            fontsize=LEGEND_FONT_SIZE - 1,
+            frameon=False,
+            bbox_to_anchor=(0.5, 0.01),
+        )
+    fig.tight_layout(rect=(0, 0.03, 1, 0.98))
+    fig.savefig(output_png, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+    print(f"[Info] wrote {output_png}")
+    return output_png
+
+
+def plot_mapq_depth_heatmap_5mb(
+    df: pd.DataFrame,
+    sample: str,
+    output_png: str | Path,
+    *,
+    bin_size_bp: int = DEFAULT_BIN_SIZE_BP,
+    coverage: float | None = None,
+    abnormal_chr_list: str | None = None,
+) -> Path:
+    """5 Mb genome heatmap centered on the sample mean coverage (old mapq_check style)."""
+    from matplotlib.colors import TwoSlopeNorm
+
+    from infra.utils.graph import TICK_FONT_SIZE, TITLE_FONT_SIZE
+
+    output_png = Path(output_png)
+    output_png.parent.mkdir(parents=True, exist_ok=True)
+
+    heatmap_bin = max(int(bin_size_bp), 5_000_000)
+    if heatmap_bin != bin_size_bp:
+        agg = (
+            df.assign(heat_bin=(df["bin_idx"] * bin_size_bp) // heatmap_bin)
+            .groupby(["logical_chr", "heat_bin"], as_index=False)["bin_mean_depth"]
+            .mean()
+        )
+    else:
+        agg = df[["logical_chr", "bin_idx", "bin_mean_depth"]].rename(
+            columns={"bin_idx": "heat_bin"},
+        )
+    pivot = agg.pivot(index="logical_chr", columns="heat_bin", values="bin_mean_depth")
+    pivot = pivot.reindex(list(LOGICAL_AUTOSOMES))
+    data = pivot.to_numpy(dtype=float)
+    finite = data[np.isfinite(data)]
+
+    if coverage is not None and np.isfinite(coverage) and coverage > 0:
+        center = float(coverage)
+    else:
+        # Median over the bins that carry reads. Taking the median of every bin would
+        # give 0 for any sample that populates a single subgenome (the other subgenomes'
+        # bins are all zero), and ``TwoSlopeNorm`` needs 0 < center < vmax.
+        positive = finite[finite > 0]
+        center = float(np.median(positive)) if positive.size else 1.0
+    vmax = float(np.nanmax(finite)) if finite.size else 1.0
+    if not np.isfinite(center) or center <= 0:
+        center = 1.0
+    if not np.isfinite(vmax) or vmax <= center:
+        vmax = center * 2.0
+
+    abnormal = _parse_abnormal_chr_list(abnormal_chr_list)
+    labels = list(pivot.index)
+    fig, ax = plt.subplots(figsize=(18, 8))
+    im = ax.imshow(
+        np.ma.masked_invalid(data),
+        aspect="auto",
+        interpolation="nearest",
+        cmap="RdBu_r",
+        norm=TwoSlopeNorm(vmin=0.0, vcenter=center, vmax=vmax),
+    )
+    ax.set_yticks(np.arange(len(labels)))
+    ax.set_yticklabels(
+        [f"{c}:{abnormal[c]}" if c in abnormal else c for c in labels],
+        fontsize=TICK_FONT_SIZE - 2,
+    )
+    for tick, chrom in zip(ax.get_yticklabels(), labels):
+        if chrom in abnormal:
+            tick.set_color("#cc0000")
+
+    ncols = data.shape[1]
+    step = max(1, int(round(50_000_000 / int(heatmap_bin))))
+    xticks = np.arange(0, ncols, step)
+    ax.set_xticks(xticks)
+    ax.set_xticklabels(
+        [f"{int(x * heatmap_bin / 1_000_000)}" for x in xticks],
+        fontsize=TICK_FONT_SIZE - 2,
+    )
+    ax.set_xlabel(f"Pos (Mb, {int(heatmap_bin / 1_000_000)} Mb bins)", fontsize=TICK_FONT_SIZE)
+    ax.set_ylabel("Chromosome", fontsize=TICK_FONT_SIZE)
+    ax.set_title(
+        f"{sample} genome mean depth ({int(heatmap_bin / 1_000_000)} Mb bins; center={center:.0f}x)",
+        fontsize=TITLE_FONT_SIZE,
+    )
+    fig.colorbar(im, ax=ax, label="Mean depth")
+    fig.savefig(output_png, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+    print(f"[Info] wrote {output_png}")
+    return output_png
+
+
 def replot_mapq_depth_from_tsv(
     tsv_path: str | Path,
     sample: str | None = None,
     plot_dir: str | Path = ".",
     bin_size_bp: int = DEFAULT_BIN_SIZE_BP,
+    coverage: float | None = None,
+    abnormal_chr_list: str | None = None,
 ) -> list[Path]:
     """Rebuild PNGs from a published mapq_depth_bin TSV."""
     tsv_path = Path(tsv_path)
@@ -463,6 +723,25 @@ def replot_mapq_depth_from_tsv(
         sample=sample,
         plot_dir=plot_dir,
         bin_size_bp=bin_size_bp,
+        coverage=coverage,
+        abnormal_chr_list=abnormal_chr_list,
+    )
+
+
+def replot_sample_mapq_depth_from_tsv(
+    tsv_path: str | Path,
+    plot_dir: str | Path = ".",
+    sample: str | None = None,
+    coverage: float | None = None,
+    abnormal_chr_list: str | None = None,
+) -> list[Path]:
+    """Historical replot entry point (``mosdepth_aneuploidy_mapq_check_replot.nf``)."""
+    return replot_mapq_depth_from_tsv(
+        tsv_path,
+        sample=sample,
+        plot_dir=plot_dir,
+        coverage=coverage,
+        abnormal_chr_list=abnormal_chr_list,
     )
 
 

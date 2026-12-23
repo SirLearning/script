@@ -1,26 +1,42 @@
 nextflow.enable.dsl=2
 
-// Frozen site-MQ reference under test_plink/process/abstract_mq_50_bams (one-off partial build; reuse thereafter).
+// Frozen site-MQ reference under test_plink/process/v1_pileup_mq.
+// Files sit at the directory root. Older trees still use reference/.
+
+def siteMqStoreDir(mq_dir) {
+    def root = new File("${mq_dir}")
+    def names = root.isDirectory() ? root.list() : null
+    if (names != null && names.any { String name -> name.contains('.site_mq.ref.') }) {
+        return "${mq_dir}"
+    }
+    def nested = new File("${mq_dir}/reference")
+    if (nested.isDirectory()) {
+        return "${mq_dir}/reference"
+    }
+    return "${mq_dir}"
+}
 
 def hasSiteMqRef(mq_dir, id) {
-    file("${mq_dir}/reference/${id}.site_mq.ref.txt.gz").exists() ||
-        file("${mq_dir}/reference/${id}.site_mq.ref.txt").exists()
+    def store = siteMqStoreDir(mq_dir)
+    file("${store}/${id}.site_mq.ref.txt.gz").exists() ||
+        file("${store}/${id}.site_mq.ref.txt").exists()
 }
 
 def siteMqRefPath(mq_dir, id) {
-    def gz = file("${mq_dir}/reference/${id}.site_mq.ref.txt.gz")
+    def store = siteMqStoreDir(mq_dir)
+    def gz = file("${store}/${id}.site_mq.ref.txt.gz")
     if (gz.exists()) {
         return gz
     }
-    return file("${mq_dir}/reference/${id}.site_mq.ref.txt")
+    return file("${store}/${id}.site_mq.ref.txt")
 }
 
 def siteMqCallsPath(mq_dir, id) {
-    return file("${mq_dir}/reference/${id}.site_mq.calls.tsv.gz")
+    return file("${siteMqStoreDir(mq_dir)}/${id}.site_mq.calls.tsv.gz")
 }
 
 def countSiteMqRefs(mq_dir) {
-    def ref_dir = new File("${mq_dir}/reference")
+    def ref_dir = new File(siteMqStoreDir(mq_dir))
     if (!ref_dir.isDirectory()) {
         return 0
     }
@@ -39,10 +55,11 @@ def hasVariantMqForMergedTests(process_dir) {
 }
 
 def siteMqRefTabixBgzPath(mq_dir, id) {
-    return file("${mq_dir}/reference/${id}.site_mq.ref.txt.bgz")
+    return file("${siteMqStoreDir(mq_dir)}/${id}.site_mq.ref.txt.bgz")
 }
 
 def hasSiteMqRefTabix(mq_dir, id) {
-    return siteMqRefTabixBgzPath(mq_dir, id).exists() &&
-        file("${mq_dir}/reference/${id}.site_mq.ref.txt.bgz.tbi").exists()
+    def store = siteMqStoreDir(mq_dir)
+    return file("${store}/${id}.site_mq.ref.txt.bgz").exists() &&
+        file("${store}/${id}.site_mq.ref.txt.bgz.tbi").exists()
 }

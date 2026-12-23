@@ -52,3 +52,39 @@ def test_plot_ibs_matrix_mds_smoke(tmp_path):
     assert (tmp_path / "out.ibs_mds_umap.png").exists()
     mds = pd.read_csv(tmp_path / "out.ibs_mds.tsv", sep="\t")
     assert {"MDS1", "MDS2"}.issubset(mds.columns)
+
+
+def test_plot_ibs_matrix_mds_writes_ploidy_variants(tmp_path, monkeypatch):
+    # anno_group writes sample.grouped.tsv to the cwd; keep the repo clean.
+    monkeypatch.chdir(tmp_path)
+    ids = [f"s{i}" for i in range(6)]
+    sim = np.full((6, 6), 0.9)
+    np.fill_diagonal(sim, 1.0)
+    mat_path = tmp_path / "tiny.mibs"
+    id_path = tmp_path / "tiny.mibs.id"
+    group_path = tmp_path / "sample_group.txt"
+    pd.DataFrame(sim).to_csv(mat_path, sep="\t", header=False, index=False)
+    pd.DataFrame({"FID": [0] * 6, "IID": ids}).to_csv(
+        id_path, sep="\t", header=False, index=False
+    )
+    groups = ["A", "AB", "ABD", "HZNU", "Nature", "D"]
+    group_path.write_text(
+        "\n".join(f"{sid}\t{g}" for sid, g in zip(ids, groups)) + "\n",
+        encoding="utf-8",
+    )
+
+    out_prefix = tmp_path / "out"
+    plot_ibs_matrix_mds(
+        str(mat_path),
+        str(id_path),
+        str(out_prefix),
+        group_file=str(group_path),
+        n_components=4,
+        ploidy_group_plots=True,
+    )
+
+    assert (tmp_path / "out.ibs_mds.png").exists()
+    assert (tmp_path / "out.ibs_mds.ploidy.png").exists()
+    assert (tmp_path / "out.ibs_mds.mds34.ploidy.png").exists()
+    assert (tmp_path / "out.ibs_mds_tsne.ploidy.png").exists()
+    assert (tmp_path / "out.ibs_mds_umap.ploidy.png").exists()

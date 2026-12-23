@@ -60,7 +60,7 @@ workflow {
     def chr_val = params.popdep_loo_chr.toString()
     def grid_id = String.format('chr%03d', chr_val.toInteger())
     def max_loo = params.popdep_loo_max_cases != null ? params.popdep_loo_max_cases.toInteger() : 0
-    def stub_vcf = file("${params.home_dir}/00data/popdep_bench/stub.vcf.gz")
+    def stub_vcf = file("${params.home_dir}/05reliable.lib/10popdep_bench/stub.vcf.gz")
     def target_path = params.popdep_loo_target_taxa_file ?: ''
 
     log.info "popdep_n500_loo_chr1: source_map=${source_map}"

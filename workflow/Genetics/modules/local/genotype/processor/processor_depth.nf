@@ -1,5 +1,6 @@
 nextflow.enable.dsl=2
 
+include { popdepGridDir; popdepGridRoot } from '../../infra/infra_popdep_reuse.nf'
 include { getPopDepTaxaBamFile_v1 } from '../../infra/infra_ref_v1.nf'
 include { getPopDepTaxaBamFileAll_v1 } from '../../infra/infra_ref_v1.nf'
 include { getPopDepNTaxaForChr_v1 } from '../../infra/infra_ref_v1.nf'
@@ -37,7 +38,7 @@ def popdepLengthNTaxa(chr) {
 def popdepVariantPublishDir() {
     def root = params.popdep_publish_dir ?: params.popdep_dir
     return root
-        ? "${root}/variant"
+        ? popdepGridDir(root)
         : "${params.output_dir}/${params.job}/process/variant"
 }
 
@@ -365,10 +366,10 @@ process annotate_subgenome_variant_popdep {
     from genetics.genomics.variant.popdep import annotate_variants_popdep_from_pvar
 
     workers = ${popdep_workers_py}
-    print(f"Annotating variant popdep for ${id} (${chr}) from ${params.popdep_dir} (tabix, workers={workers}) ...")
+    print(f"Annotating variant popdep for ${id} (${chr}) from ${popdepGridRoot()} (tabix, workers={workers}) ...")
     annotate_variants_popdep_from_pvar(
         "${pvar}",
-        "${params.popdep_dir}",
+        "${popdepGridRoot()}",
         "${id}.popdep.info.tsv",
         max_workers=workers,
         use_tabix=True,

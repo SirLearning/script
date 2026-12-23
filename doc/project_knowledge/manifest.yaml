@@ -20,6 +20,8 @@ domain:
     summary: vmap4 00data layout and data1 publish folder conventions
   - path: domain/main_raw_variant_assets.yaml
     summary: main_raw chr VCF/plink inventory, chr032 paths, PopDepCrossChr vs VCF gate
+  - path: domain/popstruct_geo_resources.yaml
+    summary: Versioned centroids, country aliases and Natural Earth basemap for the ancestry pie map
 
 # Workspace — vmap4 task modules and numbered run folders
 workspace:
@@ -34,7 +36,15 @@ workspace:
   - path: workspace/vmap4_14stats_genome.yaml
     summary: Genotype-stats runs (NN 01–99; successor is 16stats.genome)
   - path: workspace/vmap4_16stats_genome.yaml
-    summary: Current genotype-stats runs (successor of 14stats.genome)
+    summary: Genotype-stats runs (NN 01–99; successor is 18stats.genome)
+  - path: workspace/vmap4_18stats_genome.yaml
+    summary: Genotype-stats runs (NN 01–99; successor is 20stats.genome) and HNU re-alignment
+  - path: workspace/vmap4_20stats_genome.yaml
+    summary: Current stats runs (successor of 18stats.genome)
+  - path: workspace/vmap4_20popstruct_genome.yaml
+    summary: WAP population-structure module (cohort metadata, structure, tree, diversity, Fst)
+  - path: workspace/vmap4_22popstruct_genome.yaml
+    summary: Successor of 20popstruct.genome; v4 4DTv trees, ADMIXTURE, PCA and composites
   - path: workspace/vmap4_08stats_genome.yaml
     summary: Legacy stats module (assess, LD, wheat, chr compare; many runs)
   - path: workspace/vmap4_04runScreens.yaml

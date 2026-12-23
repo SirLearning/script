@@ -27,11 +27,15 @@ from genetics.genomics.sample.sample_utils import load_ids_file
 from infra.utils.errors import fail
 from infra.utils.graph import (
     plot_connected_scatter,
+    plot_distribution_with_stats,
+    plot_ecdf_lines,
     plot_grouped_histogram,
+    plot_heatmap_custom,
     plot_kde_density_lines,
+    plot_scatter_two_categories,
     plot_scatter_with_thresholds,
 )
-from infra.utils.io import save_df_to_tsv
+from infra.utils.io import save_df_to_tsv, save_thresholds
 
 logger = logging.getLogger(__name__)
 
@@ -502,6 +506,15 @@ def add_ibs_fields(
     out["n_subgenomes"] = n_sg
     out["plink_by_sg"] = plink_by_sg
     out["hom_by_sg"] = hom_by_sg
+    # Numeric per-subgenome columns keep this table comparable with the random
+    # pair reference, which stores plink_ibs_A/B/D and hom_ibs_A/B/D directly.
+    for sg in subgenomes:
+        out[f"plink_ibs_{sg}"] = [
+            plink_values.get((index, sg), np.nan) for index in range(n_rows)
+        ]
+        out[f"hom_ibs_{sg}"] = [
+            hom_values.get((index, sg), np.nan) for index in range(n_rows)
+        ]
     logger.info("Scored %s pairs with at least one common subgenome", int(
         (out["n_subgenomes"] > 0).sum()
     ))
@@ -2222,3 +2235,1057 @@ def _md5(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+# ---------------------------------------------------------------------------
+# Named-cohort internal pairs vs random pairs
+#
+# The combine-name track asks whether pairs the curation table calls duplicates
+# are genetically identical. This track asks the same IBS question for any
+# named cohort (for example the CK-remap accessions) without needing a combine
+# table: every within-cohort pair is scored from the published square matrices
+# and placed against the random within-ploidy pair reference.
+# ---------------------------------------------------------------------------
+
+COHORT_GROUP = "cohort"
+COHORT_HUE_ORDER = ("random", COHORT_GROUP)
+COHORT_PALETTE = {
+    "random": "#2a78d6",
+    COHORT_GROUP: "#eb6834",
+}
+
+# Three-way view: random pairs, curation-declared combine pairs, named cohort.
+COMBINE_GROUP = "combine"
+THREE_WAY_HUE_ORDER = ("random", COMBINE_GROUP, COHORT_GROUP)
+THREE_WAY_PALETTE = {
+    "random": "#2a78d6",
+    COMBINE_GROUP: "#8172b3",
+    COHORT_GROUP: "#eb6834",
+}
+THREE_WAY_LABELS = {
+    "random": "random pairs",
+    COMBINE_GROUP: "combine-declared pairs",
+    COHORT_GROUP: "cohort pairs",
+}
+
+
+def build_combine_map_pairs(
+    combine_map_path: str | Path,
+    genotype_names: set[str],
+    *,
+    group_id_column: str = "final_name",
+    members_column: str = "members",
+    blocked_column: str = "blocked_pairs",
+    basis_column: str = "merge_basis",
+    sources_column: str = "sources",
+) -> tuple[pd.DataFrame, dict[str, object]]:
+    """Expand ``combine_map.tsv`` groups into genotype pairs.
+
+    Each multi-member row contributes every within-group pair. A pair is
+    ``blocked`` only when both endpoints are still members of that group: a
+    group that lost a member keeps stale blocked entries that reference the
+    dropped sample (they carry no value for the current pair set).
+
+    Members are matched to genotype IDs with the trailing-``A`` rule, so
+    ``P0361`` resolves to ``P0361A`` when that is what the matrices hold.
+    """
+    path = Path(combine_map_path)
+    if not path.exists():
+        fail(f"Combine map not found: {path}")
+    frame = pd.read_csv(path, sep="\t", dtype=str, keep_default_na=False)
+    required = {group_id_column, members_column}
+    missing = required.difference(frame.columns)
+    if missing:
+        fail(f"{path} is missing columns: {sorted(missing)}")
+
+    rows: dict[tuple[str, str], dict[str, object]] = {}
+    n_groups = 0
+    n_unmapped = 0
+    n_stale_blocked = 0
+    n_conflict = 0
+    for record in frame.itertuples(index=False):
+        members = [
+            name.strip()
+            for name in str(getattr(record, members_column)).split("|")
+            if name.strip()
+        ]
+        if len(members) < 2:
+            continue
+        n_groups += 1
+        blocked: dict[tuple[str, str], float] = {}
+        for cell in str(getattr(record, blocked_column, "")).split("|"):
+            cell = cell.strip()
+            if not cell:
+                continue
+            name, _, value = cell.partition("(")
+            first, _, second = name.partition("-")
+            first, second = first.strip(), second.strip()
+            if first not in members or second not in members:
+                n_stale_blocked += 1
+                continue
+            try:
+                blocked[tuple(sorted((first, second)))] = float(value.rstrip(")"))
+            except ValueError:
+                blocked[tuple(sorted((first, second)))] = float("nan")
+
+        genotypes: dict[str, str] = {}
+        for member in members:
+            genotype = map_to_genotype_name(member, genotype_names)
+            if genotype:
+                genotypes.setdefault(genotype, member)
+        if len(genotypes) < 2:
+            n_unmapped += 1
+            continue
+
+        group_id = str(getattr(record, group_id_column, "")).strip()
+        basis = str(getattr(record, basis_column, "")).strip()
+        sources = str(getattr(record, sources_column, "")).strip()
+        names = sorted(genotypes)
+        for first, second in combinations(names, 2):
+            key = (first, second)
+            # Blocked entries are written with the curation names; compare on
+            # the resolved genotype pair via the raw member labels instead.
+            raw_key = tuple(sorted((genotypes[first], genotypes[second])))
+            status = "blocked" if raw_key in blocked else "merged"
+            current = rows.get(key)
+            if current is None:
+                rows[key] = {
+                    "sample1": first,
+                    "sample2": second,
+                    "name1_raw": genotypes[first],
+                    "name2_raw": genotypes[second],
+                    "group_id": group_id,
+                    "merge_basis": basis,
+                    "sources": sources,
+                    "merge_status": status,
+                    "blocked_hom_ibs": blocked.get(raw_key, np.nan),
+                }
+            elif current["merge_status"] != status:
+                n_conflict += 1
+                if status == "merged":
+                    current["merge_status"] = status
+
+    pairs = pd.DataFrame(
+        rows.values(),
+        columns=[
+            "sample1",
+            "sample2",
+            "name1_raw",
+            "name2_raw",
+            "group_id",
+            "merge_basis",
+            "sources",
+            "merge_status",
+            "blocked_hom_ibs",
+        ],
+    )
+    if not pairs.empty:
+        pairs = pairs.sort_values(["group_id", "sample1", "sample2"]).reset_index(drop=True)
+    stats: dict[str, object] = {
+        "combine_map_rows": int(len(frame)),
+        "combine_groups_multi_member": int(n_groups),
+        "combine_groups_unmapped": int(n_unmapped),
+        "combine_pairs": int(len(pairs)),
+        "combine_pairs_merged": int((pairs["merge_status"] == "merged").sum()) if len(pairs) else 0,
+        "combine_pairs_blocked": int((pairs["merge_status"] == "blocked").sum()) if len(pairs) else 0,
+        "combine_stale_blocked_entries": int(n_stale_blocked),
+        "combine_status_conflicts": int(n_conflict),
+    }
+    logger.info(
+        "Combine map %s: %s multi-member groups -> %s genotype pairs "
+        "(%s merged, %s blocked; %s stale blocked entries ignored)",
+        path.name,
+        n_groups,
+        len(pairs),
+        stats["combine_pairs_merged"],
+        stats["combine_pairs_blocked"],
+        n_stale_blocked,
+    )
+    return pairs, stats
+
+
+def _score_pairs_from_matrices(
+    pairs: pd.DataFrame,
+    meta: pd.DataFrame,
+    ibs_dir: str | Path,
+    hom_dir: str | Path,
+    *,
+    ploidy_group: str = "AABBDD",
+) -> pd.DataFrame:
+    """Attach ploidy and IBS scores, keeping one ploidy class."""
+    scored = add_ploidy_fields(pairs, meta)
+    scored = add_ibs_fields(scored, ibs_dir, hom_dir)
+    keep = (
+        (scored["ploidy1"] == ploidy_group)
+        & (scored["ploidy2"] == ploidy_group)
+        & scored["n_subgenomes"].gt(0)
+    )
+    dropped = int((~keep).sum())
+    if dropped:
+        logger.info(
+            "Dropped %s of %s pairs outside %s or without a scored subgenome",
+            dropped,
+            len(scored),
+            ploidy_group,
+        )
+    return scored.loc[keep].reset_index(drop=True)
+
+
+def three_way_ibs_summary(
+    group_frames: dict[str, pd.DataFrame],
+    random_abd: pd.DataFrame,
+    *,
+    metrics: Sequence[str] = ("plink_ibs", "hom_ibs"),
+) -> tuple[pd.DataFrame, dict[str, object]]:
+    """Distribution table and tests for random / combine / cohort pairs."""
+    from scipy import stats as scipy_stats
+
+    rows: list[dict[str, object]] = []
+    headline: dict[str, object] = {}
+    for metric in metrics:
+        reference = _finite_values(random_abd[metric])
+        p95 = float(np.quantile(reference, 0.95))
+        p99 = float(np.quantile(reference, 0.99))
+        series: dict[str, np.ndarray] = {"random": reference}
+        for name, frame in group_frames.items():
+            series[name] = _finite_values(frame[metric])
+        for name, values in series.items():
+            row = {
+                "metric": metric,
+                "group": name,
+                "n_pairs": int(values.size),
+                "median": float(np.median(values)) if values.size else np.nan,
+                "q25": float(np.quantile(values, 0.25)) if values.size else np.nan,
+                "q75": float(np.quantile(values, 0.75)) if values.size else np.nan,
+                "min": float(values.min()) if values.size else np.nan,
+                "max": float(values.max()) if values.size else np.nan,
+                "random_p95": p95,
+                "random_p99": p99,
+                "frac_above_p95": float((values >= p95).mean()) if values.size else np.nan,
+                "frac_above_p99": float((values >= p99).mean()) if values.size else np.nan,
+                "mannwhitney_vs_random_p": np.nan,
+                "ks_vs_random": np.nan,
+                "ks_vs_random_p": np.nan,
+            }
+            if name != "random" and values.size and reference.size:
+                row["mannwhitney_vs_random_p"] = float(
+                    scipy_stats.mannwhitneyu(values, reference, alternative="greater").pvalue
+                )
+                ks = scipy_stats.ks_2samp(values, reference)
+                row["ks_vs_random"] = float(ks.statistic)
+                row["ks_vs_random_p"] = float(ks.pvalue)
+            rows.append(row)
+            if name != "random":
+                headline[f"{metric}_{name}_median"] = row["median"]
+                headline[f"{metric}_{name}_n_pairs"] = row["n_pairs"]
+                headline[f"{metric}_{name}_frac_above_p99"] = row["frac_above_p99"]
+                headline[f"{metric}_{name}_mannwhitney_vs_random_p"] = row[
+                    "mannwhitney_vs_random_p"
+                ]
+        # Cohort against combine: are the CK pairs more duplicate-like?
+        if COHORT_GROUP in series and COMBINE_GROUP in series:
+            if series[COHORT_GROUP].size and series[COMBINE_GROUP].size:
+                ks = scipy_stats.ks_2samp(series[COHORT_GROUP], series[COMBINE_GROUP])
+                mw = scipy_stats.mannwhitneyu(
+                    series[COHORT_GROUP], series[COMBINE_GROUP], alternative="two-sided"
+                )
+                headline[f"{metric}_cohort_vs_combine_ks"] = float(ks.statistic)
+                headline[f"{metric}_cohort_vs_combine_ks_p"] = float(ks.pvalue)
+                headline[f"{metric}_cohort_vs_combine_mannwhitney_p"] = float(mw.pvalue)
+    return pd.DataFrame(rows), headline
+
+
+def plot_three_way_ibs(
+    group_frames: dict[str, pd.DataFrame],
+    random_abd: pd.DataFrame,
+    output_prefix: str | Path,
+    *,
+    metrics: Sequence[str] = ("plink_ibs", "hom_ibs"),
+    bins: int = 60,
+    subgenomes: Sequence[str] = ("A", "B", "D"),
+    zoom_low: float = 0.93,
+) -> None:
+    """Overlay random, combine-declared and cohort IBS distributions.
+
+    Emits, per metric, a full-range KDE, a high-IBS zoom, an ECDF and a
+    density-normalised grouped histogram. The zoom and the CDF are what make
+    the comparison readable: the random group has orders of magnitude more
+    pairs than either duplicate set.
+    """
+    prefix = str(output_prefix)
+    metric_labels = {"plink_ibs": "PLINK IBS", "hom_ibs": "hom-SNP IBS"}
+    labels = dict(THREE_WAY_LABELS)
+    counts = {"random": len(random_abd)}
+    for name, frame in group_frames.items():
+        counts[name] = len(frame)
+    for name in THREE_WAY_HUE_ORDER:
+        if name in labels and name != "random":
+            labels[name] = f"{THREE_WAY_LABELS[name]} (n={counts.get(name, 0):,})"
+    labels["random"] = f"random pairs (n={counts['random']:,})"
+
+    def _frames(column: str) -> pd.DataFrame:
+        parts = [pd.DataFrame({"value": _finite_values(random_abd[column]), "group": "random"})]
+        for name in (COMBINE_GROUP, COHORT_GROUP):
+            frame = group_frames.get(name)
+            if frame is None or column not in frame.columns:
+                continue
+            parts.append(
+                pd.DataFrame({"value": _finite_values(frame[column]), "group": name})
+            )
+        return pd.concat(parts, ignore_index=True)
+
+    for metric in metrics:
+        data = _frames(metric)
+        if data.empty:
+            continue
+        label = metric_labels.get(metric, metric)
+        xlim = _robust_ibs_limits(data["value"].to_numpy(dtype=float))
+        plot_kde_density_lines(
+            data=data,
+            x_col="value",
+            hue_col="group",
+            hue_order=list(THREE_WAY_HUE_ORDER),
+            palette_map=THREE_WAY_PALETTE,
+            hue_labels=labels,
+            title=f"Random vs combine-declared vs cohort pairs — {label}",
+            filename=f"{prefix}.three_way.{metric}.kde.png",
+            xlabel=label,
+            xlim=xlim,
+            bw_method=0.15,
+        )
+        zoom = data.loc[data["value"] >= float(zoom_low)]
+        if len(zoom) > 10:
+            plot_kde_density_lines(
+                data=zoom,
+                x_col="value",
+                hue_col="group",
+                hue_order=list(THREE_WAY_HUE_ORDER),
+                palette_map=THREE_WAY_PALETTE,
+                hue_labels=labels,
+                title=(
+                    f"Duplicate band only ({label} >= {float(zoom_low):g}) — "
+                    "random vs combine-declared vs cohort"
+                ),
+                filename=f"{prefix}.three_way.{metric}.kde.zoom.png",
+                xlabel=label,
+                xlim=(float(zoom_low), 1.001),
+                bw_method=0.15,
+            )
+        plot_ecdf_lines(
+            data=data,
+            x_col="value",
+            hue_col="group",
+            hue_order=list(THREE_WAY_HUE_ORDER),
+            palette_map=THREE_WAY_PALETTE,
+            hue_labels=labels,
+            title=f"Cumulative {label}: random vs combine-declared vs cohort",
+            xlabel=label,
+            filename=f"{prefix}.three_way.{metric}.ecdf.png",
+            xlim=xlim,
+            annotate_medians=True,
+        )
+        plot_grouped_histogram(
+            data=data,
+            x_col="value",
+            hue_col="group",
+            hue_order=list(THREE_WAY_HUE_ORDER),
+            palette_map=THREE_WAY_PALETTE,
+            hue_labels=labels,
+            title=f"Random vs combine-declared vs cohort pairs — {label}",
+            filename=f"{prefix}.three_way.{metric}.hist.png",
+            xlabel=label,
+            xlim=xlim,
+            bins=bins,
+        )
+
+    for sg in subgenomes:
+        column = f"hom_ibs_{sg}"
+        data = _frames(column)
+        if data.empty:
+            continue
+        xlim = _robust_ibs_limits(data["value"].to_numpy(dtype=float))
+        plot_kde_density_lines(
+            data=data,
+            x_col="value",
+            hue_col="group",
+            hue_order=list(THREE_WAY_HUE_ORDER),
+            palette_map=THREE_WAY_PALETTE,
+            hue_labels=labels,
+            title=f"Random vs combine-declared vs cohort — hom-SNP IBS, {sg} subgenome",
+            filename=f"{prefix}.three_way.hom.{sg}.kde.png",
+            xlabel=f"Hom-SNP IBS ({sg} subgenome)",
+            xlim=xlim,
+            bw_method=0.15,
+        )
+    logger.info("Wrote three-way IBS figures for %s", prefix)
+
+
+def run_cohort_combine_ibs_compare(
+    cohort_path: str | Path,
+    combine_map_path: str | Path,
+    samples_path: str | Path,
+    ibs_dir: str | Path,
+    hom_dir: str | Path,
+    random_pairs_path: str | Path,
+    output_prefix: str | Path = "cohort.combine_ibs",
+    *,
+    cohort_label: str = "cohort",
+    id_columns: Sequence[str] = ("dict_bam_iid", "germplasm_combine_name"),
+    ploidy_group: str = "AABBDD",
+    bins: int = 60,
+) -> pd.DataFrame:
+    """Score cohort and combine-map pairs on the same matrices, then compare.
+
+    Both pair sets come from the same square IBS matrices and the same random
+    reference, so their distributions sit on one axis.
+    """
+    prefix = Path(output_prefix)
+    meta = load_genotype_meta(samples_path)
+    genotype_names = set(meta["Sample"])
+
+    cohort_pairs, cohort_stats = build_cohort_sample_pairs(
+        cohort_path, genotype_names, id_columns=id_columns
+    )
+    cohort_scored = _score_pairs_from_matrices(
+        cohort_pairs, meta, ibs_dir, hom_dir, ploidy_group=ploidy_group
+    )
+    combine_pairs, combine_stats = build_combine_map_pairs(
+        combine_map_path, genotype_names
+    )
+    combine_scored = _score_pairs_from_matrices(
+        combine_pairs, meta, ibs_dir, hom_dir, ploidy_group=ploidy_group
+    )
+    if combine_scored.empty:
+        fail("No combine-map pair survived scoring; cannot draw the three-way view")
+
+    random_abd, _random_stats, _random_all, random_by_group = _random_reference(
+        random_pairs_path
+    )
+    cohort_scored = assign_random_classes(cohort_scored, random_by_group)
+    combine_scored = assign_random_classes(combine_scored, random_by_group)
+
+    group_frames = {COHORT_GROUP: cohort_scored, COMBINE_GROUP: combine_scored}
+    summary, headline = three_way_ibs_summary(group_frames, random_abd)
+
+    overlap = set(cohort_scored["sample1"]) | set(cohort_scored["sample2"])
+    combine_members = set(combine_scored["sample1"]) | set(combine_scored["sample2"])
+    headline["combine_pairs_scored"] = int(len(combine_scored))
+    headline["cohort_pairs_scored"] = int(len(cohort_scored))
+    headline["overlap_samples_cohort_combine"] = int(len(overlap & combine_members))
+    headline["cohort_label"] = cohort_label
+
+    metadata = pd.DataFrame(
+        sorted({**cohort_stats, **combine_stats}.items()), columns=["metric", "value"]
+    )
+    save_df_to_tsv(
+        cohort_scored.loc[:, ~cohort_scored.columns.duplicated()],
+        f"{prefix}.cohort.pairs.tsv",
+        float_format="%.6g",
+    )
+    save_df_to_tsv(
+        combine_scored.loc[:, ~combine_scored.columns.duplicated()],
+        f"{prefix}.combine.pairs.tsv",
+        float_format="%.6g",
+    )
+    save_df_to_tsv(summary, f"{prefix}.three_way.summary.tsv", float_format="%.6g")
+    save_df_to_tsv(metadata, f"{prefix}.three_way.inputs.tsv")
+    save_thresholds(headline, f"{prefix}.three_way.th.tsv")
+    plot_three_way_ibs(group_frames, random_abd, prefix, bins=bins)
+    logger.info(
+        "Wrote %s.{cohort,combine}.pairs.tsv, %s.three_way.summary.tsv and figures",
+        prefix,
+        prefix,
+    )
+    return summary
+
+
+def build_cohort_sample_pairs(
+    cohort_path: str | Path,
+    genotype_names: set[str],
+    *,
+    id_columns: Sequence[str] = ("dict_bam_iid", "germplasm_combine_name"),
+    name_column: str = "germplasm_combine_name",
+) -> tuple[pd.DataFrame, dict[str, object]]:
+    """Every unordered pair among the cohort rows that map to a genotype.
+
+    ``id_columns`` are tried in order for each row; the first value that maps
+    to a genotype ID is used. Duplicate genotypes (the same accession listed
+    twice) are collapsed to one sample before pairing.
+    """
+    path = Path(cohort_path)
+    if not path.exists():
+        fail(f"Cohort table not found: {path}")
+    df = pd.read_csv(path, sep="\t", dtype=str, keep_default_na=False)
+    missing = [column for column in id_columns if column not in df.columns]
+    if missing:
+        fail(f"{path} is missing columns: {sorted(missing)}")
+
+    resolved: dict[str, str] = {}
+    unmatched: list[str] = []
+    n_duplicate = 0
+    for _, row in df.iterrows():
+        genotype = None
+        for column in id_columns:
+            raw = str(row.get(column, "")).strip()
+            if not raw:
+                continue
+            genotype = map_to_genotype_name(raw, genotype_names)
+            if genotype:
+                break
+        if not genotype:
+            unmatched.append(str(row.get(id_columns[0], "")).strip())
+            continue
+        if genotype in resolved:
+            n_duplicate += 1
+            continue
+        display = str(row.get(name_column, "")).strip()
+        resolved[genotype] = display or genotype
+
+    if len(resolved) < 2:
+        fail(
+            f"Only {len(resolved)} cohort rows map to a genotype; "
+            f"unmatched: {', '.join(unmatched) or 'none'}"
+        )
+
+    samples = sorted(resolved)
+    rows: list[dict[str, str]] = []
+    for first, second in combinations(samples, 2):
+        rows.append(
+            {
+                "sample1": first,
+                "sample2": second,
+                "name1_raw": resolved[first],
+                "name2_raw": resolved[second],
+                "germplasm": f"{resolved[first]}|{resolved[second]}",
+            }
+        )
+    stats: dict[str, object] = {
+        "cohort_rows": int(len(df)),
+        "cohort_rows_matched": int(len(df) - len(unmatched)),
+        "cohort_rows_unmatched": int(len(unmatched)),
+        "unmatched_ids": ",".join(name for name in unmatched if name) or "none",
+        "cohort_duplicate_rows": int(n_duplicate),
+        "cohort_samples": int(len(resolved)),
+        "cohort_pairs": int(len(rows)),
+    }
+    logger.info(
+        "Cohort %s: %s rows -> %s samples -> %s pairs (%s unmatched)",
+        path.name,
+        len(df),
+        len(resolved),
+        len(rows),
+        len(unmatched),
+    )
+    return pd.DataFrame(rows), stats
+
+
+def _finite_values(series: pd.Series) -> np.ndarray:
+    values = pd.to_numeric(series, errors="coerce").to_numpy(dtype=float)
+    return values[np.isfinite(values)]
+
+
+def cohort_pair_ibs_summary(
+    pairs: pd.DataFrame,
+    random_abd: pd.DataFrame,
+    *,
+    metrics: Sequence[str] = ("plink_ibs", "hom_ibs"),
+    ploidy_group: str = "AABBDD",
+) -> tuple[pd.DataFrame, dict[str, object]]:
+    """Compare each metric's cohort pairs with the random reference.
+
+    Reports distribution location (median, quartiles), tail position against
+    the random p95/p99, and two distribution tests: one-sided Mann-Whitney
+    (cohort shifted higher) and two-sample Kolmogorov-Smirnov.
+    """
+    from scipy import stats as scipy_stats
+
+    unique, counts = np.unique(
+        pairs["ploidy1"].astype(str) + "/" + pairs["ploidy2"].astype(str),
+        return_counts=True,
+    )
+    expected = f"{ploidy_group}/{ploidy_group}"
+    if not len(unique) or str(unique[np.argmax(counts)]) != expected:
+        fail(f"Cohort pairs are not {expected}: {dict(zip(unique, counts))}")
+
+    rows: list[dict[str, object]] = []
+    headline: dict[str, object] = {
+        "cohort_pairs": int(len(pairs)),
+        "random_pairs": int(len(random_abd)),
+        "ploidy_group": ploidy_group,
+    }
+    for metric in metrics:
+        cohort = _finite_values(pairs[metric])
+        reference = _finite_values(random_abd[metric])
+        if cohort.size == 0 or reference.size == 0:
+            fail(f"No finite {metric} values to compare")
+        mw = scipy_stats.mannwhitneyu(cohort, reference, alternative="greater")
+        ks = scipy_stats.ks_2samp(cohort, reference)
+        p95 = float(np.quantile(reference, 0.95))
+        p99 = float(np.quantile(reference, 0.99))
+        row = {
+            "metric": metric,
+            "n_cohort_pairs": int(cohort.size),
+            "n_random_pairs": int(reference.size),
+            "cohort_median": float(np.median(cohort)),
+            "cohort_q25": float(np.quantile(cohort, 0.25)),
+            "cohort_q75": float(np.quantile(cohort, 0.75)),
+            "cohort_min": float(cohort.min()),
+            "cohort_max": float(cohort.max()),
+            "random_median": float(np.median(reference)),
+            "random_q25": float(np.quantile(reference, 0.25)),
+            "random_q75": float(np.quantile(reference, 0.75)),
+            "random_p95": p95,
+            "random_p99": p99,
+            "median_delta": float(np.median(cohort) - np.median(reference)),
+            "frac_above_p95": float((cohort >= p95).mean()),
+            "frac_above_p99": float((cohort >= p99).mean()),
+            "mannwhitney_greater_p": float(mw.pvalue),
+            "ks_statistic": float(ks.statistic),
+            "ks_p": float(ks.pvalue),
+        }
+        rows.append(row)
+        headline[f"{metric}_cohort_median"] = row["cohort_median"]
+        headline[f"{metric}_random_median"] = row["random_median"]
+        headline[f"{metric}_frac_above_p95"] = row["frac_above_p95"]
+        headline[f"{metric}_frac_above_p99"] = row["frac_above_p99"]
+        headline[f"{metric}_mannwhitney_greater_p"] = row["mannwhitney_greater_p"]
+        headline[f"{metric}_ks_p"] = row["ks_p"]
+    return pd.DataFrame(rows), headline
+
+
+def _random_quantile_lines(reference: np.ndarray) -> list[dict]:
+    """Random p50/p95/p99 as vertical reference lines for a cohort histogram."""
+    specs = (
+        (0.50, "random p50", "#4c72b0", "-"),
+        (0.95, "random p95", "#c44e52", "--"),
+        (0.99, "random p99", "#8172b3", ":"),
+    )
+    return [
+        {
+            "value": float(np.quantile(reference, quantile)),
+            "label": f"{text} ({float(np.quantile(reference, quantile)):.4f})",
+            "color": color,
+            "linestyle": style,
+        }
+        for quantile, text, color, style in specs
+    ]
+
+
+def _robust_ibs_limits(values: np.ndarray, pad_fraction: float = 0.04) -> tuple[float, float]:
+    low = float(np.quantile(values, 0.001))
+    high = float(np.quantile(values, 0.999))
+    span = high - low
+    if span <= 0:
+        span = 0.02
+    pad = span * pad_fraction
+    return max(0.0, low - pad), min(1.02, high + pad)
+
+
+def plot_cohort_pair_ibs(
+    pairs: pd.DataFrame,
+    random_abd: pd.DataFrame,
+    output_prefix: str | Path,
+    *,
+    cohort_label: str,
+    metrics: Sequence[str] = ("plink_ibs", "hom_ibs"),
+    bins: int = 60,
+    ibs_thresholds: Sequence[float] = (0.99,),
+) -> None:
+    """Draw cohort-vs-random distributions and the PLINK/hom-SNP plane."""
+    prefix = str(output_prefix)
+    metric_labels = {
+        "plink_ibs": "PLINK IBS",
+        "hom_ibs": "hom-SNP IBS",
+    }
+    n_samples = len(set(pairs["sample1"]) | set(pairs["sample2"]))
+    cutoff_lines = [
+        {
+            "value": float(value),
+            "label": f"IBS {float(value):g}",
+            "color": "black",
+            "linestyle": "--",
+        }
+        for value in ibs_thresholds
+    ]
+
+    for metric in metrics:
+        label = metric_labels.get(metric, metric)
+        cohort = _finite_values(pairs[metric])
+        reference = _finite_values(random_abd[metric])
+        combined = np.concatenate([cohort, reference])
+        xlim = _robust_ibs_limits(combined)
+        data = pd.concat(
+            [
+                pd.DataFrame({"value": reference, "group": "random"}),
+                pd.DataFrame({"value": cohort, "group": COHORT_GROUP}),
+            ],
+            ignore_index=True,
+        )
+        hue_labels = {
+            "random": f"random {len(reference):,} pairs",
+            COHORT_GROUP: f"{cohort_label} ({n_samples} samples, {len(cohort)} pairs)",
+        }
+        stem = f"{prefix}.vs_random.{metric}"
+        plot_kde_density_lines(
+            data=data,
+            x_col="value",
+            hue_col="group",
+            hue_order=list(COHORT_HUE_ORDER),
+            palette_map=COHORT_PALETTE,
+            hue_labels=hue_labels,
+            title=f"{cohort_label} pairs vs random AABBDD pairs — {label}",
+            filename=f"{stem}.kde.png",
+            xlabel=label,
+            xlim=xlim,
+            bw_method=0.15,
+        )
+        # A grouped histogram cannot show 171 pairs next to 200,000: the
+        # reference spike sets the scale. Draw the cohort alone and mark the
+        # random quantiles, which is where the comparison actually lives.
+        plot_distribution_with_stats(
+            data=pd.DataFrame({"value": cohort}),
+            col="value",
+            title=(
+                f"{cohort_label} pairs — {label} "
+                f"(median {np.median(cohort):.4f}; lines = random p50/p95/p99)"
+            ),
+            filename=f"{stem}.hist.png",
+            x_label=label,
+            y_label="Pairs",
+            bins=min(bins, max(10, len(cohort) // 4)),
+            color=COHORT_PALETTE[COHORT_GROUP],
+            xlim=xlim,
+            thresholds=_random_quantile_lines(reference) + cutoff_lines,
+        )
+
+    # PLINK-vs-hom plane: random pairs as background, cohort pairs on top.
+    background = random_abd[["plink_ibs", "hom_ibs"]].dropna().copy()
+    if len(background) > 20000:
+        background = background.sample(n=20000, random_state=1)
+    background["scatter_group"] = "a_random"
+    foreground = pairs[["plink_ibs", "hom_ibs"]].dropna().copy()
+    foreground["scatter_group"] = "z_cohort"
+    plane = pd.concat([background, foreground], ignore_index=True)
+    plot_scatter_two_categories(
+        plane,
+        x_col="plink_ibs",
+        y_col="hom_ibs",
+        category_col="scatter_group",
+        category_labels={
+            "a_random": "random AABBDD pairs",
+            "z_cohort": f"{cohort_label} pairs",
+        },
+        category_colors={
+            "a_random": "#b0b0b0",
+            "z_cohort": "#eb6834",
+        },
+        category_sizes={"a_random": 10, "z_cohort": 46},
+        category_alphas={"a_random": 0.25, "z_cohort": 0.95},
+        title=f"{cohort_label} pairs on the PLINK / hom-SNP IBS plane",
+        xlabel="PLINK IBS (all genotypes)",
+        ylabel="Hom-SNP IBS (both homozygous)",
+        filename=f"{prefix}.vs_random.scatter.png",
+        legend_below=True,
+    )
+
+    # Per-subgenome hom-SNP IBS: a combined mean can hide one divergent
+    # subgenome, so each copy is drawn against its own random reference.
+    for sg in ("A", "B", "D"):
+        column = f"hom_ibs_{sg}"
+        if column not in pairs.columns or column not in random_abd.columns:
+            continue
+        cohort = _finite_values(pairs[column])
+        reference = _finite_values(random_abd[column])
+        if cohort.size == 0 or reference.size == 0:
+            continue
+        xlim = _robust_ibs_limits(np.concatenate([cohort, reference]))
+        plot_distribution_with_stats(
+            data=pd.DataFrame({"value": cohort}),
+            col="value",
+            title=(
+                f"{cohort_label} pairs — hom-SNP IBS, {sg} subgenome "
+                f"(median {np.median(cohort):.4f}; lines = random p50/p95/p99)"
+            ),
+            filename=f"{prefix}.vs_random.hom.{sg}.hist.png",
+            x_label=f"Hom-SNP IBS ({sg} subgenome)",
+            y_label="Pairs",
+            bins=min(bins, max(10, len(cohort) // 4)),
+            color=COHORT_PALETTE[COHORT_GROUP],
+            xlim=xlim,
+            thresholds=_random_quantile_lines(reference) + cutoff_lines,
+        )
+    logger.info("Wrote cohort IBS distribution figures for %s", prefix)
+
+
+def cohort_sample_summary(pairs: pd.DataFrame) -> pd.DataFrame:
+    """Per-sample IBS spread across the other cohort members."""
+    if pairs.empty:
+        return pd.DataFrame(
+            columns=["Sample", "n_partners", "mean_plink_ibs", "median_plink_ibs",
+                     "mean_hom_ibs", "median_hom_ibs", "min_hom_ibs", "max_hom_ibs"]
+        )
+    long = pd.concat(
+        [
+            pairs[["sample1", "plink_ibs", "hom_ibs"]].rename(columns={"sample1": "Sample"}),
+            pairs[["sample2", "plink_ibs", "hom_ibs"]].rename(columns={"sample2": "Sample"}),
+        ],
+        ignore_index=True,
+    )
+    grouped = long.groupby("Sample")
+    summary = pd.DataFrame(
+        {
+            "n_partners": grouped.size(),
+            "mean_plink_ibs": grouped["plink_ibs"].mean(),
+            "median_plink_ibs": grouped["plink_ibs"].median(),
+            "mean_hom_ibs": grouped["hom_ibs"].mean(),
+            "median_hom_ibs": grouped["hom_ibs"].median(),
+            "min_hom_ibs": grouped["hom_ibs"].min(),
+            "max_hom_ibs": grouped["hom_ibs"].max(),
+        }
+    )
+    return summary.reset_index().sort_values("mean_hom_ibs", ascending=False).reset_index(drop=True)
+
+
+def cohort_ibs_clusters(
+    pairs: pd.DataFrame,
+    *,
+    metric: str = "hom_ibs",
+    cutoff: float = 0.99,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Connected components of pairs at or above ``cutoff``, plus the edge list."""
+    from genetics.genomics.sample.identity import (
+        cluster_undirected_pairs,
+        clusters_to_frame,
+    )
+
+    if metric not in pairs.columns:
+        fail(f"IBS metric column not found: {metric}")
+    scored = pairs.loc[pd.to_numeric(pairs[metric], errors="coerce") >= float(cutoff)].copy()
+    edges = scored
+    # The identity cluster helpers use the capitalised pair columns.
+    for_cluster = scored.rename(columns={"sample1": "Sample1", "sample2": "Sample2"})
+    clusters = clusters_to_frame(cluster_undirected_pairs(for_cluster))
+    if not clusters.empty:
+        clusters.insert(0, "metric", metric)
+        clusters.insert(1, "cutoff", float(cutoff))
+    return edges, clusters
+
+
+def plot_cohort_ibs_heatmap(
+    pairs: pd.DataFrame,
+    output_prefix: str | Path,
+    *,
+    cohort_label: str,
+    metric: str = "hom_ibs",
+    cutoff: float = 0.99,
+    group_map: dict[str, str] | None = None,
+) -> None:
+    """Square cohort matrix, ordered so similar samples sit together.
+
+    ``group_map`` (sample -> label) summarises the group composition in the
+    title only; tick labels stay as plain sample IDs so the axis stays
+    readable at 20+ samples.
+    """
+    if pairs.empty or metric not in pairs.columns:
+        return
+    summary = cohort_sample_summary(pairs)
+    order = summary["Sample"].tolist()
+    position = {sample: index for index, sample in enumerate(order)}
+    matrix = np.full((len(order), len(order)), np.nan, dtype=float)
+    np.fill_diagonal(matrix, 1.0)
+    for row in pairs.itertuples(index=False):
+        values = getattr(row, metric)
+        if not np.isfinite(values):
+            continue
+        i = position[row.sample1]
+        j = position[row.sample2]
+        matrix[i, j] = values
+        matrix[j, i] = values
+    finite = matrix[np.isfinite(matrix)]
+    low = float(np.quantile(finite, 0.01)) if finite.size else 0.8
+    label = {"hom_ibs": "hom-SNP IBS", "plink_ibs": "PLINK IBS"}.get(metric, metric)
+    if group_map:
+        counts: dict[str, int] = {}
+        for sample in order:
+            group = group_map.get(sample)
+            if group:
+                counts[group] = counts.get(group, 0) + 1
+        summary_text = ", ".join(f"{group} n={count}" for group, count in counts.items())
+        title_suffix = f"\nGroups: {summary_text}"
+    else:
+        title_suffix = ""
+    plot_heatmap_custom(
+        matrix,
+        order,
+        order,
+        title=(
+            f"{cohort_label} internal {label}\n"
+            f"{len(order)} samples ordered by mean {label}{title_suffix}"
+        ),
+        filename=f"{output_prefix}.{metric}.heatmap.png",
+        xlabel="Sample",
+        ylabel="Sample",
+        cmap="viridis",
+        cbar_label=f"{label} (merge cutoff {cutoff:g})",
+        vmin=max(0.0, low - 0.02),
+        vmax=1.0,
+        x_tick_step=1,
+        y_tick_step=1,
+        x_rotation=90,
+    )
+
+
+def load_cohort_groups(
+    cohort_path: str | Path,
+    sample_ids: Sequence[str],
+    *,
+    id_columns: Sequence[str] = ("dict_bam_iid", "germplasm_combine_name"),
+    group_column: str = "cohort_group",
+) -> dict[str, str]:
+    """Sample -> group label from an optional ``cohort_group`` column.
+
+    Returns an empty map when the table has no such column, so callers do not
+    need to know whether grouping was requested.
+    """
+    frame = pd.read_csv(Path(cohort_path), sep="\t", dtype=str, keep_default_na=False)
+    if group_column not in frame.columns:
+        return {}
+    wanted = set(str(s) for s in sample_ids)
+    mapping: dict[str, str] = {}
+    for _, row in frame.iterrows():
+        group = str(row.get(group_column, "")).strip()
+        if not group:
+            continue
+        for column in id_columns:
+            candidate = str(row.get(column, "")).strip()
+            if candidate and candidate in wanted:
+                mapping.setdefault(candidate, group)
+                break
+    return mapping
+
+
+def run_cohort_pair_ibs_compare(
+    cohort_path: str | Path,
+    samples_path: str | Path,
+    ibs_dir: str | Path,
+    hom_dir: str | Path,
+    random_pairs_path: str | Path,
+    output_prefix: str | Path = "cohort.sample.cohort_ibs",
+    *,
+    cohort_label: str = "cohort",
+    id_columns: Sequence[str] = ("dict_bam_iid", "germplasm_combine_name"),
+    ploidy_group: str = "AABBDD",
+    bins: int = 60,
+    ibs_thresholds: Sequence[float] = (0.99,),
+    cluster_metric: str = "hom_ibs",
+    cluster_cutoff: float = 0.99,
+) -> pd.DataFrame:
+    """Score every within-cohort pair and compare it with random pairs.
+
+    Reuses the combine-name track's matrix reader and random percentile
+    assignment, so both tracks speak the same IBS vocabulary. Pairs at or
+    above ``cluster_cutoff`` are also grouped into connected components,
+    which is how the duplicate track reports candidate merge groups.
+    """
+    prefix = Path(output_prefix)
+    meta = load_genotype_meta(samples_path)
+    genotype_names = set(meta["Sample"])
+    pairs, build_stats = build_cohort_sample_pairs(
+        cohort_path,
+        genotype_names,
+        id_columns=id_columns,
+    )
+    pairs = add_ploidy_fields(pairs, meta)
+    pairs = add_ibs_fields(pairs, ibs_dir, hom_dir)
+    unscored = int(pairs["n_subgenomes"].eq(0).sum())
+    if unscored:
+        logger.warning(
+            "%s of %s cohort pairs have no shared subgenome in the matrices",
+            unscored,
+            len(pairs),
+        )
+
+    random_abd, _random_stats, _random_all, random_by_group = _random_reference(
+        random_pairs_path
+    )
+    pairs = assign_random_classes(pairs, random_by_group)
+    summary, headline = cohort_pair_ibs_summary(
+        pairs,
+        random_abd,
+        ploidy_group=ploidy_group,
+    )
+
+    edges, clusters = cohort_ibs_clusters(
+        pairs,
+        metric=cluster_metric,
+        cutoff=cluster_cutoff,
+    )
+    sample_summary = cohort_sample_summary(pairs)
+    members = sorted(set(pairs["sample1"]) | set(pairs["sample2"]))
+    member_rows: list[dict[str, object]] = []
+    for sample in members:
+        row = meta.loc[meta["Sample"] == sample]
+        member_rows.append(
+            {
+                "Sample": sample,
+                "ploidy": "" if row.empty else str(row.iloc[0]["ploidy"]),
+                "subgenomes": "" if row.empty else str(row.iloc[0]["subgenomes"]),
+            }
+        )
+    member_table = pd.DataFrame(member_rows).merge(
+        sample_summary, on="Sample", how="left"
+    ).sort_values("mean_hom_ibs", ascending=False).reset_index(drop=True)
+
+    group_map = load_cohort_groups(
+        cohort_path,
+        members,
+        id_columns=id_columns,
+    )
+    if group_map:
+        member_table.insert(
+            1, "cohort_group", [group_map.get(sample, "") for sample in member_table["Sample"]]
+        )
+
+    headline["cluster_metric"] = cluster_metric
+    headline["cluster_cutoff"] = float(cluster_cutoff)
+    headline["n_cluster_pairs"] = int(len(edges))
+    headline["n_clusters"] = int(len(clusters))
+    headline["n_samples_in_clusters"] = (
+        int(clusters["n_samples"].sum()) if not clusters.empty else 0
+    )
+
+    save_df_to_tsv(member_table, f"{prefix}.samples.tsv")
+    save_df_to_tsv(pairs, f"{prefix}.pairs.tsv", float_format="%.6g")
+    save_df_to_tsv(summary, f"{prefix}.summary.tsv", float_format="%.6g")
+    save_df_to_tsv(sample_summary, f"{prefix}.sample_summary.tsv", float_format="%.6g")
+    save_df_to_tsv(clusters, f"{prefix}.clusters.tsv")
+    metadata = pd.DataFrame(
+        sorted(build_stats.items()), columns=["metric", "value"]
+    )
+    save_df_to_tsv(metadata, f"{prefix}.cohort.tsv")
+    save_thresholds(headline, f"{prefix}.th.tsv")
+    plot_cohort_pair_ibs(
+        pairs,
+        random_abd,
+        prefix,
+        cohort_label=cohort_label,
+        bins=bins,
+        ibs_thresholds=ibs_thresholds,
+    )
+    plot_cohort_ibs_heatmap(
+        pairs,
+        prefix,
+        cohort_label=cohort_label,
+        metric=cluster_metric,
+        cutoff=cluster_cutoff,
+        group_map=group_map or None,
+    )
+    logger.info(
+        "Wrote %s.{samples,pairs,summary,sample_summary,clusters,cohort,th}.tsv "
+        "and figures (%s clusters at %s >= %s)",
+        prefix,
+        int(len(clusters)),
+        cluster_metric,
+        cluster_cutoff,
+    )
+    return summary

@@ -36,11 +36,11 @@ workflow {
     }
     def beagle_jar = file(
         params.beagle_jar
-            ?: "${params.home_dir}/00data/software/beagle/beagle.22Jul22.46e.jar"
+            ?: "${params.user_dir}/software/beagle/beagle.22Jul22.46e.jar"
     )
     def singer_bin_dir = file(
         params.singer_bin_dir
-            ?: "${params.home_dir}/00data/software/singer-0.1.9-linux"
+            ?: "${params.user_dir}/software/singer-0.1.9-linux"
     )
     def singer_engine = file("${singer_bin_dir}/singer")
     def have_singer = singer_engine.exists() && singer_engine.size() > 1_000_000
